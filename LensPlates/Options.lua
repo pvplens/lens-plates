@@ -224,7 +224,6 @@ Options.TABS = {
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "icons.borderColor", "Border colour" },
 			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1 },
-			{ "icons.bgSize", "Size in battlegrounds", "Battlegrounds crowd many plates together; a smaller size stops icons covering each other. 0 = same as Size.", min = 0, max = 64, step = 1 },
 			{ "icons.x", "Horizontal offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -100, max = 100, step = 1 },
 			{ "icons.y", "Vertical offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -50, max = 100, step = 1 },
 			{ header = "Healer crosses" },

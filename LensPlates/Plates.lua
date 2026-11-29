@@ -153,14 +153,8 @@ local function ResetTexture(tex)
 	tex:SetDesaturated(false)
 end
 
--- Battlegrounds have many plates close together; they can use a smaller size (0 = same).
 local function IconSize()
-	local s = ns.db.icons
-	if (s.bgSize or 0) > 0 and not ns.testMode then
-		local context = ns.context or ns.Context()
-		if context == "bg" or context == "blitz" then return s.bgSize end
-	end
-	return s.size
+	return ns.db.icons.size
 end
 Icons.Size = IconSize
 

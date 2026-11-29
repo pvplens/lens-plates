@@ -177,14 +177,14 @@ do
   WORLD.units.nameplate12 = nil
 end
 
--- Smaller icons in battlegrounds; icons sit above a name that was moved above the bar.
+-- One icon size everywhere; icons sit above a name that was moved above the bar.
 do
   local saved, savedCtx = WORLD.instance, ns.context
-  ns.db.icons.size = 46; ns.db.icons.bgSize = 28
+  ns.db.icons.size = 46
   WORLD.instance = "pvp"; ns.context = nil
   local inBg = ns.Icons.Size()
   WORLD.instance = "none"; ns.context = nil
-  check(inBg == 28 and ns.Icons.Size() == 46, "battleground icon size used only in battlegrounds")
+  check(inBg == 46 and ns.Icons.Size() == 46, "icon size is the same in battlegrounds")
   ns.db.icons.size = 26
   WORLD.instance, ns.context = saved, savedCtx
   WORLD.units.nameplate13 = { name = "Training Dummy" }

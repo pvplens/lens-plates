@@ -101,7 +101,7 @@ ns.defaults = {
 		enabled = true, where = "pvp",
 		friendly = true, friendlyKind = "class",
 		enemy = true, enemyKind = "class",
-		size = 26, bgSize = 28, x = 0, y = 4, shape = "circle", border = true,
+		size = 26, x = 0, y = 4, shape = "circle", border = true,
 		borderSize = 2, borderColor = { r = 0, g = 0, b = 0 },
 		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
@@ -245,7 +245,7 @@ ns.PRESETS = {
 		["friends.enabled"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
 		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
 		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
-		["icons.size"] = 24, ["icons.bgSize"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
+		["icons.size"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
 		["carriers.enabled"] = true, ["carriers.size"] = 34, ["style.hideNpcNames"] = true,
 		["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
 		["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth", ["style.font"] = "lens", ["style.nameSize"] = 14,
@@ -762,6 +762,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local st = type(profile) == "table" and profile.style
 				if type(st) == "table" and st.font == "lenstighter" then st.font = "lenstight" end
+				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
+				local ic = type(profile) == "table" and profile.icons
+				if type(ic) == "table" then ic.bgSize = nil end
 			end
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
