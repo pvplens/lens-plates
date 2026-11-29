@@ -1,0 +1,266 @@
+-- Lens Plates icons: one icon slot per plate, with a fixed priority so icons never stack:
+--   flag/orb carrier  >  healer  >  class / spec / role.
+-- Plus arena numbers on arena opponents.
+
+local _, ns = ...
+local readable, call = ns.Readable, ns.Call
+
+local Icons = { name = "Icons" }
+ns.Icons = Icons
+
+-------------------------------------------------------------------------------
+-- Textures
+
+local function AtlasExists(atlas)
+	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
+local function FirstAtlas(...)
+	for i = 1, select("#", ...) do
+		local atlas = select(i, ...)
+		if AtlasExists(atlas) then return atlas end
+	end
+end
+
+local ROLE_ATLAS = {
+	HEALER = { "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
+	TANK = { "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
+	DAMAGER = { "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
+}
+
+-- Flag and orb icons (the game's own), keyed by PvP unit classification.
+local CARRIER = {}
+do
+	local enum = Enum and Enum.PvPUnitClassification or {}
+	local function add(name, fallback, kind, icon)
+		local value = enum[name]
+		if value == nil then value = fallback end
+		CARRIER[value] = { kind = kind, icon = icon }
+	end
+	add("FlagCarrierHorde", 0, "flag", 132485)
+	add("FlagCarrierAlliance", 1, "flag", 132486)
+	add("FlagCarrierNeutral", 2, "flag", 132487)
+	add("OrbCarrierBlue", 7, "orb", 1119885)
+	add("OrbCarrierGreen", 8, "orb", 1119886)
+	add("OrbCarrierOrange", 9, "orb", 1119887)
+	add("OrbCarrierPurple", 10, "orb", 1119888)
+end
+ns.CARRIER = CARRIER
+
+local function SetClassIcon(tex, class)
+	local atlas = FirstAtlas("classicon-" .. class:lower())
+	if atlas then
+		tex:SetAtlas(atlas)
+		return true
+	end
+	local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+	if not coords then return false end
+	tex:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+	tex:SetTexCoord(unpack(coords))
+	return true
+end
+
+local function SetRoleIcon(tex, role)
+	local list = ROLE_ATLAS[role]
+	local atlas = list and FirstAtlas(unpack(list))
+	if not atlas then return false end
+	tex:SetAtlas(atlas)
+	return true
+end
+
+-------------------------------------------------------------------------------
+-- Widgets
+
+local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+local function Holder(plate)
+	local h = plate.lensHolder
+	if h then return h end
+	h = CreateFrame("Frame", nil, plate)
+	h:SetAllPoints(plate)
+	h:SetFrameLevel((plate:GetFrameLevel() or 0) + 20)
+	plate.lensHolder = h
+
+	local icon = CreateFrame("Frame", nil, h)
+	icon.border = icon:CreateTexture(nil, "BACKGROUND")
+	icon.border:SetColorTexture(0, 0, 0, 1)
+	icon.tex = icon:CreateTexture(nil, "ARTWORK")
+	icon.tex:SetPoint("CENTER")
+	icon.mask = icon:CreateMaskTexture()
+	icon.mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	icon.mask:SetAllPoints(icon.tex)
+	icon.borderMask = icon:CreateMaskTexture()
+	icon.borderMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	icon.borderMask:SetAllPoints(icon.border)
+	icon:Hide()
+	h.icon = icon
+
+	h.number = h:CreateFontString(nil, "OVERLAY")
+	h.number:Hide()
+	return h
+end
+Icons.Holder = Holder
+
+local function ResetTexture(tex)
+	tex:SetTexture(nil)
+	tex:SetTexCoord(0, 1, 0, 1)
+	tex:SetVertexColor(1, 1, 1, 1)
+	tex:SetDesaturated(false)
+end
+
+-- Shape and border apply to class/spec icons; role, healer and carrier icons are shown as drawn.
+local function LayoutIcon(icon, plate, size, x, y, framed)
+	local s = ns.db.icons
+	icon:ClearAllPoints()
+	icon:SetPoint("BOTTOM", plate.UnitFrame or plate, "TOP", x or 0, y or 0)
+	icon:SetSize(size, size)
+	icon.tex:SetSize(size, size)
+	local circle = framed and s.shape == "circle"
+	if circle then
+		icon.tex:AddMaskTexture(icon.mask)
+		icon.border:AddMaskTexture(icon.borderMask)
+	else
+		icon.tex:RemoveMaskTexture(icon.mask)
+		icon.border:RemoveMaskTexture(icon.borderMask)
+	end
+	local edge = (framed and s.border) and 2 or 0
+	icon.border:ClearAllPoints()
+	icon.border:SetPoint("CENTER")
+	icon.border:SetSize(size + edge * 2, size + edge * 2)
+	icon.border:SetShown(edge > 0)
+end
+
+-------------------------------------------------------------------------------
+-- Choosing what the slot shows
+
+local function SideAllowed(info, friendlyOn, enemyOn)
+	if info.isFriend then return friendlyOn end
+	return enemyOn
+end
+
+-- Returns true when something was drawn.
+local function DrawCarrier(icon, plate, info)
+	local s = ns.db.carriers
+	if not (s.enabled and info.carrier ~= nil and ns.ShowsHere(s.where)) then return false end
+	local entry = CARRIER[info.carrier]
+	if not entry or (entry.kind == "flag" and not s.flags) or (entry.kind == "orb" and not s.orbs) then return false end
+	ResetTexture(icon.tex)
+	icon.tex:SetTexture(entry.icon)
+	LayoutIcon(icon, plate, s.size, ns.db.icons.x, ns.db.icons.y, false)
+	return true
+end
+
+local function DrawHealer(icon, plate, info)
+	local s = ns.db.healer
+	if not (s.enabled and info.role == "HEALER" and ns.ShowsHere(s.where)) then return false end
+	if not SideAllowed(info, s.friendly, s.enemy) then return false end
+	ResetTexture(icon.tex)
+	if not SetRoleIcon(icon.tex, "HEALER") then return false end
+	LayoutIcon(icon, plate, s.size, ns.db.icons.x, ns.db.icons.y, false)
+	return true
+end
+
+local function DrawIdentity(icon, plate, info)
+	local s = ns.db.icons
+	if not (s.enabled and info.isPlayer and ns.ShowsHere(s.where)) then return false end
+	if not SideAllowed(info, s.friendly, s.enemy) then return false end
+	local kind = info.isFriend and s.friendlyKind or s.enemyKind
+	ResetTexture(icon.tex)
+	local drawn = false
+	if kind == "role" and info.role then
+		drawn = SetRoleIcon(icon.tex, info.role)
+		if drawn then LayoutIcon(icon, plate, s.size, s.x, s.y, false) return true end
+	end
+	local function BlizzardSpec()
+		-- The arena spec is hidden from addons; Blizzard's helper can still draw it.
+		if not (info.arenaIndex and UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay) then return false end
+		return pcall(UnitFrameUtil.UpdateArenaOpponentSpecDisplay, { specPortrait = icon.tex }, info.arenaIndex)
+	end
+	if kind == "spec" then
+		if info.specID then
+			local _, _, _, specIcon = call(GetSpecializationInfoByID, info.specID)
+			specIcon = readable(specIcon)
+			if specIcon then icon.tex:SetTexture(specIcon) drawn = true end
+		else
+			drawn = BlizzardSpec()
+		end
+	end
+	if not drawn and info.class then drawn = SetClassIcon(icon.tex, info.class) end
+	-- Arena enemies' class is hidden too; their spec portrait still shows who they are.
+	if not drawn then drawn = BlizzardSpec() end
+	if not drawn then return false end
+	LayoutIcon(icon, plate, s.size, s.x, s.y, true)
+	return true
+end
+
+-------------------------------------------------------------------------------
+-- Arena numbers
+
+local function ShowArenaNumber(h, plate, info)
+	local s = ns.db.arena
+	local name = plate.UnitFrame and plate.UnitFrame.name
+	if not (s.enabled and info.arenaIndex and (ns.context == "arena" or ns.testMode)) then
+		if h.hidName and name then name:SetAlpha(1) end
+		h.hidName = nil
+		h.number:Hide()
+		return
+	end
+	local font = (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+	h.number:SetFont(font, s.size, "OUTLINE")
+	h.number:SetText(tostring(info.arenaIndex))
+	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+	if color then h.number:SetTextColor(color.r, color.g, color.b) else h.number:SetTextColor(1, 0.82, 0) end
+	h.number:ClearAllPoints()
+	if s.mode == "replace" and name then
+		name:SetAlpha(0)
+		h.hidName = true
+		h.number:SetPoint("CENTER", name, "CENTER", s.x, s.y)
+	else
+		if h.hidName and name then name:SetAlpha(1) end
+		h.hidName = nil
+		if name then
+			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
+		else
+			h.number:SetPoint("BOTTOM", plate, "TOP", s.x, s.y)
+		end
+	end
+	h.number:Show()
+end
+
+-------------------------------------------------------------------------------
+-- Test mode: sample data on every plate so settings can be tuned anywhere.
+
+local SAMPLE_CLASSES = { "WARRIOR", "PRIEST", "MAGE", "DRUID", "SHAMAN", "ROGUE", "PALADIN", "WARLOCK" }
+local function ApplyTestData(unit, info)
+	local n = tonumber(unit:match("(%d+)$")) or 1
+	info.isPlayer = true
+	info.class = SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
+	info.role = (n % 3 == 0) and "HEALER" or "DAMAGER"
+	info.arenaIndex = (n - 1) % 3 + 1
+	if n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 else info.carrier = nil end
+end
+
+-------------------------------------------------------------------------------
+
+function Icons.Apply(plate, unit, info)
+	if ns.testMode then ApplyTestData(unit, info) end
+	local h = Holder(plate)
+	local icon = h.icon
+	local shown = false
+	if not info.isMinion then
+		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
+	end
+	icon:SetShown(shown)
+	ShowArenaNumber(h, plate, info)
+end
+
+function Icons.Clear(plate)
+	local h = plate.lensHolder
+	if not h then return end
+	h.icon:Hide()
+	h.number:Hide()
+	if h.hidName and plate.UnitFrame and plate.UnitFrame.name then plate.UnitFrame.name:SetAlpha(1) end
+	h.hidName = nil
+end
+
+ns.RegisterModule(Icons)

@@ -1,0 +1,77 @@
+-- Run: python3 tests/run.py  (loads the addon files in TOC order against stub_wow.lua)
+local ns = ...
+local handler = FRAMES[1].scripts.OnEvent -- Core's event frame is created first
+local core = FRAMES[1]
+local function fire(e, a) handler(core, e, a) end
+local fails = 0
+local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
+
+fire("ADDON_LOADED", "LensPlates")
+check(LensPlatesDB.icons.enabled == true, "defaults loaded")
+
+-- Arena: names readable, arena tokens readable by name, enemy class hidden, spec hidden.
+WORLD.instance, WORLD.resting = "arena", false
+WORLD.arena = {
+  arena1 = { player = true, name = "Enemyone", class = SECRET },
+  arena2 = { player = true, name = "Enemytwo", class = SECRET },
+}
+WORLD.units = {
+  nameplate1 = { player = true, name = "Enemytwo", class = SECRET, role = SECRET },
+  nameplate2 = { player = true, friend = true, name = "Healbot", class = "PRIEST", role = "HEALER" },
+  nameplate3 = { minion = true, name = SECRET },
+  nameplate4 = { minion = true, name = SECRET, casting = SECRET },
+}
+fire("PLAYER_ENTERING_WORLD")
+for u in pairs(WORLD.units) do fire("NAME_PLATE_UNIT_ADDED", u) end
+TICK()
+local p1, p2, p3, p4 = PLATES.nameplate1, PLATES.nameplate2, PLATES.nameplate3, PLATES.nameplate4
+check(p1.lensHolder.number.shown and p1.lensHolder.number.text == "2", "arena number 2 on matched enemy plate")
+check(p1.UnitFrame.name.alpha == 0, "name replaced by arena number")
+check(p1.lensHolder.icon.shown and p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena icon falls back to Blizzard-drawn spec when class is hidden")
+LensPlatesDB.icons.enemyKind = "spec"; ns.RefreshAll()
+check(p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena spec drawn by Blizzard helper")
+check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):find("Healer"), "friendly healer icon")
+check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
+check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
+check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
+check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
+
+-- Turning features off hides them.
+LensPlatesDB.arena.enabled = false; LensPlatesDB.healer.enabled = false; ns.RefreshAll()
+check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
+check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
+LensPlatesDB.arena.enabled = true; LensPlatesDB.healer.enabled = true
+
+-- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
+WORLD.instance = "pvp"
+WORLD.scores = {
+  { name = "Flagguy-Ragnaros", classToken = "WARRIOR", faction = 0, roleAssigned = 8 },
+  { name = "Druidheals-Ragnaros", classToken = "DRUID", faction = 0, roleAssigned = 4 },
+}
+WORLD.arena = { arena1 = { player = true, name = "Flagguy-Ragnaros", carrier = 1 } }
+WORLD.units = {
+  nameplate1 = { player = true, name = "Flagguy-Ragnaros", class = SECRET, role = SECRET, carrier = nil },
+  nameplate2 = { player = true, name = "Druidheals-Ragnaros", class = SECRET, role = SECRET },
+  nameplate3 = { player = true, friend = true, name = "Orbby", class = "MAGE", role = "DAMAGER", carrier = 7 },
+}
+fire("PLAYER_ENTERING_WORLD")
+for u in pairs(WORLD.units) do fire("NAME_PLATE_UNIT_ADDED", u) end
+fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
+check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carrier icon via arena unit name match")
+check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):find("Healer"), "enemy healer from scoreboard role")
+check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
+check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
+
+-- City: PvP icons hidden by default, CVars restored.
+WORLD.instance, WORLD.resting = "none", true
+fire("PLAYER_ENTERING_WORLD")
+check(not PLATES.nameplate2.lensHolder.icon.shown, "icons hidden in city by default")
+check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
+
+-- Test mode shows samples anywhere.
+SlashCmdList.LENSPLATES("test")
+check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
+SlashCmdList.LENSPLATES("test")
+
+print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
+return fails
