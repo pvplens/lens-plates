@@ -5,7 +5,9 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.22"
+-- Read from the .toc, so the version shown in Options never goes stale.
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.34"
 
 local issecret = issecretvalue or function() return false end
 
@@ -314,6 +316,25 @@ function Profiles.New(name)
 	ns.state.profiles[name] = Copy(ns.db)
 	Profiles.Use(name)
 	return true
+end
+
+-- Rename keeps the same settings table, so nothing changes but the name. Characters on the
+-- old name follow it, and so does the default profile for new characters.
+function Profiles.Rename(old, new)
+	if type(new) ~= "string" then return false, "no name given" end
+	new = new:gsub("^%s+", ""):gsub("%s+$", "")
+	if new == "" then return false, "no name given" end
+	if not ns.state.profiles[old] then return false, "no profile called " .. tostring(old) end
+	if new == old then return true, new end
+	if ns.state.profiles[new] then return false, "a profile called " .. new .. " already exists" end
+	local wasFallback = Profiles.Fallback() == old
+	ns.state.profiles[new], ns.state.profiles[old] = ns.state.profiles[old], nil
+	for char, used in pairs(ns.state.chars) do
+		if used == old then ns.state.chars[char] = new end
+	end
+	if wasFallback then ns.state.defaultProfile = new end
+	Profiles.Use(Profiles.Current())
+	return true, new
 end
 
 function Profiles.Delete(name)

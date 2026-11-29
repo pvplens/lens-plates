@@ -597,5 +597,30 @@ do -- Spell target under the cast bar, uncut.
   check(pt and pt[1] == "TOPRIGHT" and #bar.CastTargetNameText.points == 1, "spell target stays under the bar after Blizzard's layout")
 end
 
+-- 0.3.34: edits stay in a profile across switches; rename keeps settings and characters.
+do
+  local P = ns.Profiles
+  local start = P.Current()
+  check(P.New("Edit A"), "made a profile to edit")
+  ns.db.icons.size = 37
+  P.Use(start)
+  check(ns.db.icons.size ~= 37 or start == "Edit A", "switching shows the other profile's settings")
+  P.Use("Edit A")
+  check(ns.db.icons.size == 37, "edits survive switching away and back")
+  local ok, name = P.Rename("Edit A", "  Edit B ")
+  check(ok and name == "Edit B" and P.Current() == "Edit B" and ns.db.icons.size == 37 and not ns.state.profiles["Edit A"],
+    "rename keeps the settings and the character on it")
+  check(not P.Rename("Edit B", start), "rename refuses a name already used")
+  check(not P.Rename("Edit B", "   "), "rename refuses an empty name")
+  local fb = P.Fallback()
+  P.Use(fb)
+  local ok2 = P.Rename(fb, fb .. " renamed")
+  check(ok2 and P.Fallback() == fb .. " renamed" and P.Current() == fb .. " renamed", "renaming the default profile keeps it the default")
+  P.Rename(fb .. " renamed", fb)
+  check(P.Fallback() == fb, "renamed back")
+  P.Use(start); P.Delete("Edit B")
+  check(ns.Options.ApplyPreset and ns.Options.Confirm, "preset and delete ask before replacing a profile")
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

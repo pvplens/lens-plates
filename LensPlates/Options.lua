@@ -75,12 +75,12 @@ Options.TABS = {
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
-			{ note = "New characters start on the default profile (Blitz on new installs). Pick another here to give this character its own settings. New copies the current profile." },
+			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (Blitz on new installs). New copies the current profile; Rename keeps its settings." },
 			{ header = "Presets" },
-			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and an older profile of the same name is kept as \"(old)\". Hover a preset to see what it sets." },
-			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() ns.Profiles.FromPreset("minimal") end },
-			{ button = "Arena", tooltip = PresetText("arena"), click = function() ns.Profiles.FromPreset("arena") end },
-			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() ns.Profiles.FromPreset("blitz") end },
+			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and if you already have a profile of that name you're asked first and it is kept as \"(old)\". Hover a preset to see what it sets." },
+			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() Options.ApplyPreset("minimal") end },
+			{ button = "Arena", tooltip = PresetText("arena"), click = function() Options.ApplyPreset("arena") end },
+			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() Options.ApplyPreset("blitz") end },
 
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
@@ -542,7 +542,10 @@ local function BuildPage(tab, parent)
 	reset:SetPoint("TOPLEFT", CONTROL_X, y - 12)
 	reset:SetSize(160, 24)
 	reset:SetText("Reset this tab")
-	reset:SetScript("OnClick", function() Options.ResetTab(tab) end)
+	reset:SetScript("OnClick", function()
+		Options.Confirm("Put every setting on the " .. tab.name .. " page back to its default, in the profile " .. ns.Profiles.Current() .. "?",
+			"Reset", function() Options.ResetTab(tab) end)
+	end)
 	page:SetHeight(-y + 50)
 	return page
 end
@@ -597,11 +600,20 @@ local function TextWindow(title, text, onAccept)
 	if text then f.box:HighlightText() end
 end
 
-local function AskName(title, onAccept)
+local function AskName(title, onAccept, start)
 	if not StaticPopupDialogs then return end
 	StaticPopupDialogs.LENSPLATES_NAME = {
 		text = title, button1 = ACCEPT or "OK", button2 = CANCEL or "Cancel", hasEditBox = true,
 		timeout = 0, whileDead = true, hideOnEscape = true,
+		OnShow = function(self)
+			local box = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
+			if box then box:SetText(start or "") box:HighlightText() box:SetFocus() end
+		end,
+		EditBoxOnEnterPressed = function(box)
+			local parent = box:GetParent()
+			local b1 = parent and (parent.button1 or (parent.GetButton1 and parent:GetButton1()))
+			if b1 and b1.Click then b1:Click() elseif parent then parent:Hide() end
+		end,
 		OnAccept = function(self)
 			local box = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
 			local name = box and box:GetText() or ""
@@ -610,6 +622,28 @@ local function AskName(title, onAccept)
 		end,
 	}
 	StaticPopup_Show("LENSPLATES_NAME")
+end
+
+-- Yes/no question before anything that replaces or removes a profile.
+local function Confirm(text, yes, onAccept)
+	if not StaticPopupDialogs then onAccept() return end
+	StaticPopupDialogs.LENSPLATES_CONFIRM = {
+		text = text, button1 = yes, button2 = CANCEL or "Cancel",
+		timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+		OnAccept = function() onAccept() end,
+	}
+	StaticPopup_Show("LENSPLATES_CONFIRM")
+end
+Options.Confirm = Confirm
+
+-- A preset only asks when a profile of its name already exists, since that one is what it
+-- would start over (the old one is still kept as "(old)").
+function Options.ApplyPreset(key)
+	local name = ns.Profiles.PresetProfile(key)
+	if not name then return end
+	if not ns.state.profiles[name] then ns.Profiles.FromPreset(key) return end
+	Confirm("You already have a profile called " .. name .. ". Start it over from the preset?\n\nYour current " .. name
+		.. " settings are kept as a profile called \"" .. name .. " (old)\".", "Start over", function() ns.Profiles.FromPreset(key) end)
 end
 
 function Options.ProfileRow(page, y)
@@ -629,10 +663,17 @@ function Options.ProfileRow(page, y)
 		{ "New", function() AskName("Name for the new profile (a copy of the current one):", function(name)
 			if not P.New(name) then ns.Print("a profile called " .. name .. " already exists.") end
 		end) end },
+		{ "Rename", function()
+			local current = P.Current()
+			AskName("New name for the profile " .. current .. ":", function(name)
+				local ok, result = P.Rename(current, name)
+				if not ok then ns.Print("not renamed: " .. tostring(result) .. ".") end
+			end, current)
+		end },
 		{ "Delete", function()
 			local name = P.Current()
-			if name == "Default" then ns.Print("Default can't be deleted.") return end
-			P.Delete(name)
+			if name == P.Fallback() then ns.Print(name .. " is the profile new characters start on, so it can't be deleted.") return end
+			Confirm("Delete the profile " .. name .. "? This can't be undone.", DELETE or "Delete", function() P.Delete(name) end)
 		end },
 		{ "Export", function() TextWindow("Export: copy this text (Ctrl+C)", P.Export()) end },
 		{ "Import", function() TextWindow("Import: paste a profile string", "", function(text)
