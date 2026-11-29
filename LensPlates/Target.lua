@@ -31,6 +31,9 @@ local function Parts(plate)
 	p.right = p:CreateTexture(nil, "OVERLAY")
 	p.right:SetTexture(ARROW)
 	p.right:SetTexCoord(1, 0, 0, 1) -- points left, at the bar
+	p.top = p:CreateTexture(nil, "OVERLAY")
+	p.top:SetTexture(ARROW)
+	p.top:SetRotation(-math.pi / 2) -- points down, at the bar
 	plate.lensTarget = p
 	return p, container
 end
@@ -64,12 +67,26 @@ local function SetBorder(p, size, color)
 	end
 end
 
-local function SetArrows(p, size, color, gap)
+local function SetArrows(p, size, color, gap, place)
 	if not size or not color then
 		p.left:Hide()
 		p.right:Hide()
+		p.top:Hide()
 		return
 	end
+	-- One arrow on the top edge of the bar, pointing down at it, between bar and name.
+	if place == "above" then
+		p.left:Hide()
+		p.right:Hide()
+		local h = math.floor(size * 0.6 + 0.5)
+		p.top:ClearAllPoints()
+		p.top:SetPoint("CENTER", p, "TOP", 0, (gap or 2) - 2 + h / 2)
+		p.top:SetSize(h, size)
+		p.top:SetVertexColor(color.r, color.g, color.b, 1)
+		p.top:Show()
+		return
+	end
+	p.top:Hide()
 	-- A health number beside the bar sits where an arrow would go; that arrow moves out past it.
 	-- The number can't be measured (Midnight hides it), so its width is taken from its size:
 	-- "100%" is about three times as wide as the text is tall.
@@ -122,14 +139,20 @@ function Target.Apply(plate, unit, info)
 	SetBorder(p, size, color)
 
 	local gap = (size or 0) + 3
-	if isTarget and t.arrows then SetArrows(p, t.arrowSize, t.arrowColor, gap)
-	elseif isFocus and f.arrows then SetArrows(p, t.arrowSize, f.arrowColor, gap)
+	if isTarget and t.arrows then SetArrows(p, t.arrowSize, t.arrowColor, gap, t.arrowPlace)
+	elseif isFocus and f.arrows then SetArrows(p, t.arrowSize, f.arrowColor, gap, t.arrowPlace)
 	else SetArrows(p) end
 
 	-- Blizzard's own target/focus outline sits where our border goes; ours replaces it.
 	if bar.selectedBorder then
 		local hide = (isTarget and t.border) or (isFocus and f.border)
 		bar.selectedBorder:SetAlpha(hide and 0 or 1)
+	end
+	-- Blizzard also lays a bright highlight over the target's bar; with our border it only
+	-- washes the colour out, so it goes while the target is marked.
+	local uf = plate.UnitFrame
+	if uf and uf.selectionHighlight then
+		uf.selectionHighlight:SetAlpha((isTarget and t.border) and 0 or 1)
 	end
 end
 
@@ -138,6 +161,8 @@ function Target.Clear(plate)
 	if p then p:Hide() end
 	local bar = ns.HealthBar(plate)
 	if bar and bar.selectedBorder then bar.selectedBorder:SetAlpha(1) end
+	local uf = plate.UnitFrame
+	if uf and uf.selectionHighlight then uf.selectionHighlight:SetAlpha(1) end
 end
 
 ns.RegisterModule(Target)

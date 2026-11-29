@@ -9,6 +9,9 @@ local Options = {}
 ns.Options = Options
 
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
+local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
+local ARROW_PLACE = { { "above", "One above the bar" }, { "sides", "Either side" } }
+local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
@@ -67,7 +70,7 @@ Options.TABS = {
 		key = "general", name = "General",
 		owns = { "style.alwaysShow", "style.fullAlpha", "friends.enabled", "friends.where",
 			"style.hideFriendlyNpcs", "style.hideGhosts", "style.stackEnemies", "style.stackFriends",
-			"style.overlapV", "style.stackByBar" },
+			"style.overlapV", "style.stackBy" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
@@ -82,13 +85,13 @@ Options.TABS = {
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
 			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
 			{ "friends.where", "Allies as names in", nil, choices = ns.WHERE },
-			{ "style.fullAlpha", "Keep distant plates bright and full size", "Stops Blizzard fading plates with distance and behind walls, and shrinking them with distance." },
+			{ "style.fullAlpha", "Same size and brightness for every plate", "Stops Blizzard fading plates with distance and behind walls, shrinking them with distance, and drawing elites and bosses bigger. Your target can still be bigger (Target and focus page)." },
 			{ header = "Stacking" },
 			{ note = "Stacked plates push each other apart when they meet; plates that don't stack can sit on top of each other." },
 			{ "style.stackEnemies", "Stack enemy plates", "Enemy plates move apart instead of overlapping. Off lets them overlap where the units stand." },
 			{ "style.stackFriends", "Stack friendly plates", "Friendly plates (allies, guards, dummies) move apart instead of overlapping." },
 			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5 },
-			{ "style.stackByBar", "Stack by the health bar only", "Only the bar counts when plates push apart, not the empty space and name above it, so stacks are tighter and plates move less." },
+			{ "style.stackBy", "Plates push apart by", "What counts when two plates meet. Bar and name keeps names off a neighbour's bar; Bar only stacks tightest; Plate box is Blizzard's.", choices = STACK_BY },
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
@@ -142,14 +145,15 @@ Options.TABS = {
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
 			{ "target.borderSize", "Border width", "Also used for your focus.", min = 1, max = 6, step = 1 },
 			{ "target.borderColor", "Border colour" },
-			{ "target.arrows", "Arrows either side", "Arrows pointing at your target's bar." },
+			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
+			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
 			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
 			{ "target.arrowColor", "Arrow colour" },
 			{ header = "Your focus" },
 			{ "focus.enabled", "Mark your focus", "Border and arrows below. Off leaves your focus as Blizzard draws it." },
 			{ "focus.border", "Border on your focus", "Replaces Blizzard's focus outline." },
 			{ "focus.borderColor", "Border colour" },
-			{ "focus.arrows", "Arrows either side" },
+			{ "focus.arrows", "Arrows" },
 			{ "focus.arrowColor", "Arrow colour" },
 		},
 	},
@@ -167,6 +171,7 @@ Options.TABS = {
 			{ "cast.showName", "Spell name" },
 			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
+			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
 			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
 			{ "cast.iconOutside", "Icon outside the bar, on the left" },
@@ -954,7 +959,13 @@ function DrawCast(p, sample, tabKey)
 	bar.timer:SetShown(c.timer)
 	bar.target:SetFont(font, textSize, "OUTLINE")
 	bar.target:ClearAllPoints()
-	bar.target:SetPoint("RIGHT", c.timer and bar.timer or bar, c.timer and "LEFT" or "RIGHT", c.timer and -4 or -3, 0)
+	if c.targetPlace == "left" then
+		bar.target:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+	elseif c.targetPlace == "right" then
+		bar.target:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
+	else
+		bar.target:SetPoint("RIGHT", c.timer and bar.timer or bar, c.timer and "LEFT" or "RIGHT", c.timer and -4 or -3, 0)
+	end
 	bar.target:SetText(cs.target)
 	local tc = cs.targetClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cs.targetClass]
 	if tc then bar.target:SetTextColor(tc.r, tc.g, tc.b) end
@@ -974,6 +985,9 @@ function DrawFrame(p, asTarget, asFocus)
 		p.arrowR = p:CreateTexture(nil, "OVERLAY")
 		p.arrowR:SetTexture(ARROW)
 		p.arrowR:SetTexCoord(1, 0, 0, 1)
+		p.arrowT = p:CreateTexture(nil, "OVERLAY")
+		p.arrowT:SetTexture(ARROW)
+		p.arrowT:SetRotation(-math.pi / 2)
 	end
 	local s, t, f = db.style, db.target, db.focus
 	local size, color
@@ -994,6 +1008,16 @@ function DrawFrame(p, asTarget, asFocus)
 	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
 	elseif asFocus and f.arrows then arrows, asize, acolor = true, t.arrowSize, f.arrowColor end
 	arrows = arrows and bar:IsShown()
+	local above = arrows and t.arrowPlace == "above"
+	if above then
+		local h = math.floor(asize * 0.6 + 0.5)
+		p.arrowT:ClearAllPoints()
+		p.arrowT:SetPoint("CENTER", bar, "TOP", 0, (shown and size or 0) + h / 2)
+		p.arrowT:SetSize(h, asize)
+		p.arrowT:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)
+		arrows = false
+	end
+	p.arrowT:SetShown(above and true or false)
 	if arrows then
 		local gap = (shown and size or 0) + 2
 		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap, 0)

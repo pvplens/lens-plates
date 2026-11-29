@@ -109,7 +109,7 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true,
-		iconOutside = true, textAlign = "CENTER",
+		iconOutside = true, textAlign = "CENTER", targetPlace = "right",
 		colors = true,
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
@@ -118,7 +118,7 @@ ns.defaults = {
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
-		arrows = true, arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
+		arrows = true, arrowPlace = "above", arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
@@ -151,7 +151,7 @@ ns.defaults = {
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
-		stackEnemies = true, stackFriends = false, overlapV = 0, stackByBar = false,
+		stackEnemies = true, stackFriends = false, overlapV = 0, stackBy = "name",
 		barShade = 0, brighten = 0,
 	},
 	friends = {
@@ -254,6 +254,7 @@ ns.PRESETS = {
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 		["target.border"] = true, ["target.arrows"] = true, ["target.height"] = 14,
 		["cast.timer"] = false, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["absorb.enabled"] = true,
+		["style.targetScale"] = 120, ["style.stackFriends"] = true,
 		["style.barShade"] = 30, ["style.brighten"] = 15, ["style.outline"] = "THICKOUTLINE", ["style.shadow"] = true,
 	} },
 }
@@ -779,6 +780,11 @@ f:SetScript("OnEvent", function(self, event, arg1)
 					st.fullScale = nil
 				end
 				if type(st) == "table" then st.overlapH = nil end
+				-- 0.3.31: "stack by the bar only" became a three-way choice.
+				if type(st) == "table" and st.stackByBar ~= nil then
+					if st.stackByBar then st.stackBy = "bar" end
+					st.stackByBar = nil
+				end
 				-- 0.3.29: focus border and arrows use the target's sizes.
 				local fo = type(profile) == "table" and profile.focus
 				if type(fo) == "table" then fo.borderSize, fo.arrowSize = nil, nil end

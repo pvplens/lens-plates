@@ -184,6 +184,48 @@ local function PlaceText(text)
 	text.lensPlacing = nil
 end
 
+-- Spell target: on the bar it shares the space with the spell name and gets cut short, so
+-- by default it goes under the bar, at one end, with nothing limiting its width.
+local function PlaceTarget(text)
+	local bar = text.lensBar
+	local place = bar and bar.lensTargetPlace
+	if not place or text.lensPlacing then return end
+	text.lensPlacing = true
+	pcall(function()
+		text:ClearAllPoints()
+		if place == "left" then
+			text:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+			if text.SetJustifyH then text:SetJustifyH("LEFT") end
+		else
+			text:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
+			if text.SetJustifyH then text:SetJustifyH("RIGHT") end
+		end
+	end)
+	text.lensPlacing = nil
+end
+
+local function SetTargetPlace(bar, place)
+	local text = bar.CastTargetNameText
+	if not text then return end
+	local had = bar.lensTargetPlace
+	bar.lensTargetPlace = (place == "left" or place == "right") and place or nil
+	text.lensBar = bar
+	if bar.lensTargetPlace and not text.lensTargetHooked then
+		text.lensTargetHooked = true
+		hooksecurefunc(text, "SetPoint", PlaceTarget)
+	end
+	if bar.lensTargetPlace then
+		PlaceTarget(text)
+	elseif had then
+		-- Back on the bar, where Blizzard puts it.
+		text:ClearAllPoints()
+		if bar.Text then text:SetPoint("LEFT", bar.Text, "RIGHT", 2, 0) end
+		text:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+	end
+end
+
+Cast.SetTargetPlaceForTest = function(...) return SetTargetPlace(...) end
+
 local function SetLayout(bar, iconOutside, align)
 	local icon, text = bar.Icon, bar.Text
 	local had = bar.lensIconOutside or bar.lensTextAlign
@@ -344,6 +386,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
 	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
+	pcall(SetTargetPlace, bar, s.targetPlace)
 
 	bar.lensOn = true
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
@@ -370,6 +413,7 @@ function Cast.Clear(plate)
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
 	pcall(SetLayout, bar, false, nil)
+	pcall(SetTargetPlace, bar, nil)
 	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont

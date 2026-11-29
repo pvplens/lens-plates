@@ -534,15 +534,29 @@ local function ColorName(name)
 	end
 end
 
--- Stacking zone: by default the whole plate box (with the empty space for the name) pushes
--- other plates away; "by the bar only" uses the health bar area instead.
-function SetStackBounds(plate, byBar)
+-- Stacking zone: what pushes other plates away. "plate" is Blizzard's whole plate box;
+-- "name" is the bar plus the name above it, so names never sit on a neighbour's bar;
+-- "bar" is the health bar alone, for the tightest stacks.
+function SetStackBounds(plate, mode)
 	local uf = plate.UnitFrame
-	if not (plate.SetStackingBoundsFrame and uf) then return end
-	if byBar and uf.HealthBarsContainer then
-		if pcall(plate.SetStackingBoundsFrame, plate, uf.HealthBarsContainer) then plate.lensStackByBar = true end
-	elseif plate.lensStackByBar then
-		if pcall(plate.SetStackingBoundsFrame, plate, plate) then plate.lensStackByBar = nil end
+	if not (plate.SetStackingBoundsFrame and uf and uf.HealthBarsContainer) then return end
+	local hbc = uf.HealthBarsContainer
+	if mode == "bar" then
+		if pcall(plate.SetStackingBoundsFrame, plate, hbc) then plate.lensStackMode = mode end
+	elseif mode == "name" then
+		local zone = plate.lensStackZone
+		if not zone then
+			zone = CreateFrame("Frame", nil, uf)
+			plate.lensStackZone = zone
+		end
+		local s = ns.db.style
+		local above = (s.nameAbove and (s.nameY or 0) or 0) + math.max(s.nameSize or 14, 13) + 4
+		zone:ClearAllPoints()
+		zone:SetPoint("BOTTOMLEFT", hbc, "BOTTOMLEFT", 0, 0)
+		zone:SetPoint("TOPRIGHT", hbc, "TOPRIGHT", 0, above)
+		if pcall(plate.SetStackingBoundsFrame, plate, zone) then plate.lensStackMode = mode end
+	elseif plate.lensStackMode then
+		if pcall(plate.SetStackingBoundsFrame, plate, plate) then plate.lensStackMode = nil end
 	end
 end
 
@@ -558,7 +572,7 @@ function Style.Apply(plate, unit, info)
 		return
 	end
 
-	SetStackBounds(plate, s.stackByBar)
+	SetStackBounds(plate, s.stackBy)
 
 	local path = Style.TexturePath(Style.BarTextureKey())
 	if bar then
@@ -715,7 +729,7 @@ end
 function Style.Clear(plate)
 	local uf = plate.UnitFrame
 	if not uf then return end
-	SetStackBounds(plate, false)
+	SetStackBounds(plate, nil)
 	SetBarHidden(plate, false)
 	if uf.HealthBarsContainer then pcall(SetBarHeight, uf, 0) end
 	if uf.lensRaise then pcall(Style.RaisePlate, uf, 0) end
@@ -775,7 +789,8 @@ function Style.UpdateCVars()
 		if s.alwaysShow then want.nameplateShowAll = "1" end
 		-- Blizzard fades plates to 60% with distance and 40% behind walls, and shrinks them to 80%.
 		if s.fullAlpha then want.nameplateMinAlpha = "1" want.nameplateOccludedAlphaMult = "1" end
-		if s.fullAlpha then want.nameplateMinScale = "1" end
+		-- Same size for every plate: no shrinking with distance, no bigger elites and bosses.
+		if s.fullAlpha then want.nameplateMinScale = "1" want.nameplateMaxScale = "1" want.nameplateLargerScale = "1" end
 		-- Sliders pass through tiny values on their way down to 0 ("Blizzard's"); a plate at 5%
 		-- size or opacity is as good as gone, so neither ever goes that low.
 		if (s.targetScale or 0) > 0 then

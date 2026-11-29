@@ -259,7 +259,7 @@ do
   fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
   local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
-  check(t and t.edges[1].shown and t.left.shown and t.right.shown, "target gets a border and arrows")
+  check(t and t.edges[1].shown and t.top.shown and not t.left.shown, "target gets a border and one arrow above")
   check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
   check(plates.nameplate16.UnitFrame.healthBar.selectedBorder.alpha == 0, "Blizzard's target outline hidden under ours")
   check(f and f.edges[1].shown and not f.left.shown, "focus gets its border, no arrows by default")
@@ -480,7 +480,7 @@ check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50" and C_CVar.GetCVar("nam
 do -- Stacking: which plates stack, spacing, and stacking by the bar only.
   Enum.NamePlateStackType = Enum.NamePlateStackType or { Enemy = 0, Friendly = 1 }
   CVARS.nameplateOverlapV = "1.10"
-  ns.db.style.stackFriends = true; ns.db.style.overlapV = 20; ns.db.style.stackByBar = true
+  ns.db.style.stackFriends = true; ns.db.style.overlapV = 20; ns.db.style.stackBy = "bar"
   local p = PLATES.nameplate8
   local bounds
   p.UnitFrame.HealthBarsContainer = p.UnitFrame.HealthBarsContainer or CreateFrame("Frame")
@@ -489,7 +489,7 @@ do -- Stacking: which plates stack, spacing, and stacking by the bar only.
   check(bits["nameplateStackingTypes1"] == true and bits["nameplateStackingTypes0"] == true, "enemy and friendly stacking on")
   check(CVARS.nameplateOverlapV == "0.50", "stacking spacing set, never below half a plate")
   check(bounds and bounds == p.UnitFrame.HealthBarsContainer, "plates stack by the health bar")
-  ns.db.style.stackFriends = false; ns.db.style.overlapV = 0; ns.db.style.stackByBar = false
+  ns.db.style.stackFriends = false; ns.db.style.overlapV = 0; ns.db.style.stackBy = "plate"
   ns.UpdateCVars(); ns.RefreshAll()
   check(bits["nameplateStackingTypes1"] == false, "friendly stacking off")
   check(CVARS.nameplateOverlapV == "1.10", "spacing 0 gives Blizzard's back")
@@ -581,6 +581,17 @@ do -- Visibility: lighter empty bar and brighter fill, both off at 0.
   check(bar.lensShade and bar.lensShade.shown and bar.lensLight and bar.lensLight.shown, "empty bar shade and bar light shown")
   LensPlates.Style.SetBarLightForTest(bar, 0, 0)
   check(not bar.lensShade.shown and not bar.lensLight.shown, "both gone at 0")
+end
+
+do -- Spell target under the cast bar, uncut.
+  local bar = CreateFrame("StatusBar")
+  bar.Text = bar:CreateFontString(); bar.CastTargetNameText = bar:CreateFontString()
+  LensPlates.Cast.SetTargetPlaceForTest(bar, "right")
+  local pt = bar.CastTargetNameText.points[1]
+  check(pt and pt[1] == "TOPRIGHT" and pt[2] == bar and pt[3] == "BOTTOMRIGHT" and #bar.CastTargetNameText.points == 1, "spell target under the bar, one anchor")
+  bar.CastTargetNameText:SetPoint("LEFT", bar.Text, "RIGHT", 2, 0) -- Blizzard's layout pass
+  pt = bar.CastTargetNameText.points[1]
+  check(pt and pt[1] == "TOPRIGHT" and #bar.CastTargetNameText.points == 1, "spell target stays under the bar after Blizzard's layout")
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
