@@ -12,8 +12,7 @@ local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, 
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
 local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
-local HEALER_STYLES = { { "disc", "Cross on a dark disc" }, { "plain", "Cross only" }, { "ring", "Blizzard's gold ring" } }
-local ROLE_STYLES = { { "clean", "Clean: symbol on a dark disc" }, { "ring", "Blizzard's gold ring" } }
+local ROLE_STYLES = { { "clean", "Clean: symbol on a dark background" }, { "ring", "Blizzard's gold ring" }, { "plain", "Symbol only" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
@@ -27,6 +26,25 @@ local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
 end
 -- Match BG Lens's bar and font decides the texture and font while it is on (and BG Lens is there).
+-- What greys out on the Icons page: a setting that can't change anything right now.
+local function IconsGet() return ns.db.icons, ns.db.healer end
+local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
+local function HealerOff() local _, h = IconsGet() return not (h.enabled and (h.friendly or h.enemy)) end
+local function RoleKindOff()
+	local s = IconsGet()
+	return IdentityOff() or not ((s.friendly and s.friendlyKind == "role") or (s.enemy and s.enemyKind == "role"))
+end
+local function NoRoleArt() return RoleKindOff() and HealerOff() end
+local function NoIconArt() return IdentityOff() and HealerOff() end
+local function NoBorder() return NoIconArt() or not ns.db.icons.border end
+local function IconsDisabled() return not ns.db.icons.enabled end
+local function AllyKindOff() local s = IconsGet() return not (s.enabled and s.friendly) end
+local function EnemyKindOff() local s = IconsGet() return not (s.enabled and s.enemy) end
+local function IconSizeOff() local _, h = IconsGet() return IdentityOff() and (HealerOff() or (h.size or 0) > 0) end
+local function SlotOff() return NoIconArt() and not ns.db.carriers.enabled end
+local function HealerDisabled() return not ns.db.healer.enabled end
+local function HealerGlowOff() return not (ns.db.healer.enabled and ns.db.healer.glow) end
+
 local function MatchingBGLens()
 	return ns.db.style.matchBGLens and ns.Style.HasBGLens and ns.Style.HasBGLens() and true or false
 end
@@ -229,30 +247,29 @@ Options.TABS = {
 		rows = {
 			{ header = "Class, spec and role icons" },
 			{ "icons.enabled", "Show icons", "One icon above player plates. Flag and orb carriers, then healer crosses, take the slot first." },
-			{ "icons.where", "Show in", nil, choices = ns.WHERE },
-			{ "icons.friendly", "On allies" },
-			{ "icons.friendlyKind", "Ally icon", nil, choices = KINDS },
-			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard." },
-			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS },
-			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW },
-			{ "icons.roleStyle", "Role icon style", "Clean takes the gold ring off and uses the icon border above instead.", choices = ROLE_STYLES },
-			{ "icons.shape", "Shape", nil, choices = SHAPES },
-			{ "icons.border", "Icon border", "A border on every icon above the plates: class and spec icons in the shape above, role icons and healer crosses as a ring. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size." },
-			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
-			{ "icons.borderColor", "Border colour" },
-			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1 },
-			{ "icons.x", "Horizontal offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -100, max = 100, step = 1 },
-			{ "icons.y", "Vertical offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -50, max = 100, step = 1 },
+			{ "icons.where", "Show in", nil, choices = ns.WHERE, disabled = IconsDisabled },
+			{ "icons.friendly", "On allies", nil, disabled = IconsDisabled },
+			{ "icons.friendlyKind", "Ally icon", nil, choices = KINDS, disabled = AllyKindOff },
+			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard.", disabled = IconsDisabled },
+			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS, disabled = EnemyKindOff },
+			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW, disabled = RoleKindOff },
+			{ "icons.roleStyle", "Role icon style", "How role icons and healer crosses are drawn. Clean: the symbol without Blizzard's gold ring, on a dark background in the shape below. Gold ring: Blizzard's icon, always round. Symbol only: no background.", choices = ROLE_STYLES, disabled = NoRoleArt },
+			{ "icons.shape", "Shape", "Class and spec icons, role icons and healer crosses. Blizzard's gold ring stays round.", choices = SHAPES, disabled = NoIconArt },
+			{ "icons.border", "Icon border", "A border on class, spec and role icons and healer crosses, in the shape above. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size.", disabled = NoIconArt },
+			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1, disabled = NoBorder },
+			{ "icons.borderColor", "Border colour", nil, disabled = NoBorder },
+			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1, disabled = IconSizeOff },
+			{ "icons.x", "Horizontal offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -100, max = 100, step = 1, disabled = SlotOff },
+			{ "icons.y", "Vertical offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -50, max = 100, step = 1, disabled = SlotOff },
 			{ header = "Healer crosses" },
 			{ "healer.enabled", "Healer cross on healers", "Replaces any class or spec icon on healers, whatever the icon setting above." },
-			{ "healer.where", "Show in", nil, choices = ns.WHERE },
-			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
-			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
-			{ "healer.style", "Cross style", "Cross on a dark disc, the cross alone, or Blizzard's icon with its gold ring.", choices = HEALER_STYLES },
-			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
-			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd." },
-			{ "healer.glowColor", "Glow colour" },
-			{ "healer.glowPulse", "Pulse the glow", "The glow slowly brightens and dims." },
+			{ "healer.where", "Show in", nil, choices = ns.WHERE, disabled = HealerDisabled },
+			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups.", disabled = HealerDisabled },
+			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena.", disabled = HealerDisabled },
+			{ "healer.size", "Size (0 = same as icons)", "The cross is drawn in the Role icon style, Shape and Icon border above.", min = 0, max = 64, step = 1, disabled = HealerOff },
+			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd.", disabled = HealerOff },
+			{ "healer.glowColor", "Glow colour", nil, disabled = function() return HealerOff() or HealerGlowOff() end },
+			{ "healer.glowPulse", "Pulse the glow", "The glow slowly brightens and dims.", disabled = function() return HealerOff() or HealerGlowOff() end },
 		},
 	},
 	{
@@ -398,15 +415,33 @@ end
 
 local CONTROL_X = 270
 
+-- A row with disabled = function: greyed out and unclickable while it returns true, so no
+-- setting looks like it does something when it can't. Re-checked after every change.
+local function Dependent(control, row, label)
+	if not row.disabled then return control end
+	local refresh = control.Refresh
+	function control.Refresh()
+		if refresh then refresh() end
+		local off = row.disabled() and true or false
+		local w = control.widget
+		if w.SetEnabled then w:SetEnabled(not off) elseif w.EnableMouse then w:EnableMouse(not off) end
+		if w.SetAlpha then w:SetAlpha(off and 0.4 or 1) end
+		if label and label.SetAlpha then label:SetAlpha(off and 0.4 or 1) end
+		control.off = off
+	end
+	Options.dependents[#Options.dependents + 1] = control
+	return control
+end
+
 local function Checkbox(parent, row, y)
 	local path, label, tip = row[1], row[2], row[3]
 	local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	cb:SetPoint("TOPLEFT", CONTROL_X - 4, y - 2)
 	cb:SetSize(26, 26)
-	Label(parent, label, y)
+	local fs = Label(parent, label, y)
 	Tooltip(cb, label, tip)
 	cb:SetScript("OnClick", function(self) Options.SetValue(path, self:GetChecked() and true or false) end)
-	return { path = path, Refresh = function() cb:SetChecked(Get(ns.db, path) == true) end, widget = cb }
+	return Dependent({ path = path, Refresh = function() cb:SetChecked(Get(ns.db, path) == true) end, widget = cb }, row, fs)
 end
 
 local function Slider(parent, row, y)
@@ -414,7 +449,7 @@ local function Slider(parent, row, y)
 	local slider = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
 	slider:SetPoint("TOPLEFT", CONTROL_X, y - 4)
 	slider:SetSize(250, 20)
-	Label(parent, label, y)
+	local fs = Label(parent, label, y)
 	Tooltip(slider, label, tip)
 	local steps = math.floor((row.max - row.min) / row.step + 0.5)
 	local formatters = MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label
@@ -434,7 +469,7 @@ local function Slider(parent, row, y)
 			if Get(ns.db, path) ~= value then Options.SetValue(path, value) end
 		end, slider)
 	end
-	return control
+	return Dependent(control, row, fs)
 end
 
 local function Dropdown(parent, row, y)
@@ -442,7 +477,7 @@ local function Dropdown(parent, row, y)
 	local dd = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	dd:SetPoint("TOPLEFT", CONTROL_X, y - 2)
 	dd:SetWidth(250)
-	Label(parent, label, y)
+	local fs = Label(parent, label, y)
 	Tooltip(dd, label, tip)
 	local function List() return type(row.choices) == "function" and row.choices() or row.choices end
 	if dd.SetupMenu then
@@ -457,10 +492,8 @@ local function Dropdown(parent, row, y)
 	local control = { path = path, widget = dd }
 	function control.Refresh()
 		if dd.GenerateMenu then dd:GenerateMenu() end
-		if row.disabled and dd.SetEnabled then dd:SetEnabled(not row.disabled()) end
 	end
-	if row.disabled then Options.dependents[#Options.dependents + 1] = control end
-	return control
+	return Dependent(control, row, fs)
 end
 
 -- WoW gives addons no way to read colours off the screen, so there is no eyedropper.
@@ -512,7 +545,7 @@ local function Color(parent, row, y)
 	b.swatch = b:CreateTexture(nil, "ARTWORK")
 	b.swatch:SetPoint("TOPLEFT", 1, -1)
 	b.swatch:SetPoint("BOTTOMRIGHT", -1, 1)
-	Label(parent, label, y)
+	local fs = Label(parent, label, y)
 	Tooltip(b, label, tip)
 	local function Refresh()
 		local c = Get(ns.db, path) or Get(ns.defaults, path)
@@ -534,7 +567,7 @@ local function Color(parent, row, y)
 			cancelFunc = function() Options.SetValue(path, old) Refresh() end,
 		})
 	end)
-	return { path = path, widget = b, Refresh = Refresh }
+	return Dependent({ path = path, widget = b, Refresh = Refresh }, row, fs)
 end
 
 local function BuildPage(tab, parent)
@@ -939,43 +972,6 @@ local function DrawIcon(p, sample, tabKey)
 	local s, icon = db.icons, p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
-	if p.iconBorder then p.iconBorder:Hide() end
-	local healGlow
-	p.iconFramed = nil
-	icon:RemoveMaskTexture(p.mask)
-	p.roleIcon:RemoveMaskTexture(p.roleMask)
-	p.roleIcon:SetTexCoord(0, 1, 0, 1)
-	icon:SetTexCoord(0, 1, 0, 1)
-	local size, x, y = s.size, s.x, s.y
-	if tabKey == "bgs" and not sample.friendly and db.carriers.enabled then
-		icon:SetTexture(132486)
-		size = db.carriers.size
-	elseif tabKey == "totems" and not sample.friendly then
-		if not db.totems.enabled then return end
-		icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		size, x, y = db.totems.size, db.totems.x, db.totems.y
-	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
-		icon = p.roleIcon
-		local framed = ns.Icons.SetHealerCross(icon, db.healer.style)
-		p.iconHealer = framed == "disc" and "disc" or "plain"
-		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
-		healGlow = db.healer.glow
-	else
-		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
-		local kind = sample.friendly and s.friendlyKind or s.enemyKind
-		if kind == "role" then
-			if not ns.Icons.RoleShown(sample.role) then return end
-			icon = p.roleIcon
-			local _, cropped = ns.Icons.SetRoleIcon(icon, sample.role, s.roleStyle ~= "ring")
-			if cropped then icon:AddMaskTexture(p.roleMask) end
-			p.iconFramed = "role"
-		else
-			ns.Icons.SetClassIcon(icon, sample.class)
-			if s.shape == "circle" then icon:AddMaskTexture(p.mask) end
-			p.iconFramed = true
-		end
-	end
 	if not p.iconBorder then
 		p.iconBorder = p:CreateTexture(nil, "BACKGROUND", nil, 1)
 		p.iconBorderMask = p:CreateMaskTexture()
@@ -989,35 +985,56 @@ local function DrawIcon(p, sample, tabKey)
 		p.iconDiscMask:SetAllPoints(p.iconDisc)
 		p.iconDisc:AddMaskTexture(p.iconDiscMask)
 	end
+	p.iconBorder:Hide()
 	p.iconDisc:Hide()
-	local framed = p.iconFramed
-	local healer = p.iconHealer
-	p.iconFramed, p.iconHealer = nil, nil
-	local edge = (framed and s.border) and (s.borderSize or 2) or 0
-	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
-	p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
-	p.iconBorder:ClearAllPoints()
-	p.iconBorder:SetPoint("CENTER", icon, "CENTER")
-	p.iconBorder:SetSize(size, size)
-	if s.shape == "circle" or framed == "role" then p.iconBorder:AddMaskTexture(p.iconBorderMask) else p.iconBorder:RemoveMaskTexture(p.iconBorderMask) end
-	p.iconBorder:SetShown(edge > 0)
-	icon:ClearAllPoints()
-	icon:SetSize(size - edge * 2, size - edge * 2)
-	if healer then -- the healer cross with its own border, as Plates.lua draws it
-		local hedge, inner, cross = ns.Icons.HealerLayout(size, healer)
-		p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
-		p.iconBorder:AddMaskTexture(p.iconBorderMask)
-		p.iconBorder:SetShown(hedge > 0)
-		icon:SetSize(cross, cross)
-		edge = (size - cross) / 2
-		if healer == "disc" then
-			p.iconDisc:SetColorTexture(0, 0, 0, 0.85)
-			p.iconDisc:ClearAllPoints()
-			p.iconDisc:SetPoint("CENTER", icon, "CENTER")
-			p.iconDisc:SetSize(inner, inner)
-			p.iconDisc:Show()
+	local healGlow, framed, role
+	icon:RemoveMaskTexture(p.mask)
+	icon:SetTexCoord(0, 1, 0, 1)
+	local size, x, y = s.size, s.x, s.y
+	if tabKey == "bgs" and not sample.friendly and db.carriers.enabled then
+		icon:SetTexture(132486)
+		size = db.carriers.size
+	elseif tabKey == "totems" and not sample.friendly then
+		if not db.totems.enabled then return end
+		icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		size, x, y = db.totems.size, db.totems.x, db.totems.y
+	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
+		role = "HEALER"
+		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
+		healGlow = db.healer.glow
+	else
+		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
+		local kind = sample.friendly and s.friendlyKind or s.enemyKind
+		if kind == "role" and sample.role then
+			if not ns.Icons.RoleShown(sample.role) then return end
+			role = sample.role
+			healGlow = role == "HEALER" and db.healer.glow
+		else
+			ns.Icons.SetClassIcon(icon, sample.class)
+			if s.shape == "circle" then icon:AddMaskTexture(p.mask) end
+			framed = true
 		end
 	end
+	local edge
+	if role then
+		-- The same look the plates draw (Plates.lua, Icons.DrawRole).
+		icon = p.roleIcon
+		local parts = { tex = icon, mask = p.roleMask, border = p.iconBorder, borderMask = p.iconBorderMask, disc = p.iconDisc, discMask = p.iconDiscMask }
+		if not ns.Icons.DrawRole(parts, role, size) then return end
+		edge = s.border and (s.borderSize or 2) or 0
+	else
+		edge = (framed and s.border) and (s.borderSize or 2) or 0
+		local bc = s.borderColor or { r = 0, g = 0, b = 0 }
+		p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
+		p.iconBorder:ClearAllPoints()
+		p.iconBorder:SetPoint("CENTER", icon, "CENTER")
+		p.iconBorder:SetSize(size, size)
+		if s.shape == "circle" then p.iconBorder:AddMaskTexture(p.iconBorderMask) else p.iconBorder:RemoveMaskTexture(p.iconBorderMask) end
+		p.iconBorder:SetShown(edge > 0)
+		icon:SetSize(size - edge * 2, size - edge * 2)
+	end
+	icon:ClearAllPoints()
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()

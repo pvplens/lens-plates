@@ -165,15 +165,55 @@ Icons.Holder = Holder
 Icons.SetClassIcon = SetClassIcon
 Icons.SetRoleIcon = SetRoleIcon
 
--- Healer cross styles: "disc" a plain cross on a small dark disc, "plain" the cross alone,
--- "ring" Blizzard's role icon with its gold ring. Returns how to frame it (nil: nothing drawn).
-local PLAIN_CROSS = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer-Micro" }
-function Icons.SetHealerCross(tex, style)
-	if style == "ring" then return SetRoleIcon(tex, "HEALER") and false or nil end
-	local atlas = FirstAtlas(unpack(PLAIN_CROSS))
-	if not atlas then return SetRoleIcon(tex, "HEALER") and false or nil end
-	tex:SetAtlas(atlas)
-	return style == "plain" and false or "disc"
+-- One look for role icons and healer crosses (icons.roleStyle):
+--   "clean"  the full-size symbol with its gold ring cut off, on a dark backdrop in the icon shape;
+--   "ring"   Blizzard's icon with its gold ring (always round, as the ring is);
+--   "plain"  the small symbol alone.
+-- The icon border (icons.border*) goes round all three, in the icon shape.
+local PLAIN_ATLAS = {
+	HEALER = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer-Micro" },
+	TANK = { "roleicon-tiny-tank", "UI-LFG-RoleIcon-Tank-Micro" },
+	DAMAGER = { "roleicon-tiny-dps", "UI-LFG-RoleIcon-DPS-Micro" },
+}
+local function MaskIf(tex, mask, on)
+	if on then tex:AddMaskTexture(mask) else tex:RemoveMaskTexture(mask) end
+end
+-- parts: tex, mask, border, borderMask, disc, discMask. The caller places tex; the border and
+-- backdrop centre on it. Returns true when something was drawn.
+function Icons.DrawRole(parts, role, size)
+	local s = ns.db.icons
+	local style = s.roleStyle
+	local tex = parts.tex
+	tex:RemoveMaskTexture(parts.mask)
+	tex:SetTexCoord(0, 1, 0, 1)
+	local drawn, cropped
+	if style == "plain" then
+		local list = PLAIN_ATLAS[role]
+		local atlas = list and FirstAtlas(unpack(list))
+		if atlas then tex:SetAtlas(atlas) drawn = true else drawn = SetRoleIcon(tex, role, false) end
+	else
+		drawn, cropped = SetRoleIcon(tex, role, style ~= "ring")
+	end
+	if not drawn then return false end
+	local round = style == "ring" or s.shape == "circle"
+	if cropped then tex:AddMaskTexture(parts.mask) end
+	local edge = s.border and (s.borderSize or 2) or 0
+	local inner = size - edge * 2
+	tex:SetSize(inner, inner)
+	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
+	parts.border:SetColorTexture(bc.r, bc.g, bc.b, 1)
+	parts.border:ClearAllPoints()
+	parts.border:SetPoint("CENTER", tex, "CENTER")
+	parts.border:SetSize(size, size)
+	MaskIf(parts.border, parts.borderMask, round)
+	parts.border:SetShown(edge > 0)
+	parts.disc:SetColorTexture(0, 0, 0, 0.85)
+	parts.disc:ClearAllPoints()
+	parts.disc:SetPoint("CENTER", tex, "CENTER")
+	parts.disc:SetSize(inner, inner)
+	MaskIf(parts.disc, parts.discMask, round)
+	parts.disc:SetShown(style == "clean")
+	return true
 end
 
 local function ResetTexture(tex)
@@ -188,50 +228,19 @@ local function IconSize()
 end
 Icons.Size = IconSize
 
--- The icon border (icons.border*) on a healer cross: a round ring of that colour behind
--- the cross, around the dark disc when the style has one. Works the same for every style.
-function Icons.HealerLayout(size, style)
-	local s = ns.db.icons
-	local edge = s.border and (s.borderSize or 2) or 0
-	local inner = size - edge * 2
-	local cross = style == "disc" and inner * 0.72 or inner
-	return edge, inner, cross
-end
-
-local function LayoutHealer(icon, plate, size, x, y, disc)
-	local h = ns.db.icons
-	icon:ClearAllPoints()
-	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
-	icon:SetSize(size, size)
-	icon.tex:RemoveMaskTexture(icon.mask)
-	local edge, inner, cross = Icons.HealerLayout(size, disc and "disc" or "plain")
-	icon.tex:SetSize(cross, cross)
-	icon.border:AddMaskTexture(icon.borderMask)
-	local bc = h.borderColor or { r = 1, g = 1, b = 1 }
-	icon.border:SetColorTexture(bc.r, bc.g, bc.b, 1)
-	icon.border:ClearAllPoints()
-	icon.border:SetPoint("CENTER")
-	icon.border:SetSize(size, size)
-	icon.border:SetShown(edge > 0)
-	icon.disc:SetColorTexture(0, 0, 0, 0.85)
-	icon.disc:ClearAllPoints()
-	icon.disc:SetPoint("CENTER")
-	icon.disc:SetSize(inner, inner)
-	icon.disc:SetShown(disc and true or false)
-end
-
--- The border (icons.border*) goes on everything in the icon slot except flag and orb
--- carriers: class and spec icons (in the chosen shape), role icons and healer crosses
--- (always round, as they are drawn round). framed: true class/spec, "role", false none.
+-- Places the icon. framed: true for class and spec icons, which get the icon border in the
+-- chosen shape; false for flag and orb carriers, drawn as they are. Role icons and healer
+-- crosses are placed unframed, then Icons.DrawRole adds their own border.
 local function LayoutIcon(icon, plate, size, x, y, framed)
 	local s = ns.db.icons
 	icon.disc:Hide()
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
-	local circle = framed == true and s.shape == "circle"
+	icon.lensSize = size
+	local circle = framed and s.shape == "circle"
 	if circle then icon.tex:AddMaskTexture(icon.mask) else icon.tex:RemoveMaskTexture(icon.mask) end
-	if circle or framed == "role" then
+	if circle then
 		icon.border:AddMaskTexture(icon.borderMask)
 	else
 		icon.border:RemoveMaskTexture(icon.borderMask)
@@ -274,11 +283,11 @@ local function DrawHealer(icon, plate, info)
 	if not (s.enabled and info.role == "HEALER" and ns.ShowsHere(s.where)) then return false end
 	if not SideAllowed(info, s.friendly, s.enemy) then return false end
 	ResetTexture(icon.tex)
-	local framed = Icons.SetHealerCross(icon.tex, s.style)
-	if framed == nil then return false end
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
 	local size = (s.size and s.size > 0) and s.size or IconSize()
-	LayoutHealer(icon, plate, size, ns.db.icons.x, ns.db.icons.y, framed == "disc")
+	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
+	if not Icons.DrawRole(icon, "HEALER", size) then return false end
+	icon.isHealer = true
 	return true
 end
 
@@ -306,11 +315,9 @@ local function DrawIdentity(icon, plate, info)
 		if info.role then
 			-- Roles switched off show nothing, so "healers only" really means only healers.
 			if not Icons.RoleShown(info.role) then return false end
-			local cropped
-			drawn, cropped = SetRoleIcon(icon.tex, info.role, s.roleStyle ~= "ring")
-			if drawn then
-				LayoutIcon(icon, plate, IconSize(), s.x, s.y, "role")
-				if cropped then icon.tex:AddMaskTexture(icon.mask) end
+			LayoutIcon(icon, plate, IconSize(), s.x, s.y, false)
+			if Icons.DrawRole(icon, info.role, IconSize()) then
+				icon.isHealer = info.role == "HEALER"
 				return true
 			end
 		elseif not Icons.RoleShown(nil) then
@@ -415,15 +422,15 @@ function Icons.Apply(plate, unit, info)
 	local h = Holder(plate)
 	local icon = h.icon
 	local shown = false
+	icon.isHealer = false
 	local ghostHidden = info.isGhost and info.isPlayer and ns.db.style.hideGhosts
 	if not info.isMinion and not ghostHidden then
 		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
 	end
 	icon:SetShown(shown)
 	-- Optional glow behind healer crosses.
-	local glow = shown and ns.db.healer.glow and info.role == "HEALER" and icon.tex:GetAtlas() ~= nil
-		and tostring(icon.tex:GetAtlas()):find("Healer") ~= nil
-	Icons.ShowGlow(icon.glow, icon, IconSize(), glow and true or false)
+	local glow = shown and ns.db.healer.glow and icon.isHealer
+	Icons.ShowGlow(icon.glow, icon, icon.lensSize or IconSize(), glow and true or false)
 	ShowArenaNumber(h, plate, info)
 end
 

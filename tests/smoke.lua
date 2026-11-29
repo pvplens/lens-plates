@@ -639,19 +639,43 @@ do
   check(ns.Options.ApplyPreset and ns.Options.Confirm, "preset and delete ask before replacing a profile")
 end
 
--- 0.3.39: one icon border for everything in the slot, the healer cross included.
+-- 0.3.48: role icons and healer crosses share one look: role style, shape and border.
 do
   local ic = ns.db.icons
-  local was = { ic.border, ic.borderSize }
-  ic.border, ic.borderSize = false, 3
-  local e0, i0, c0 = ns.Icons.HealerLayout(30, "disc")
-  ic.border = true
-  local e1, i1, c1 = ns.Icons.HealerLayout(30, "disc")
-  check(e0 == 0 and e1 == 3 and i1 == 24 and c1 < c0, "icon border makes a ring round the healer cross")
-  local _, _, cp = ns.Icons.HealerLayout(30, "plain")
-  check(cp == 24, "icon border applies to the plain cross too")
-  check(ns.defaults.healer.border == nil, "no separate healer border setting")
-  ic.border, ic.borderSize = was[1], was[2]
+  local was = { ic.border, ic.borderSize, ic.roleStyle, ic.shape }
+  local f = CreateFrame("Frame")
+  local parts = { tex = f:CreateTexture(), mask = f:CreateMaskTexture(), border = f:CreateTexture(),
+    borderMask = f:CreateMaskTexture(), disc = f:CreateTexture(), discMask = f:CreateMaskTexture() }
+  ic.border, ic.borderSize, ic.roleStyle, ic.shape = true, 3, "clean", "square"
+  check(ns.Icons.DrawRole(parts, "HEALER", 30), "healer cross drawn in the role look")
+  check(parts.tex.w == 24 and parts.border:IsShown() and parts.disc:IsShown(), "clean: border round a dark backdrop")
+  ic.roleStyle = "plain"
+  ns.Icons.DrawRole(parts, "TANK", 30)
+  check(not parts.disc:IsShown(), "symbol only has no backdrop")
+  ic.border = false
+  ns.Icons.DrawRole(parts, "TANK", 30)
+  check(parts.tex.w == 30 and not parts.border:IsShown(), "no border: symbol fills the icon")
+  check(ns.defaults.healer.style == nil and ns.defaults.healer.border == nil, "no separate healer style or border")
+  ic.border, ic.borderSize, ic.roleStyle, ic.shape = was[1], was[2], was[3], was[4]
+end
+
+-- 0.3.48: Icons page options grey out when they can't change anything.
+do
+  local O = ns.Options
+  local ic, hl = ns.db.icons, ns.db.healer
+  local was = { ic.friendly, ic.enemy, hl.enabled }
+  local rows = {}
+  for _, tab in ipairs(O.TABS or {}) do for _, row in ipairs(tab.rows or {}) do if row[1] then rows[row[1]] = row end end end
+  if rows["icons.roleStyle"] then
+    ic.friendly, ic.enemy, hl.enabled = false, false, true
+    check(rows["icons.roleShow"].disabled(), "role icons on greys out with no sides ticked")
+    check(not rows["icons.roleStyle"].disabled() and not rows["icons.shape"].disabled(), "style and shape stay live for the healer cross")
+    hl.enabled = false
+    check(rows["icons.roleStyle"].disabled() and rows["icons.shape"].disabled() and rows["icons.border"].disabled(), "nothing to draw: style, shape and border grey out")
+  else
+    check(false, "options rows reachable for the grey-out test")
+  end
+  ic.friendly, ic.enemy, hl.enabled = was[1], was[2], was[3]
 end
 
 -- 0.3.36: role icon sets; the target arrow sits in the middle of the bar.

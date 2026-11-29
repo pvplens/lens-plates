@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.47"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.48"
 
 local issecret = issecretvalue or function() return false end
 
@@ -130,7 +130,7 @@ ns.defaults = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, style = "disc", glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
@@ -865,6 +865,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 						ic.border, ic.borderSize, ic.borderColor = true, hl.borderSize or ic.borderSize, hl.borderColor or ic.borderColor
 					end
 					hl.border, hl.borderSize, hl.borderColor = nil, nil, nil
+					-- 0.3.48: healer crosses take the role icon style; their own style folds into it.
+					if (hl.style == "plain" or hl.style == "ring") and type(ic) == "table" then ic.roleStyle = hl.style end
+					hl.style = nil
 				end
 				-- 0.3.36: the arrow above the bar covered the name; it now sits on the bar.
 				local tg = type(profile) == "table" and profile.target
