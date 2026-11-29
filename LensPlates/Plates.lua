@@ -166,7 +166,8 @@ end
 -- Returns true when something was drawn.
 local function DrawCarrier(icon, plate, info)
 	local s = ns.db.carriers
-	if not (s.enabled and info.carrier ~= nil and ns.ShowsHere(s.where)) then return false end
+	-- Carriers only exist in battlegrounds and Blitz, so there is no "where" setting.
+	if not (s.enabled and info.carrier ~= nil) then return false end
 	local entry = CARRIER[info.carrier]
 	if not entry or (entry.kind == "flag" and not s.flags) or (entry.kind == "orb" and not s.orbs) then return false end
 	ResetTexture(icon.tex)

@@ -218,7 +218,6 @@ Options.TABS = {
 		rows = {
 			{ header = "Flag and orb carriers" },
 			{ "carriers.enabled", "Show carriers", "Flag and orb icons on carriers of both teams, in battlegrounds and Blitz." },
-			{ "carriers.where", "Show in", nil, choices = ns.WHERE },
 			{ "carriers.flags", "Flags" },
 			{ "carriers.orbs", "Orbs" },
 			{ "carriers.size", "Size", nil, min = 12, max = 64, step = 1 },

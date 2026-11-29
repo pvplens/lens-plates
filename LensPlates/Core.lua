@@ -130,7 +130,7 @@ ns.defaults = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
 	},
 	carriers = {
-		enabled = true, where = "bgs", flags = true, orbs = true, size = 34,
+		enabled = true, flags = true, orbs = true, size = 34,
 	},
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
