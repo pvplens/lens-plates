@@ -1,4 +1,4 @@
--- Lens Plates shield bar: a unit's total absorb shield drawn on its health bar, as a share
+-- Lens Plates absorb bar: a unit's total damage absorbs (shields) drawn on its health bar, as a share
 -- of its maximum health. Midnight hides health and absorb values from addons; a status bar
 -- can still be given them, so the amount is never read, only drawn.
 
