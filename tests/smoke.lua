@@ -139,6 +139,15 @@ check(dn.points[1] == nil or dn.points[1][1] ~= "BOTTOMLEFT", "name above off gi
 ns.db.style.nameAbove = true; ns.db.style.nameAlign = "CENTER"
 WORLD.units.nameplate5 = nil
 
+-- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
+WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
+ns.db.healer.where = "always"
+fire("NAME_PLATE_UNIT_ADDED", "nameplate10")
+check(PLATES.nameplate10.UnitFrame.name.alpha == 0 and not PLATES.nameplate10.lensHolder.icon.shown, "ghost's name and icon hidden")
+WORLD.units.nameplate10.ghost = false; ns.RefreshUnit("nameplate10")
+check(PLATES.nameplate10.UnitFrame.name.alpha == 1 and PLATES.nameplate10.lensHolder.icon.shown, "back when alive")
+WORLD.units.nameplate10 = nil; ns.db.healer.where = "pvp"
+
 -- Personal resource display: never touched.
 WORLD.units.nameplate9 = { player = true, friend = true, self = true, name = "Davethemage", class = "MAGE" }
 fire("NAME_PLATE_UNIT_ADDED", "nameplate9")

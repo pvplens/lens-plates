@@ -103,6 +103,7 @@ RequestBattlefieldScoreData = function() end
 GetNormalizedRealmName = function() return "Silvermoon" end
 local function U(unit) return WORLD.units[unit] or WORLD.arena[unit] or {} end
 UnitExists = function(u) return WORLD.units[u] ~= nil or WORLD.arena[u] ~= nil end
+UnitIsDeadOrGhost = function(u) return U(u).ghost or false end
 UnitIsUnit = function(a, b) return b == "player" and U(a).self or false end
 UnitIsPlayer = function(u) return U(u).player or false end
 UnitIsFriend = function(_, u) return U(u).friend or false end

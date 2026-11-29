@@ -41,7 +41,7 @@ Options.TABS = {
 	{
 		key = "general", name = "General",
 		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where",
-			"style.targetScale", "style.nonTargetAlpha", "style.hideFriendlyNpcs" },
+			"style.targetScale", "style.nonTargetAlpha", "style.hideFriendlyNpcs", "style.hideGhosts" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
@@ -57,6 +57,7 @@ Options.TABS = {
 			{ "style.targetScale", "Target plate size (0 = Blizzard's)", "Your target's plate grows to this percent.", min = 0, max = 200, step = 5 },
 			{ "style.nonTargetAlpha", "Other plates' opacity (0 = Blizzard's)", "Opacity of plates that aren't your target, in percent.", min = 0, max = 100, step = 5 },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Your setting comes back when it's off." },
+			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ header = "Test" },
 			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, so you can tune them anywhere.",
 				click = function() SlashCmdList.LENSPLATES("test") end },

@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.2.1"
+ns.version = "0.2.2"
 
 local issecret = issecretvalue or function() return false end
 
@@ -124,7 +124,7 @@ ns.defaults = {
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
-		castHeight = 0, hideCastIcon = false,
+		castHeight = 0, hideCastIcon = false, hideGhosts = true,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -403,6 +403,8 @@ function ns.UnitInfo(unit)
 	info.isEnemy = readable(call(UnitCanAttack, "player", unit), "boolean") == true
 	info.isMinion = readable(call(UnitIsMinion, unit), "boolean") == true
 	info.isOthersPet = readable(call(UnitIsOtherPlayersPet, unit), "boolean") == true
+	-- Dead and released players: ghosts are invisible to the living but keep their plate.
+	info.isGhost = readable(call(UnitIsDeadOrGhost, unit), "boolean") == true
 	if info.isPlayer then
 		info.key = ns.UnitKey(unit)
 		local _, class = call(UnitClass, unit)
@@ -526,11 +528,13 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
 			"GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_UPDATE_RESTING",
-			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED" }) do
+			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "UNIT_FLAGS" }) do
 			self:RegisterEvent(e)
 		end
 		if ns.Options then ns.Options.Build() end
 		StartTicker()
+	elseif event == "UNIT_FLAGS" then
+		if type(arg1) == "string" and arg1:find("^nameplate") then ns.RefreshUnit(arg1) end
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		ns.context = ns.context or ns.Context()
 		ApplyPlate(arg1)

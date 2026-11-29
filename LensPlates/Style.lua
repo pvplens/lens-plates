@@ -332,8 +332,9 @@ function Style.Apply(plate, unit, info)
 		end
 		name.lensColor = color or nil
 		-- NPC names only on your target.
-		local hideName = s.hideNpcNames and not info.isPlayer
-			and not ns.Readable(ns.Call(UnitIsUnit, unit, "target"), "boolean")
+		local hideName = (s.hideNpcNames and not info.isPlayer
+			and not ns.Readable(ns.Call(UnitIsUnit, unit, "target"), "boolean"))
+			or (s.hideGhosts and info.isPlayer and info.isGhost)
 		if hideName then
 			name:SetAlpha(0)
 			name.lensNpcHidden = true

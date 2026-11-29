@@ -270,7 +270,8 @@ function Icons.Apply(plate, unit, info)
 	local h = Holder(plate)
 	local icon = h.icon
 	local shown = false
-	if not info.isMinion then
+	local ghostHidden = info.isGhost and info.isPlayer and ns.db.style.hideGhosts
+	if not info.isMinion and not ghostHidden then
 		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
 	end
 	icon:SetShown(shown)
