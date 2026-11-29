@@ -345,7 +345,7 @@ local function ShowArenaNumber(h, plate, info)
 	end
 	local style = ns.db.style
 	local font = (style.enabled and ns.Style.FontPath(ns.Style.FontKey())) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
-	h.number:SetFont(font, s.size, "OUTLINE")
+	h.number:SetFont(font, s.size, ns.FontFlags("OUTLINE"))
 	ns.Style.SetShadow(h.number, style.enabled and style.shadow)
 	h.number:SetText(tostring(info.arenaIndex))
 	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]

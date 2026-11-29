@@ -203,7 +203,7 @@ local function SetTextSize(text, size)
 	local original = text.lensOriginalFont
 	local face = ns.Style.FontPath(ns.Style.FontKey()) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
 	if (size and size > 0) or ns.Style.FontPath(ns.Style.FontKey()) then
-		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, "OUTLINE")
+		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, ns.FontFlags("OUTLINE"))
 		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
 		text.lensFont = true
 	elseif text.lensFont and original[1] then
@@ -348,7 +348,7 @@ local function SetTimer(bar, on, size)
 	if not timer then return end
 	if on then
 		local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
-		timer:SetFont(face, size or 10, "OUTLINE")
+		timer:SetFont(face, size or 10, ns.FontFlags("OUTLINE"))
 		timer:Show()
 	else
 		timer:Hide()
@@ -412,7 +412,7 @@ local function DrawSample(plate, bar, on)
 	else sample.icon:SetPoint("LEFT", sample, "LEFT", 0, 0) end
 	sample.icon:SetShown(s.showIcon and true or false)
 	local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
-	sample.text:SetFont(face, (s.textSize or 0) > 0 and s.textSize or 9, "OUTLINE")
+	sample.text:SetFont(face, (s.textSize or 0) > 0 and s.textSize or 9, ns.FontFlags("OUTLINE"))
 	sample.text:ClearAllPoints()
 	if s.textAlign == "LEFT" then
 		sample.text:SetPoint("LEFT", sample, "LEFT", (s.iconOutside or not s.showIcon) and 3 or iconSize + 3, 0)
@@ -421,7 +421,7 @@ local function DrawSample(plate, bar, on)
 	end
 	sample.text:SetText("Shadow Bolt")
 	sample.text:SetShown(s.showName and true or false)
-	sample.timer:SetFont(face, s.timerSize or 10, "OUTLINE")
+	sample.timer:SetFont(face, s.timerSize or 10, ns.FontFlags("OUTLINE"))
 	sample.timer:ClearAllPoints()
 	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
 	sample.timer:SetShown(s.timer and true or false)

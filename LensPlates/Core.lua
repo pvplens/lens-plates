@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.45"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.46"
 
 local issecret = issecretvalue or function() return false end
 
@@ -629,6 +629,25 @@ end
 function ns.NoSnap(tex)
 	if tex.SetSnapToPixelGrid then pcall(tex.SetSnapToPixelGrid, tex, false) end
 	if tex.SetTexelSnappingBias then pcall(tex.SetTexelSnappingBias, tex, 0) end
+end
+
+-- Font flags for plate text. Midnight draws nameplate text with "SLUG" (sharp vector text
+-- that stays crisp at any plate size); Blizzard's own nameplate fonts carry it, and a font
+-- set without it is drawn as a scaled bitmap, which looks soft. Added whenever the game's
+-- own nameplate font uses it.
+local slug
+function ns.FontFlags(outline)
+	if slug == nil then
+		slug = false
+		local font = rawget(_G, "SystemFont_NamePlate")
+		if font and font.GetFont then
+			local _, _, flags = font:GetFont()
+			slug = type(flags) == "string" and flags:find("SLUG") ~= nil
+		end
+	end
+	outline = (outline and outline ~= "NONE") and outline or ""
+	if not slug then return outline end
+	return outline == "" and "SLUG" or (outline .. ", SLUG")
 end
 
 function ns.LogError(where, err)

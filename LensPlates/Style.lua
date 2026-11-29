@@ -520,7 +520,7 @@ local function SetHealthTexts(bar, place, size)
 		local o = text.lensOriginalFont
 		if size and size > 0 then
 			local face = Style.FontPath(Style.FontKey()) or ns.Readable(o[1]) or STANDARD_TEXT_FONT
-			text:SetFont(face, size, "OUTLINE")
+			text:SetFont(face, size, ns.FontFlags("OUTLINE"))
 			ns.KeepTextHeight(text, size)
 			text.lensFont = true
 		elseif text.lensFont and o[1] then
@@ -652,7 +652,7 @@ function Style.Apply(plate, unit, info)
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
 			font = face or ns.Readable(font) or STANDARD_TEXT_FONT
 			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
-			name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
+			name:SetFont(font, size, ns.FontFlags(s.outline))
 			ns.KeepTextHeight(name, size)
 		end
 		local ok, err = pcall(SetShadow, name, s.shadow)
