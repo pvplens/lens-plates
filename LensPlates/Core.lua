@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.49"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.50"
 
 local issecret = issecretvalue or function() return false end
 
@@ -105,7 +105,7 @@ ns.defaults = {
 		enemy = true, enemyKind = "class",
 		size = 26, x = 0, y = 4, shape = "circle", border = true,
 		borderSize = 2, borderColor = { r = 0, g = 0, b = 0 },
-		roleShow = "all", roleStyle = "classic",
+		roleShow = "all", roleStyle = "ring",
 	},
 	cast = {
 		enabled = true, enemy = true, friendly = true, height = 0, width = 0, friendlyHeight = 0, friendlyWidth = 0, texture = "blizzard",
@@ -869,8 +869,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 					if (hl.style == "plain" or hl.style == "ring") and type(ic) == "table" then ic.roleStyle = hl.style end
 					hl.style = nil
 				end
-				-- 0.3.49: the "clean" role look (0.3.47) is gone; back to the classic look.
-				if type(ic) == "table" and ic.roleStyle == "clean" then ic.roleStyle = "classic" end
+				-- 0.3.50: role styles are now gold ring (default), dark disc and symbol only; the
+				-- "classic" look (healer cross on a disc) and 0.3.47's "clean" move to the gold ring.
+				if type(ic) == "table" and (ic.roleStyle == "classic" or ic.roleStyle == "clean") then ic.roleStyle = "ring" end
 				-- 0.3.36: the arrow above the bar covered the name; it now sits on the bar.
 				local tg = type(profile) == "table" and profile.target
 				if type(tg) == "table" and tg.arrowPlace == "above" then tg.arrowPlace = "center" end

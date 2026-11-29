@@ -22,10 +22,11 @@ local function FirstAtlas(...)
 	end
 end
 
+-- Blizzard's full-size ringed role art first: the micro versions turn blurry when scaled up.
 local ROLE_ATLAS = {
-	HEALER = { "UI-LFG-RoleIcon-Healer-Micro", "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
-	TANK = { "UI-LFG-RoleIcon-Tank-Micro", "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
-	DAMAGER = { "UI-LFG-RoleIcon-DPS-Micro", "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
+	HEALER = { "UI-LFG-RoleIcon-Healer", "UI-LFG-RoleIcon-Healer-Micro", "roleicon-tiny-healer" },
+	TANK = { "UI-LFG-RoleIcon-Tank", "UI-LFG-RoleIcon-Tank-Micro", "roleicon-tiny-tank" },
+	DAMAGER = { "UI-LFG-RoleIcon-DPS", "UI-LFG-RoleIcon-DPS-Micro", "roleicon-tiny-dps" },
 }
 
 -- Flag and orb icons (the game's own), keyed by PvP unit classification.
@@ -153,15 +154,13 @@ Icons.SetClassIcon = SetClassIcon
 Icons.SetRoleIcon = SetRoleIcon
 
 -- One look for role icons and healer crosses (icons.roleStyle):
---   "classic"  healers get the plain cross on a dark disc, tanks and damage Blizzard's icon;
---   "ring"     Blizzard's icon with its gold ring for every role;
---   "plain"    the small symbol alone.
--- The icon border (icons.border*) goes round all of them, in the icon shape.
-local PLAIN_ATLAS = {
-	HEALER = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer-Micro" },
-	TANK = { "roleicon-tiny-tank", "UI-LFG-RoleIcon-Tank-Micro" },
-	DAMAGER = { "roleicon-tiny-dps", "UI-LFG-RoleIcon-DPS-Micro" },
-}
+--   "ring"   Blizzard's role art with its gold ring (the default);
+--   "dark"   our shaded symbols (Media/Role*.tga) on a dark disc, in the icon shape;
+--   "plain"  our coloured symbols (Media/Role*Flat.tga) with no background.
+-- The icon border (icons.border*) goes round all of them, in the icon shape. The art comes
+-- from tools/role_art.py.
+local MEDIA = "Interface\\AddOns\\LensPlates\\Media\\"
+local ROLE_ART = { HEALER = "RoleHealer", TANK = "RoleTank", DAMAGER = "RoleDamager" }
 local function MaskIf(tex, mask, on)
 	if on then tex:AddMaskTexture(mask) else tex:RemoveMaskTexture(mask) end
 end
@@ -173,21 +172,19 @@ function Icons.DrawRole(parts, role, size)
 	local tex = parts.tex
 	tex:RemoveMaskTexture(parts.mask)
 	tex:SetTexCoord(0, 1, 0, 1)
-	local disc = style == "classic" and role == "HEALER"
-	local drawn
-	if style == "plain" or disc then
-		local list = PLAIN_ATLAS[role]
-		local atlas = list and FirstAtlas(unpack(list))
-		if atlas then tex:SetAtlas(atlas) drawn = true else drawn, disc = SetRoleIcon(tex, role), false end
-	else
-		drawn = SetRoleIcon(tex, role)
+	local art = ROLE_ART[role]
+	local disc = style == "dark" and art ~= nil
+	local own = (style == "dark" or style == "plain") and art ~= nil
+	if own then
+		tex:SetTexture(MEDIA .. art .. (disc and "" or "Flat"))
+	elseif not SetRoleIcon(tex, role) then
+		return false
 	end
-	if not drawn then return false end
 	-- Blizzard's ringed icons are round whatever the shape.
-	local round = s.shape == "circle" or not (disc or style == "plain")
+	local round = s.shape == "circle" or not own
 	local edge = s.border and (s.borderSize or 2) or 0
 	local inner = size - edge * 2
-	tex:SetSize(disc and inner * 0.72 or inner, disc and inner * 0.72 or inner)
+	tex:SetSize(disc and inner * 0.74 or inner, disc and inner * 0.74 or inner)
 	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
 	parts.border:SetColorTexture(bc.r, bc.g, bc.b, 1)
 	parts.border:ClearAllPoints()
@@ -195,7 +192,7 @@ function Icons.DrawRole(parts, role, size)
 	parts.border:SetSize(size, size)
 	MaskIf(parts.border, parts.borderMask, round)
 	parts.border:SetShown(edge > 0)
-	parts.disc:SetColorTexture(0, 0, 0, 0.85)
+	parts.disc:SetColorTexture(0.07, 0.07, 0.08, 0.92)
 	parts.disc:ClearAllPoints()
 	parts.disc:SetPoint("CENTER", tex, "CENTER")
 	parts.disc:SetSize(inner, inner)

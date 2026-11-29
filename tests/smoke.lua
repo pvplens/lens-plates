@@ -646,11 +646,15 @@ do
   local f = CreateFrame("Frame")
   local parts = { tex = f:CreateTexture(), mask = f:CreateMaskTexture(), border = f:CreateTexture(),
     borderMask = f:CreateMaskTexture(), disc = f:CreateTexture(), discMask = f:CreateMaskTexture() }
-  ic.border, ic.borderSize, ic.roleStyle, ic.shape = true, 3, "classic", "square"
+  ic.border, ic.borderSize, ic.roleStyle, ic.shape = true, 3, "dark", "square"
   check(ns.Icons.DrawRole(parts, "HEALER", 30), "healer cross drawn in the role look")
-  check(parts.tex.w < 24 and parts.border:IsShown() and parts.disc:IsShown(), "classic: healer cross on a dark disc inside the border")
+  check(parts.tex.w < 24 and parts.border:IsShown() and parts.disc:IsShown(), "dark: healer cross on a dark disc inside the border")
   ns.Icons.DrawRole(parts, "TANK", 30)
-  check(parts.tex.w == 24 and not parts.disc:IsShown(), "classic: tanks get Blizzard's icon, no disc")
+  check(parts.tex.w < 24 and parts.disc:IsShown(), "dark: tanks get the disc too")
+  ic.roleStyle = "ring"
+  ns.Icons.DrawRole(parts, "HEALER", 30)
+  check(parts.tex.w == 24 and not parts.disc:IsShown(), "gold ring: Blizzard's icon, no disc")
+  check(ns.defaults.icons.roleStyle == "ring", "gold ring is the default role style")
   ic.roleStyle = "plain"
   ns.Icons.DrawRole(parts, "TANK", 30)
   check(not parts.disc:IsShown(), "symbol only has no backdrop")
