@@ -137,7 +137,6 @@ local function LayoutIcon(icon, plate, size, x, y, framed)
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
-	icon.tex:SetSize(size, size)
 	local circle = framed and s.shape == "circle"
 	if circle then
 		icon.tex:AddMaskTexture(icon.mask)
@@ -146,12 +145,15 @@ local function LayoutIcon(icon, plate, size, x, y, framed)
 		icon.tex:RemoveMaskTexture(icon.mask)
 		icon.border:RemoveMaskTexture(icon.borderMask)
 	end
+	-- The border goes inside the icon's size, so class, spec and role icons all take up the
+	-- same space whichever is shown.
 	local edge = (framed and s.border) and (s.borderSize or 2) or 0
+	icon.tex:SetSize(size - edge * 2, size - edge * 2)
 	local bc = s.borderColor
 	if bc then icon.border:SetColorTexture(bc.r, bc.g, bc.b, 1) end
 	icon.border:ClearAllPoints()
 	icon.border:SetPoint("CENTER")
-	icon.border:SetSize(size + edge * 2, size + edge * 2)
+	icon.border:SetSize(size, size)
 	icon.border:SetShown(edge > 0)
 end
 
@@ -219,7 +221,11 @@ local function DrawIdentity(icon, plate, info)
 		if info.specID then
 			local _, _, _, specIcon = call(GetSpecializationInfoByID, info.specID)
 			specIcon = readable(specIcon)
-			if specIcon then icon.tex:SetTexture(specIcon) drawn = true end
+			if specIcon then
+				icon.tex:SetTexture(specIcon)
+				icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- trim the icon's own dark edge
+				drawn = true
+			end
 		else
 			drawn = BlizzardSpec()
 		end

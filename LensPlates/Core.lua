@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.16"
+ns.version = "0.3.17"
 
 local issecret = issecretvalue or function() return false end
 
@@ -141,10 +141,10 @@ ns.defaults = {
 		important = true, otherBuffs = true, manageCVars = true,
 	},
 	style = {
-		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 0, outline = "OUTLINE", shadow = false,
+		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 14, outline = "OUTLINE", shadow = false,
 		nameAbove = true, nameAlign = "CENTER", nameY = 2, nameWidth = 0,
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
-		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
+		npcNameSize = 13, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", healthTextPos = "inside", healthTextSize = 0,
 		enemyClassBars = false, friendlyClassBars = false,
@@ -220,7 +220,7 @@ ns.PRESETS = {
 		["icons.where"] = "always", ["icons.friendlyKind"] = "class", ["icons.enemyKind"] = "class", ["icons.size"] = 26,
 		["healer.where"] = "always", ["style.enemyClassBars"] = true, ["style.healthText"] = "value", ["style.healthTextPos"] = "left",
 		["style.healthTextSize"] = 11, ["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth",
-		["style.font"] = "lens", ["style.nameSize"] = 12, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+		["style.font"] = "lens", ["style.nameSize"] = 14, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 		["target.arrows"] = true, ["target.border"] = true, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["cast.textAlign"] = "CENTER",
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
 	} },
@@ -692,6 +692,23 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated038 = true
+		end
+		-- 0.3.17: name sizes run from 13 to 30 (smaller wasn't readable); 0 no longer means Blizzard's.
+		if LensPlatesDB.profiles then
+			local function clamp(v, fallback)
+				v = tonumber(v) or 0
+				if v <= 0 then v = fallback end
+				return math.max(13, math.min(30, v))
+			end
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local st = type(profile) == "table" and profile.style
+				if type(st) == "table" then
+					st.nameSize = clamp(st.nameSize, 14)
+					st.npcNameSize = clamp(st.npcNameSize, st.nameSize)
+				end
+				local fr = type(profile) == "table" and profile.friends
+				if type(fr) == "table" then fr.nameSize = clamp(fr.nameSize, 20) end
+			end
 		end
 		-- 0.3.16: "Lens Bold, tighter" removed (hard to read); its users move to "tight".
 		if LensPlatesDB.profiles then

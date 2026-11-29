@@ -474,7 +474,7 @@ ns.Options.SetValue("icons.roles.TANK", false)
 check(ns.db.icons.roles.TANK == false, "nested setting writes")
 ns.Options.SetValue("style.nameSize", 18)
 for _, tab in ipairs(ns.Options.TABS) do if tab.key == "names" then ns.Options.ResetTab(tab) end end
-check(ns.db.style.nameSize == 0 and ns.db.icons.roles.TANK == false, "reset only touches its own tab")
+check(ns.db.style.nameSize == 14 and ns.db.icons.roles.TANK == false, "reset only touches its own tab")
 for _, tab in ipairs(ns.Options.TABS) do
   local page = ns.Options.Page(tab.key)
   page:Show(); page.scripts.OnShow(page)

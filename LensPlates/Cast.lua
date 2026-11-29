@@ -76,7 +76,13 @@ end
 -- Sizes Blizzard sets on each layout pass; ours are put back after.
 
 local function KeepHeight(bar, height)
+	local had = bar.lensHeight
 	bar.lensHeight = (height and height > 0) and height or nil
+	-- Back to Blizzard's height without a /reload.
+	if had and not bar.lensHeight then
+		local blizz = NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
+		if blizz then bar:SetHeight(blizz) end
+	end
 	if not bar.lensHeightHooked then
 		bar.lensHeightHooked = true
 		hooksecurefunc(bar, "SetHeight", function(self)
