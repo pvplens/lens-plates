@@ -59,17 +59,30 @@ local function Paint(bar)
 		bar:SetStatusBarColor(c.r, c.g, c.b)
 		return
 	end
-	-- Hidden bar type: colour from Blizzard's own flag without reading it.
-	local fill = bar:GetStatusBarTexture()
-	if not (fill and fill.SetVertexColorFromBoolean and bar.IsInterruptable and CreateColor) then return end
-	pcall(function()
-		local interruptible = bar:IsInterruptable()
-		if path then bar:SetStatusBarTexture(path) end
-		bar:SetStatusBarColor(1, 1, 1)
-		local i, u = colors.interruptible, colors.uninterruptible
-		bar:GetStatusBarTexture():SetVertexColorFromBoolean(interruptible,
-			CreateColor(i.r, i.g, i.b, 1), CreateColor(u.r, u.g, u.b, 1))
-	end)
+	-- Hidden bar type: the colour comes from the game's own "can't be interrupted" flag,
+	-- handed straight to SetVertexColorFromBoolean, which never reads it. The flag is taken
+	-- from the cast itself (UnitCastingInfo / UnitChannelInfo), so every hidden cast gets our
+	-- texture and colours instead of falling back to Blizzard's art.
+	local i, u = colors.interruptible, colors.uninterruptible
+	local probe = bar:GetStatusBarTexture()
+	if probe and probe.SetVertexColorFromBoolean and CreateColor and bar.unit then
+		pcall(function()
+			local notInterruptible = select(8, UnitCastingInfo(bar.unit))
+			local channel = false
+			if type(notInterruptible) == "nil" then
+				notInterruptible = select(7, UnitChannelInfo(bar.unit))
+				channel = true
+			end
+			if type(notInterruptible) == "nil" then return end
+			local yes = channel and colors.channel or i
+			if path then bar:SetStatusBarTexture(path) end
+			local fill = bar:GetStatusBarTexture()
+			bar:SetStatusBarColor(1, 1, 1)
+			fill:SetVertexColorFromBoolean(notInterruptible,
+				CreateColor(u.r, u.g, u.b, 1), CreateColor(yes.r, yes.g, yes.b, 1))
+		end)
+	end
+	-- Without that API Blizzard's art stays: it shows interruptible or not correctly.
 end
 
 -------------------------------------------------------------------------------
