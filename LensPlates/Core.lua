@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.2"
+ns.version = "0.3.3"
 
 local issecret = issecretvalue or function() return false end
 

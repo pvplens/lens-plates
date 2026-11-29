@@ -270,6 +270,13 @@ do
   WORLD.units.nameplate16, WORLD.units.nameplate17 = nil, nil
 end
 
+-- Class-coloured bars switch both ways: off is plain red, even though the game defaults to on.
+ns.db.style.enemyClassBars = false; ns.UpdateCVars()
+check(CVARS.nameplateShowClassColor == "0", "enemy class colour off sets plain red bars")
+ns.db.style.enemyClassBars = true; ns.UpdateCVars()
+check(CVARS.nameplateShowClassColor == "1", "enemy class colour on")
+ns.db.style.enemyClassBars = false; ns.UpdateCVars()
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true

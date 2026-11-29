@@ -470,8 +470,10 @@ function Style.UpdateCVars()
 		if (s.nonTargetAlpha or 0) > 0 then want.nameplateNotSelectedAlpha = string.format("%.2f", s.nonTargetAlpha / 100) end
 		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
 		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
-		if s.enemyClassBars then want.nameplateShowClassColor = "1" end
-		if s.friendlyClassBars then want.nameplateShowFriendlyClassColor = "1" end
+		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's
+		-- default is class colours, so only setting "1" left "off" doing nothing.
+		want.nameplateShowClassColor = s.enemyClassBars and "1" or "0"
+		want.nameplateShowFriendlyClassColor = s.friendlyClassBars and "1" or "0"
 		if not next(want) then want = nil end
 	end
 	ns.WantCVars("style", want)
