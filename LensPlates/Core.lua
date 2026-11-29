@@ -820,7 +820,8 @@ SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
-		ns.Print("test mode " .. (ns.testMode and "on: every plate shows sample icons, and whatever you target is shown as an enemy (friendly NPCs get plates too, so a dummy works)." or "off."))
+		ns.Print("test mode " .. (ns.testMode and ("on: every plate shows sample icons, and whatever you target is shown as an enemy"
+			.. (ns.db.style.hideFriendlyNpcs and " (friendly NPC plates stay hidden, as you set)." or " (friendly NPCs get plates too, so a dummy works).")) or "off."))
 		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then

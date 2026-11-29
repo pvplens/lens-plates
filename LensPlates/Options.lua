@@ -84,7 +84,7 @@ Options.TABS = {
 			{ "style.fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls." },
 			{ "style.fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance." },
 			{ header = "Other" },
-			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back." },
+			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},
@@ -664,7 +664,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy. Friendly NPCs get plates while it is on, so you can tune enemy settings anywhere (a city, say).")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy. Friendly NPCs get plates while it is on (unless Hide friendly NPC plates is ticked), so you can tune enemy settings anywhere (a city, say).")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -781,6 +781,8 @@ local function FakePlate(parent)
 	p.textLayer:SetFrameLevel((p:GetFrameLevel() or 1) + 10)
 	p.name = p.textLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	p.icon = p:CreateTexture(nil, "ARTWORK")
+	-- Role icons and healer crosses get their own texture that never carries the circle mask.
+	p.roleIcon = p:CreateTexture(nil, "ARTWORK", nil, 2)
 	p.mask = p:CreateMaskTexture()
 	p.mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	p.mask:SetAllPoints(p.icon)
@@ -805,6 +807,7 @@ local function DrawIcon(p, sample, tabKey)
 	local db = ns.db
 	local s, icon = db.icons, p.icon
 	icon:Hide()
+	p.roleIcon:Hide()
 	if p.iconBorder then p.iconBorder:Hide() end
 	local healGlow
 	p.iconFramed = nil
@@ -820,6 +823,7 @@ local function DrawIcon(p, sample, tabKey)
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		size, x, y = db.totems.size, db.totems.x, db.totems.y
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
+		icon = p.roleIcon
 		ns.Icons.SetRoleIcon(icon, "HEALER")
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
 		healGlow = db.healer.glow
@@ -828,6 +832,7 @@ local function DrawIcon(p, sample, tabKey)
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" then
 			if sample.role ~= "HEALER" and not s.roles[sample.role] then return end
+			icon = p.roleIcon
 			ns.Icons.SetRoleIcon(icon, sample.role)
 		else
 			ns.Icons.SetClassIcon(icon, sample.class)

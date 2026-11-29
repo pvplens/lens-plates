@@ -684,11 +684,12 @@ function Style.UpdateCVars()
 	end
 	-- Test mode: plates on everything near you, friendly NPCs and training dummies included,
 	-- so there is something to look at in a quiet city. Put back when test mode goes off.
+	-- "Hide friendly NPC plates" still wins: test mode then leaves friendly NPCs without plates.
 	ns.WantCVars("test", ns.testMode and {
 		nameplateShowAll = "1",
 		nameplateShowEnemies = "1",
 		nameplateShowFriendlyPlayers = "1",
-		nameplateShowFriendlyNpcs = "1",
+		nameplateShowFriendlyNpcs = not ns.db.style.hideFriendlyNpcs and "1" or nil,
 	} or nil)
 	-- "Always show nameplates": off, the game only gives plates to your target and units in combat.
 	local s = ns.db.style

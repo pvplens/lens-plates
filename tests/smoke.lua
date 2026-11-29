@@ -390,6 +390,15 @@ end
 SlashCmdList.LENSPLATES("test")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: allies back to names only")
 check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates back to the player's setting")
+CVARS.nameplateShowFriendlyNpcs = "1"
+ns.db.style.hideFriendlyNpcs = true
+SlashCmdList.LENSPLATES("test")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates wins over test mode")
+SlashCmdList.LENSPLATES("test")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates still applies after test mode")
+ns.db.style.hideFriendlyNpcs = false
+ns.Style.UpdateCVars(); ns.ApplyCVars()
+check(CVARS.nameplateShowFriendlyNpcs == "1", "hide friendly NPC plates off gives the player's setting back")
 CVARS.nameplateShowFriendlyNpcs = nil
 do
   -- Plate width back to 0 lets Blizzard size the plates again; tiny widths are clamped.
