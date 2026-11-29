@@ -865,8 +865,10 @@ function DrawCast(p, sample, tabKey)
 		p.cast = bar
 	end
 	local bar = p.cast
-	local show = tabKey == "cast" and c.enabled and p.bar:IsShown()
-		and ((sample.friendly and c.friendly) or (not sample.friendly and c.enemy))
+	-- Every page shows the enemy casting, so the whole plate is visible at once; the Cast
+	-- bars page also shows the ally when friendly cast bars are on. Totems don't cast.
+	local onSide = (sample.friendly and c.friendly and tabKey == "cast") or (not sample.friendly and c.enemy)
+	local show = c.enabled and onSide and p.bar:IsShown() and tabKey ~= "totems"
 	bar:SetShown(show and true or false)
 	if not show then return end
 	local cs = sample.friendly and CAST_SAMPLE.ally or CAST_SAMPLE.enemy
