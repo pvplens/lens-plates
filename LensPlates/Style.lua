@@ -84,13 +84,15 @@ local function PlaceName(name)
 	name:ClearAllPoints()
 	name:SetPoint(a[1], place.bar, a[2], 0, place.y)
 	if name.SetJustifyH then name:SetJustifyH(place.align) end
+	-- 0 = whole name; otherwise long names are cut to this width.
+	if name.SetWidth then name:SetWidth(place.width or 0) end
 	name.lensPlacing = nil
 end
 
 local function SetNamePlace(uf, bar, s)
 	local name = uf.name
 	if bar then
-		name.lensPlace = { bar = bar, align = s.nameAlign, y = s.nameY }
+		name.lensPlace = { bar = bar, align = s.nameAlign, y = s.nameY, width = s.nameWidth }
 		if not name.lensPlaceHooked then
 			name.lensPlaceHooked = true
 			-- Blizzard re-anchors the name on its own updates; put it back each time.
@@ -207,15 +209,8 @@ function Style.Diagnose()
 	P("style on " .. tostring(s.enabled) .. ", name above " .. tostring(s.nameAbove) .. ", align " .. tostring(s.nameAlign))
 	P("show only name: " .. tostring(ns.Call(uf.IsShowOnlyName, uf)) .. ", bar hidden by us: " .. tostring(plate.lensBarHidden ~= nil))
 	P("placement set: " .. tostring(name.lensPlace ~= nil) .. ", hooked: " .. tostring(name.lensPlaceHooked == true))
-	local ok, n = pcall(name.GetNumPoints, name)
-	P("points: " .. (ok and tostring(n) or ("error " .. tostring(n))))
-	for i = 1, (ok and n or 0) do
-		local good, point, rel, relPoint, x, y = pcall(name.GetPoint, name, i)
-		local relName = good and rel and (rel == uf.HealthBarsContainer and "container" or rel == HealthBar(uf) and "healthBar"
-			or (rel.GetName and rel:GetName()) or "other") or "?"
-		P("  " .. i .. ": " .. (good and (tostring(point) .. " -> " .. relName .. " " .. tostring(relPoint)
-			.. " " .. tostring(x) .. "," .. tostring(y)) or ("error " .. tostring(point))))
-	end
+	-- Never read the name's anchors: Midnight forbids measuring nameplate regions
+	-- (GetPoint errors with "Can't measure restricted regions").
 	local container = uf.HealthBarsContainer or HealthBar(uf)
 	local good, err = pcall(function()
 		name:ClearAllPoints()

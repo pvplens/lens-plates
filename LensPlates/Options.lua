@@ -104,6 +104,7 @@ local CONTROLS = {
 	{ "style", "nameAbove", "Name above the health bar", "Moves names off the bar to sit above it. Name-only plates keep their own place." },
 	{ "style", "nameAlign", "Name alignment", "Left, centre or right over the health bar.", choices = ALIGNS },
 	{ "style", "nameY", "Name height above the bar", nil, min = -10, max = 20, step = 1 },
+	{ "style", "nameWidth", "Name max width (0 = no limit)", "Cuts long names with ... so they don't run into neighbouring plates.", min = 0, max = 300, step = 5 },
 	{ "style", "friendlyClassNames", "Class colour ally names", nil },
 }
 

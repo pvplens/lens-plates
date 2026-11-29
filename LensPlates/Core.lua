@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.8"
+ns.version = "0.1.9"
 
 local issecret = issecretvalue or function() return false end
 
@@ -119,7 +119,7 @@ ns.defaults = {
 	},
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 0, outline = "OUTLINE", shadow = false,
-		nameAbove = true, nameAlign = "CENTER", nameY = 2,
+		nameAbove = true, nameAlign = "CENTER", nameY = 2, nameWidth = 0,
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
