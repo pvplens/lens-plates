@@ -13,6 +13,7 @@ local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate",
 local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
 local HEALER_STYLES = { { "disc", "Cross on a dark disc" }, { "plain", "Cross only" }, { "ring", "Blizzard's gold ring" } }
+local ROLE_STYLES = { { "clean", "Clean: symbol on a dark disc" }, { "ring", "Blizzard's gold ring" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
@@ -234,6 +235,7 @@ Options.TABS = {
 			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard." },
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS },
 			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW },
+			{ "icons.roleStyle", "Role icon style", "Clean takes the gold ring off and uses the icon border above instead.", choices = ROLE_STYLES },
 			{ "icons.shape", "Shape", nil, choices = SHAPES },
 			{ "icons.border", "Icon border", "A border on every icon above the plates: class and spec icons in the shape above, role icons and healer crosses as a ring. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size." },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
@@ -909,6 +911,9 @@ local function FakePlate(parent)
 	p.icon = p:CreateTexture(nil, "ARTWORK")
 	-- Role icons and healer crosses get their own texture that never carries the circle mask.
 	p.roleIcon = p:CreateTexture(nil, "ARTWORK", nil, 2)
+	p.roleMask = p:CreateMaskTexture()
+	p.roleMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	p.roleMask:SetAllPoints(p.roleIcon)
 	p.mask = p:CreateMaskTexture()
 	p.mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	p.mask:SetAllPoints(p.icon)
@@ -938,6 +943,8 @@ local function DrawIcon(p, sample, tabKey)
 	local healGlow
 	p.iconFramed = nil
 	icon:RemoveMaskTexture(p.mask)
+	p.roleIcon:RemoveMaskTexture(p.roleMask)
+	p.roleIcon:SetTexCoord(0, 1, 0, 1)
 	icon:SetTexCoord(0, 1, 0, 1)
 	local size, x, y = s.size, s.x, s.y
 	if tabKey == "bgs" and not sample.friendly and db.carriers.enabled then
@@ -960,7 +967,8 @@ local function DrawIcon(p, sample, tabKey)
 		if kind == "role" then
 			if not ns.Icons.RoleShown(sample.role) then return end
 			icon = p.roleIcon
-			ns.Icons.SetRoleIcon(icon, sample.role)
+			local _, cropped = ns.Icons.SetRoleIcon(icon, sample.role, s.roleStyle ~= "ring")
+			if cropped then icon:AddMaskTexture(p.roleMask) end
 			p.iconFramed = "role"
 		else
 			ns.Icons.SetClassIcon(icon, sample.class)

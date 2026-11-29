@@ -23,11 +23,15 @@ local function FirstAtlas(...)
 end
 
 local ROLE_ATLAS = {
-	-- The Micro set (as BG Lens uses) has the same frame and size for all three roles.
-	HEALER = { "UI-LFG-RoleIcon-Healer-Micro", "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
-	TANK = { "UI-LFG-RoleIcon-Tank-Micro", "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
-	DAMAGER = { "UI-LFG-RoleIcon-DPS-Micro", "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
+	-- The full-size group finder icons first: the Micro ones are drawn for about 16 pixels and
+	-- go soft when shown at plate icon sizes.
+	HEALER = { "UI-LFG-RoleIcon-Healer", "UI-LFG-RoleIcon-Healer-Micro", "roleicon-tiny-healer" },
+	TANK = { "UI-LFG-RoleIcon-Tank", "UI-LFG-RoleIcon-Tank-Micro", "roleicon-tiny-tank" },
+	DAMAGER = { "UI-LFG-RoleIcon-DPS", "UI-LFG-RoleIcon-DPS-Micro", "roleicon-tiny-dps" },
 }
+-- "Clean" role icons: the gold ring cut off the full-size icon, leaving the symbol on its
+-- dark round background, drawn round with the Lens icon border.
+local ROLE_CROP = 0.13
 
 -- Flag and orb icons (the game's own), keyed by PvP unit classification.
 local CARRIER = {}
@@ -61,10 +65,18 @@ local function SetClassIcon(tex, class)
 	return true
 end
 
-local function SetRoleIcon(tex, role)
+local function SetRoleIcon(tex, role, clean)
 	local list = ROLE_ATLAS[role]
 	local atlas = list and FirstAtlas(unpack(list))
 	if not atlas then return false end
+	local info = clean and C_Texture.GetAtlasInfo(atlas)
+	if info and info.file and info.leftTexCoord then
+		local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+		local w, h = (r - l) * ROLE_CROP, (b - t) * ROLE_CROP
+		tex:SetTexture(info.file)
+		tex:SetTexCoord(l + w, r - w, t + h, b - h)
+		return true, true
+	end
 	tex:SetAtlas(atlas)
 	return true
 end
@@ -294,8 +306,13 @@ local function DrawIdentity(icon, plate, info)
 		if info.role then
 			-- Roles switched off show nothing, so "healers only" really means only healers.
 			if not Icons.RoleShown(info.role) then return false end
-			drawn = SetRoleIcon(icon.tex, info.role)
-			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, "role") return true end
+			local cropped
+			drawn, cropped = SetRoleIcon(icon.tex, info.role, s.roleStyle ~= "ring")
+			if drawn then
+				LayoutIcon(icon, plate, IconSize(), s.x, s.y, "role")
+				if cropped then icon.tex:AddMaskTexture(icon.mask) end
+				return true
+			end
 		elseif not Icons.RoleShown(nil) then
 			return false
 		end
