@@ -61,7 +61,8 @@ Options.TABS = {
 	{
 		key = "general", name = "General",
 		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where",
-			"style.hideFriendlyNpcs", "style.hideGhosts" },
+			"style.hideFriendlyNpcs", "style.hideGhosts", "style.stackEnemies", "style.stackFriends",
+			"style.overlapV", "style.overlapH", "style.stackByBar" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
@@ -83,6 +84,13 @@ Options.TABS = {
 			{ note = "How plates look when they're far away or behind walls." },
 			{ "style.fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls." },
 			{ "style.fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance." },
+			{ header = "Stacking" },
+			{ note = "Stacked plates push each other apart when they meet; plates that don't stack can sit on top of each other." },
+			{ "style.stackEnemies", "Stack enemy plates", "Enemy plates move apart instead of overlapping. Off lets them overlap where the units stand." },
+			{ "style.stackFriends", "Stack friendly plates", "Friendly plates (allies, guards, dummies) move apart instead of overlapping." },
+			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5 },
+			{ "style.overlapH", "Horizontal spacing (0 = Blizzard's)", "How far apart stacked plates sit, side to side, as a percentage of a plate's width.", min = 0, max = 150, step = 5 },
+			{ "style.stackByBar", "Stack by the health bar only", "Only the bar counts when plates push apart, not the empty space and name above it, so stacks are tighter and plates move less." },
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },

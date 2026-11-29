@@ -7,6 +7,7 @@ local Style = { name = "Style" }
 local SetBarTexture
 local HookNameText
 ns.Style = Style
+local SetStackBounds -- below
 
 Style.TEXTURES = {
 	{ "blizzard", "Blizzard default" },
@@ -480,6 +481,18 @@ local function ColorName(name)
 	end
 end
 
+-- Stacking zone: by default the whole plate box (with the empty space for the name) pushes
+-- other plates away; "by the bar only" uses the health bar area instead.
+function SetStackBounds(plate, byBar)
+	local uf = plate.UnitFrame
+	if not (plate.SetStackingBoundsFrame and uf) then return end
+	if byBar and uf.HealthBarsContainer then
+		if pcall(plate.SetStackingBoundsFrame, plate, uf.HealthBarsContainer) then plate.lensStackByBar = true end
+	elseif plate.lensStackByBar then
+		if pcall(plate.SetStackingBoundsFrame, plate, plate) then plate.lensStackByBar = nil end
+	end
+end
+
 function Style.Apply(plate, unit, info)
 	local s = ns.db.style
 	local uf = plate.UnitFrame
@@ -491,6 +504,8 @@ function Style.Apply(plate, unit, info)
 		Style.Clear(plate)
 		return
 	end
+
+	SetStackBounds(plate, s.stackByBar)
 
 	local path = Style.TexturePath(Style.BarTextureKey())
 	if bar then
@@ -642,6 +657,7 @@ end
 function Style.Clear(plate)
 	local uf = plate.UnitFrame
 	if not uf then return end
+	SetStackBounds(plate, false)
 	SetBarHidden(plate, false)
 	if uf.HealthBarsContainer then pcall(SetBarHeight, uf, 0) end
 	if uf.lensRaise then pcall(Style.RaisePlate, uf, 0) end
@@ -711,6 +727,9 @@ function Style.UpdateCVars()
 			want.nameplateNotSelectedAlpha = string.format("%.2f", math.max(s.nonTargetAlpha, 30) / 100)
 		end
 		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
+		-- Stacking spacing: 0 leaves Blizzard's. Below half a plate, stacks jitter.
+		if (s.overlapV or 0) > 0 then want.nameplateOverlapV = string.format("%.2f", math.max(s.overlapV, 50) / 100) end
+		if (s.overlapH or 0) > 0 then want.nameplateOverlapH = string.format("%.2f", math.max(s.overlapH, 50) / 100) end
 		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
 		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's
 		-- default is class colours, so only setting "1" left "off" doing nothing.
@@ -721,6 +740,7 @@ function Style.UpdateCVars()
 	end
 	ns.WantCVars("style", want)
 	Style.ApplyHealthText()
+	Style.ApplyStacking()
 end
 
 -- Health text is a bitfield setting (percent and value bits). Originals are kept and
@@ -741,10 +761,37 @@ function Style.ApplyHealthText()
 			if db.savedBits[saveKey] == nil then
 				db.savedBits[saveKey] = ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateInfoDisplay", index), "boolean") or false
 			end
-			pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, mode[key] == true)
+			-- Only on a real change: every write makes Blizzard re-lay all plates from our code.
+			if ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateInfoDisplay", index), "boolean") ~= (mode[key] == true) then
+				pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, mode[key] == true)
+			end
 		elseif db.savedBits[saveKey] ~= nil then
 			pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, db.savedBits[saveKey])
 			db.savedBits[saveKey] = nil
+		end
+	end
+end
+
+-- Which plates stack (push apart) is a bitfield setting, one bit for enemies and one for
+-- friends. Originals are kept and put back when the plate look is switched off.
+function Style.ApplyStacking()
+	local enum = Enum and Enum.NamePlateStackType
+	if InCombatLockdown() or not (enum and C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
+	local db, s = ns.state, ns.db.style
+	db.savedBits = db.savedBits or {}
+	for key, enumKey in pairs({ stackEnemies = "Enemy", stackFriends = "Friendly" }) do
+		local index = enum[enumKey]
+		if index ~= nil then
+			local saveKey = "nameplateStackingTypes." .. index
+			local current = ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateStackingTypes", index), "boolean")
+			if s.enabled then
+				if db.savedBits[saveKey] == nil then db.savedBits[saveKey] = current or false end
+				local want = s[key] == true
+				if current ~= want then pcall(C_CVar.SetCVarBitfield, "nameplateStackingTypes", index, want) end
+			elseif db.savedBits[saveKey] ~= nil then
+				if current ~= db.savedBits[saveKey] then pcall(C_CVar.SetCVarBitfield, "nameplateStackingTypes", index, db.savedBits[saveKey]) end
+				db.savedBits[saveKey] = nil
+			end
 		end
 	end
 end

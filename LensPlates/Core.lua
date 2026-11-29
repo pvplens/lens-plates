@@ -151,6 +151,7 @@ ns.defaults = {
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
+		stackEnemies = true, stackFriends = false, overlapV = 0, overlapH = 0, stackByBar = false,
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).

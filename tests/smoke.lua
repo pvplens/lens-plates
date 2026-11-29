@@ -473,7 +473,25 @@ local dn8 = PLATES.nameplate8.UnitFrame.name
 check(dn8.font and dn8.font[2] == 9, "NPC name size applies")
 check(dn8.alpha == 0, "NPC name hidden when not targeted")
 check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50" and C_CVar.GetCVar("nameplateShowFriendlyNpcs") == "0", "target size and friendly NPC CVars set")
-check(bits["nameplateInfoDisplay1"] == true and bits["nameplateInfoDisplay2"] == false, "health text percent only")
+do -- Stacking: which plates stack, spacing, and stacking by the bar only.
+  Enum.NamePlateStackType = Enum.NamePlateStackType or { Enemy = 0, Friendly = 1 }
+  CVARS.nameplateOverlapV = "1.10"; CVARS.nameplateOverlapH = "0.80"
+  ns.db.style.stackFriends = true; ns.db.style.overlapV = 20; ns.db.style.overlapH = 120; ns.db.style.stackByBar = true
+  local p = PLATES.nameplate8
+  local bounds
+  p.UnitFrame.HealthBarsContainer = p.UnitFrame.HealthBarsContainer or CreateFrame("Frame")
+  p.SetStackingBoundsFrame = function(self, f) bounds = f end
+  ns.UpdateCVars(); ns.RefreshAll()
+  check(bits["nameplateStackingTypes1"] == true and bits["nameplateStackingTypes0"] == true, "enemy and friendly stacking on")
+  check(CVARS.nameplateOverlapV == "0.50" and CVARS.nameplateOverlapH == "1.20", "stacking spacing set, never below half a plate")
+  check(bounds and bounds == p.UnitFrame.HealthBarsContainer, "plates stack by the health bar")
+  ns.db.style.stackFriends = false; ns.db.style.overlapV = 0; ns.db.style.overlapH = 0; ns.db.style.stackByBar = false
+  ns.UpdateCVars(); ns.RefreshAll()
+  check(bits["nameplateStackingTypes1"] == false, "friendly stacking off")
+  check(CVARS.nameplateOverlapV == "1.10" and CVARS.nameplateOverlapH == "0.80", "spacing 0 gives Blizzard's back")
+  check(bounds == p, "stacking zone back to the whole plate")
+end
+check(bits["nameplateInfoDisplay1"] == true and not bits["nameplateInfoDisplay2"], "health text percent only")
 ns.db.style.npcNameSize = 0; ns.db.style.hideNpcNames = false
 ns.db.style.targetScale = 0; ns.db.style.hideFriendlyNpcs = false; ns.db.style.healthText = "blizzard"
 ns.UpdateCVars(); ns.RefreshAll()
