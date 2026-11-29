@@ -102,6 +102,11 @@ for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_P
 check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
 check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):find("Healer"), "city stranger: healer role from tooltip spec")
 check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
+LensPlatesDB.icons.roles.DAMAGER = false; LensPlatesDB.icons.roleFallback = false; ns.RefreshAll()
+check(not PLATES.nameplate5.lensHolder.icon.shown, "healers only: DPS icon hidden")
+check(PLATES.nameplate6.lensHolder.icon.shown, "healers only: healer icon still shown")
+check(not PLATES.nameplate7.lensHolder.icon.shown, "healers only: unknown role shows nothing when fallback is off")
+LensPlatesDB.icons.roles.DAMAGER = true; LensPlatesDB.icons.roleFallback = true
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do WORLD.units[u] = nil end
 LensPlatesDB.icons.where = "pvp"; LensPlatesDB.icons.friendlyKind = "class"
 
@@ -122,6 +127,25 @@ SlashCmdList.LENSPLATES("test")
 check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 SlashCmdList.LENSPLATES("test")
+
+-- Options panel: every control registers, nested keys read and write the right table.
+local registered, setters = 0, {}
+local function obj() return setmetatable({}, { __index = function() return function() return obj() end end }) end
+Settings = setmetatable({
+  RegisterVerticalLayoutCategory = function() return obj(), obj() end,
+  RegisterProxySetting = function(_, var, _, _, _, get, set) registered = registered + 1 setters[var] = { get, set } return obj() end,
+  CreateControlTextContainer = function() return obj() end,
+}, { __index = function() return function() return obj() end end })
+CreateSettingsButtonInitializer = function() return obj() end
+CreateSettingsListSectionHeaderInitializer = function() return obj() end
+MinimalSliderWithSteppersMixin = { Label = {} }
+ns.debug = true
+ns.Options.Build()
+local healerRole = setters["LensPlates_icons_roles_HEALER"]
+check(registered > 40 and healerRole and healerRole[1]() == true, "options register, nested role key reads")
+healerRole[2](false)
+check(LensPlatesDB.icons.roles.HEALER == false, "nested role key writes")
+healerRole[2](true)
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

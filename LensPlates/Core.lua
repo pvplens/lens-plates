@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.5"
+ns.version = "0.1.6"
 
 local issecret = issecretvalue or function() return false end
 
@@ -102,9 +102,10 @@ ns.defaults = {
 		friendly = true, friendlyKind = "class",
 		enemy = true, enemyKind = "class",
 		size = 26, x = 0, y = 4, shape = "circle", border = true,
+		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 30,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0,
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
@@ -310,6 +311,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		local f = LensPlatesDB.friends
 		if f and f.nameSize == 16 and not LensPlatesDB.migrated012 then f.nameSize = 20 end
 		LensPlatesDB.migrated012 = true
+		-- 0.1.6: healer icon size 0 = same as the other icons; move the old default over.
+		local h = LensPlatesDB.healer
+		if h and h.size == 30 and not LensPlatesDB.migrated016 then h.size = 0 end
+		LensPlatesDB.migrated016 = true
 		Merge(LensPlatesDB, ns.defaults)
 		ns.db = LensPlatesDB
 		self:UnregisterEvent("ADDON_LOADED")

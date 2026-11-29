@@ -23,9 +23,10 @@ local function FirstAtlas(...)
 end
 
 local ROLE_ATLAS = {
-	HEALER = { "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
-	TANK = { "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
-	DAMAGER = { "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
+	-- The Micro set (as BG Lens uses) has the same frame and size for all three roles.
+	HEALER = { "UI-LFG-RoleIcon-Healer-Micro", "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
+	TANK = { "UI-LFG-RoleIcon-Tank-Micro", "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
+	DAMAGER = { "UI-LFG-RoleIcon-DPS-Micro", "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
 }
 
 -- Flag and orb icons (the game's own), keyed by PvP unit classification.
@@ -157,7 +158,9 @@ local function DrawHealer(icon, plate, info)
 	if not SideAllowed(info, s.friendly, s.enemy) then return false end
 	ResetTexture(icon.tex)
 	if not SetRoleIcon(icon.tex, "HEALER") then return false end
-	LayoutIcon(icon, plate, s.size, ns.db.icons.x, ns.db.icons.y, false)
+	-- Size 0 follows the class/role icon size, so healers match everyone else.
+	local size = (s.size and s.size > 0) and s.size or ns.db.icons.size
+	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
 	return true
 end
 
@@ -168,9 +171,15 @@ local function DrawIdentity(icon, plate, info)
 	local kind = info.isFriend and s.friendlyKind or s.enemyKind
 	ResetTexture(icon.tex)
 	local drawn = false
-	if kind == "role" and info.role then
-		drawn = SetRoleIcon(icon.tex, info.role)
-		if drawn then LayoutIcon(icon, plate, s.size, s.x, s.y, false) return true end
+	if kind == "role" then
+		if info.role then
+			-- Roles switched off show nothing, so "healers only" really means only healers.
+			if not s.roles[info.role] then return false end
+			drawn = SetRoleIcon(icon.tex, info.role)
+			if drawn then LayoutIcon(icon, plate, s.size, s.x, s.y, false) return true end
+		elseif not s.roleFallback then
+			return false
+		end
 	end
 	local function BlizzardSpec()
 		-- The arena spec is hidden from addons; Blizzard's helper can still draw it.

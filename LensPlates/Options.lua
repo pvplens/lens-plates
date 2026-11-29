@@ -22,6 +22,10 @@ local CONTROLS = {
 	{ "icons", "friendlyKind", "Ally icon", "What the icon shows for allies.", choices = KINDS },
 	{ "icons", "enemy", "On enemies", "Show icons on enemies. In battlegrounds enemy classes come from the scoreboard." },
 	{ "icons", "enemyKind", "Enemy icon", "What the icon shows for enemies. Arena specs are drawn by the game.", choices = KINDS },
+	{ "icons", "roles.TANK", "Role icon: tanks", "With Role selected, show the tank icon." },
+	{ "icons", "roles.HEALER", "Role icon: healers", "With Role selected, show the healer icon." },
+	{ "icons", "roles.DAMAGER", "Role icon: damage", "With Role selected, show the damage icon. Untick tanks and damage for healers only." },
+	{ "icons", "roleFallback", "Class icon when role unknown", "With Role selected, show the class icon for players whose role the game doesn't give." },
 	{ "icons", "shape", "Shape", nil, choices = SHAPES },
 	{ "icons", "border", "Border", "Thin dark border around class and spec icons." },
 	{ "icons", "size", "Size", nil, min = 12, max = 64, step = 1 },
@@ -33,7 +37,7 @@ local CONTROLS = {
 	{ "healer", "where", "Show in", nil, choices = ns.WHERE },
 	{ "healer", "friendly", "On allied healers", "Uses group roles, which the game always shows." },
 	{ "healer", "enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
-	{ "healer", "size", "Size", nil, min = 12, max = 64, step = 1 },
+	{ "healer", "size", "Size (0 = same as class icons)", nil, min = 0, max = 64, step = 1 },
 
 	{ section = "Arena numbers" },
 	{ "arena", "enabled", "Show arena numbers", "Shows 1, 2 or 3 on arena opponents." },
@@ -98,12 +102,16 @@ local CONTROLS = {
 
 local function AddControl(control)
 	local group, key, label, tooltip = control[1], control[2], control[3], control[4]
-	local default = ns.defaults[group][key]
-	local variable = ADDON .. "_" .. group .. "_" .. key
+	-- "roles.HEALER" is a key inside a sub-table.
+	local sub, leaf = key:match("^(%w+)%.(%w+)$")
+	local function Table(root) return sub and root[group][sub] or root[group] end
+	leaf = leaf or key
+	local default = Table(ns.defaults)[leaf]
+	local variable = ADDON .. "_" .. group .. "_" .. key:gsub("%.", "_")
 	local setting = Settings.RegisterProxySetting(category, variable, type(default), label, default,
-		function() return ns.db[group][key] end,
+		function() return Table(ns.db)[leaf] end,
 		function(value)
-			ns.db[group][key] = value
+			Table(ns.db)[leaf] = value
 			if group == "totems" or group == "friends" or group == "style" then ns.UpdateCVars() end
 			ns.RefreshAll()
 		end)
