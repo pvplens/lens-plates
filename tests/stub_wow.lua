@@ -145,6 +145,9 @@ C_NamePlate = { GetNamePlateForUnit = function(unit)
     p.UnitFrame.name = Region("FontString")
     p.UnitFrame.healthBar = Region("StatusBar")
     p.UnitFrame.name:SetPoint("CENTER", p.UnitFrame.healthBar, "CENTER")
+    p.UnitFrame.CastBarsContainer = Region("Frame")
+    p.UnitFrame.CastBarsContainer.castBar = Region("StatusBar")
+    p.UnitFrame.CastBarsContainer.castBar:Hide()
     PLATES[unit] = p
   end
   return p

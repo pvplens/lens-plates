@@ -333,9 +333,11 @@ local function SetHealthTexts(bar, place, size)
 		if size and size > 0 then
 			local face = Style.FontPath(ns.db.style.font) or ns.Readable(o[1]) or STANDARD_TEXT_FONT
 			text:SetFont(face, size, "OUTLINE")
+			ns.KeepTextHeight(text, size)
 			text.lensFont = true
 		elseif text.lensFont and o[1] then
 			text:SetFont(o[1], o[2], o[3] or "")
+			ns.KeepTextHeight(text, nil)
 			text.lensFont = nil
 		end
 	end
@@ -431,6 +433,7 @@ function Style.Apply(plate, unit, info)
 			font = face or ns.Readable(font) or STANDARD_TEXT_FONT
 			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
 			name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
+			ns.KeepTextHeight(name, size)
 		end
 		local ok, err = pcall(SetShadow, name, s.shadow)
 		if not ok then ns.LogError("Style shadow", err) end
@@ -509,6 +512,7 @@ function Style.Clear(plate)
 		uf.name.lensColor = nil
 		local original = uf.name.lensOriginalFont
 		if original and original[1] then uf.name:SetFont(original[1], original[2], original[3] or "") end
+		if uf.name.lensTextHeight then ns.KeepTextHeight(uf.name, nil) end
 		SetShadow(uf.name, false)
 		SetNamePlace(uf, nil)
 	end
@@ -561,7 +565,6 @@ function Style.UpdateCVars()
 		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's
 		-- default is class colours, so only setting "1" left "off" doing nothing.
 		-- Blizzard's own plate look (Modern, Block, Legacy...). "mine" leaves the player's.
-		if s.plateStyle and s.plateStyle ~= "mine" then want.nameplateStyle = tostring(s.plateStyle) end
 		want.nameplateShowClassColor = s.enemyClassBars and "1" or "0"
 		want.nameplateShowFriendlyClassColor = s.friendlyClassBars and "1" or "0"
 		if not next(want) then want = nil end

@@ -29,6 +29,12 @@ end
 local function Update(plate, unit)
 	local sb = plate.lensAbsorb
 	if not (sb and sb:IsShown() and unit) then return end
+	-- Test mode: a sample shield on every plate, so the look can be judged anywhere.
+	if ns.testMode then
+		sb:SetMinMaxValues(0, 1)
+		sb:SetValue(0.3)
+		return
+	end
 	-- Both may be secret values: passed straight to the bar, never compared.
 	local max = call(UnitHealthMax, unit)
 	local amount = call(UnitGetTotalAbsorbs, unit)

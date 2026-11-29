@@ -371,6 +371,8 @@ do
   fire("NAME_PLATE_UNIT_ADDED", "nameplate15")
   check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
   check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode: targeted ally gets an arena number")
+  check(PLATES.nameplate15.lensCastSample and PLATES.nameplate15.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
+  check(PLATES.nameplate15.lensAbsorb == nil or (PLATES.nameplate15.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
 end
@@ -378,6 +380,18 @@ SlashCmdList.LENSPLATES("test")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: allies back to names only")
 check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates back to the player's setting")
 CVARS.nameplateShowFriendlyNpcs = nil
+do
+  -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
+  local t = CreateFrame("Frame"):CreateFontString()
+  local heights = {}
+  t.SetTextHeight = function(self, h) heights[#heights + 1] = h end
+  LensPlates.KeepTextHeight(t, 15)
+  t:SetTextHeight(9) -- Blizzard's layout pass
+  check(heights[#heights] == 15, "text size kept after Blizzard sets its text height")
+  LensPlates.KeepTextHeight(t, nil)
+  t:SetTextHeight(9)
+  check(heights[#heights] == 9, "text size back to Blizzard's when set to 0")
+end
 
 -- New options: NPC name size, NPC names only on target, CVar-backed options, health text bits.
 local bits = {}

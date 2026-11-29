@@ -16,8 +16,6 @@ local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
 local CAST_ALIGN = { { "blizzard", "Blizzard's" }, { "CENTER", "Centred" }, { "LEFT", "Left" } }
-local PLATE_STYLES = { { "mine", "Your setting" }, { "0", "Modern" }, { "1", "Thin" }, { "2", "Block" }, { "3", "Health focus" },
-	{ "4", "Cast focus" }, { "5", "Legacy (pre-Midnight)" }, { "6", "Classic" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -82,7 +80,7 @@ Options.TABS = {
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
 			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
-			"style.plateStyle", "absorb" },
+			"absorb" },
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
@@ -96,7 +94,6 @@ Options.TABS = {
 			{ "style.healthText", "Health text", "Blizzard's health text on the bar. Midnight hides health from addons, so this switches Blizzard's own text.", choices = HEALTH_TEXT },
 			{ "style.healthTextPos", "Health text position", "Left of the bar shows e.g. \"69k\" beside it. Turn Health text on (value or percent) to see a number.", choices = HEALTH_POS },
 			{ "style.healthTextSize", "Health text size (0 = Blizzard's)", nil, min = 0, max = 24, step = 1 },
-			{ "style.plateStyle", "Plate style", "Blizzard's own nameplate looks. Legacy is the look from before Midnight. Your setting comes back with \"Your setting\".", choices = PLATE_STYLES },
 			{ header = "Shields" },
 			{ "absorb.enabled", "Shield bar", "A unit's absorb shields drawn on its health bar, as a share of its maximum health." },
 			{ "absorb.side", "Shield bar grows", nil, choices = SIDES },
@@ -120,7 +117,6 @@ Options.TABS = {
 			{ "target.border", "Border on your target" },
 			{ "target.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "target.borderColor", "Border colour" },
-			{ "target.hideBlizzard", "Hide Blizzard's target outline", "With the border on, Blizzard's own outline is hidden so only yours shows." },
 			{ "target.arrows", "Arrows either side", "Arrows pointing at your target's bar." },
 			{ "target.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
 			{ "target.arrowColor", "Arrow colour" },
@@ -129,7 +125,6 @@ Options.TABS = {
 			{ "focus.border", "Border on your focus" },
 			{ "focus.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "focus.borderColor", "Border colour" },
-			{ "focus.hideBlizzard", "Hide Blizzard's focus outline" },
 			{ "focus.arrows", "Arrows either side" },
 			{ "focus.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
 			{ "focus.arrowColor", "Arrow colour" },

@@ -120,9 +120,11 @@ local function SetTextSize(text, size)
 	local face = ns.Style.FontPath(ns.db.style.font) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
 	if (size and size > 0) or ns.Style.FontPath(ns.db.style.font) then
 		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, "OUTLINE")
+		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
 		text.lensFont = true
 	elseif text.lensFont and original[1] then
 		text:SetFont(original[1], original[2], original[3] or "")
+		ns.KeepTextHeight(text, nil)
 		text.lensFont = nil
 	end
 end
@@ -224,6 +226,79 @@ local function SetTimer(bar, on, size)
 end
 
 -------------------------------------------------------------------------------
+-- Test mode: a sample cast on your target's plate, drawn with the settings above, so the
+-- cast bar can be tuned without anyone casting. Blizzard's bar takes over when a real cast starts.
+
+local SAMPLE_LENGTH = 2.5
+
+local function SampleTick(sample, elapsed)
+	sample.t = ((sample.t or 0) + elapsed) % SAMPLE_LENGTH
+	sample:SetValue(sample.t)
+	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - sample.t)) end
+	local real = sample.realBar
+	sample:SetAlpha((real and real:IsShown()) and 0 or 1)
+end
+
+local function DrawSample(plate, bar, on)
+	local sample = plate.lensCastSample
+	if not on then
+		if sample then sample:Hide() end
+		return
+	end
+	local uf = plate.UnitFrame
+	local anchor = uf.HealthBarsContainer or ns.HealthBar(plate)
+	if not anchor then return end
+	local s = ns.db.cast
+	if not sample then
+		sample = CreateFrame("StatusBar", nil, uf)
+		sample:SetMinMaxValues(0, SAMPLE_LENGTH)
+		sample.bg = sample:CreateTexture(nil, "BACKGROUND")
+		sample.bg:SetAllPoints()
+		sample.bg:SetColorTexture(0, 0, 0, 0.6)
+		sample.icon = sample:CreateTexture(nil, "ARTWORK")
+		sample.icon:SetTexture(136197) -- Shadow Bolt
+		sample.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		sample.text = sample:CreateFontString(nil, "OVERLAY")
+		sample.timer = sample:CreateFontString(nil, "OVERLAY")
+		sample:SetScript("OnUpdate", SampleTick)
+		plate.lensCastSample = sample
+	end
+	sample.realBar = bar
+	sample:SetFrameLevel((anchor:GetFrameLevel() or 0) + 3)
+	local height = (s.height or 0) > 0 and s.height
+		or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 10
+	sample:ClearAllPoints()
+	sample:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
+	sample:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
+	sample:SetHeight(height)
+	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or "Interface\\TargetingFrame\\UI-StatusBar"
+	sample:SetStatusBarTexture(path)
+	local c = Colors().interruptible
+	sample:SetStatusBarColor(c.r, c.g, c.b)
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or height
+	sample.icon:SetSize(iconSize, iconSize)
+	sample.icon:ClearAllPoints()
+	if s.iconOutside then sample.icon:SetPoint("RIGHT", sample, "LEFT", -2, 0)
+	else sample.icon:SetPoint("LEFT", sample, "LEFT", 0, 0) end
+	sample.icon:SetShown(s.showIcon and true or false)
+	local face = ns.Style.FontPath(ns.db.style.font) or STANDARD_TEXT_FONT
+	sample.text:SetFont(face, (s.textSize or 0) > 0 and s.textSize or 9, "OUTLINE")
+	sample.text:ClearAllPoints()
+	if s.textAlign == "LEFT" then
+		sample.text:SetPoint("LEFT", sample, "LEFT", (s.iconOutside or not s.showIcon) and 3 or iconSize + 3, 0)
+	else
+		sample.text:SetPoint("CENTER", sample, "CENTER", 0, 0)
+	end
+	sample.text:SetText("Shadow Bolt")
+	sample.text:SetShown(s.showName and true or false)
+	sample.timer:SetFont(face, s.timerSize or 10, "OUTLINE")
+	sample.timer:ClearAllPoints()
+	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
+	sample.timer:SetShown(s.timer and true or false)
+	sample:Show()
+end
+
+-------------------------------------------------------------------------------
 
 function Cast.Apply(plate, unit, info)
 	local s = ns.db.cast
@@ -253,6 +328,9 @@ function Cast.Apply(plate, unit, info)
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
+	local wantSample = ns.testMode and show and ns.Target and ns.Target.Is(unit, "target")
+	local ok, err = pcall(DrawSample, plate, bar, wantSample)
+	if not ok then ns.LogError("Cast sample", err) end
 end
 
 function Cast.Clear(plate)
@@ -264,6 +342,7 @@ function Cast.Clear(plate)
 		plate.lensCastHidden = nil
 	end
 	bar.lensOn = nil
+	if plate.lensCastSample then plate.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
@@ -272,6 +351,7 @@ function Cast.Clear(plate)
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont
 			text:SetFont(o[1], o[2], o[3] or "")
+			ns.KeepTextHeight(text, nil)
 			text.lensFont = nil
 		end
 	end

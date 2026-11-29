@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.11"
+ns.version = "0.3.12"
 
 local issecret = issecretvalue or function() return false end
 
@@ -118,11 +118,11 @@ ns.defaults = {
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
-		hideBlizzard = true, arrows = true, arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
+		arrows = true, arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
 	},
 	focus = {
 		enabled = true, border = true, borderSize = 2, borderColor = { r = 0.75, g = 0.35, b = 1 },
-		hideBlizzard = true, arrows = false, arrowSize = 14, arrowColor = { r = 0.75, g = 0.35, b = 1 },
+		arrows = false, arrowSize = 14, arrowColor = { r = 0.75, g = 0.35, b = 1 },
 	},
 	absorb = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
@@ -146,7 +146,7 @@ ns.defaults = {
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
-		healthText = "blizzard", healthTextPos = "inside", healthTextSize = 0, plateStyle = "mine",
+		healthText = "blizzard", healthTextPos = "inside", healthTextSize = 0,
 		enemyClassBars = false, friendlyClassBars = false,
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
@@ -508,6 +508,31 @@ end
 
 -- Module errors are caught so one feature can't break the others. The last few are kept in
 -- the saved variables (written on /reload or logout) so they can be read afterwards.
+-- Blizzard sizes nameplate text with SetTextHeight, which wins over the size given to SetFont,
+-- and sets it again whenever its plate options change. So a size is applied both ways and kept.
+-- size nil puts Blizzard's height back.
+function ns.KeepTextHeight(text, size)
+	if not (text and text.SetTextHeight) then return end
+	text.lensTextHeight = (size and size > 0) and size or nil
+	if not text.lensTextHeightHooked then
+		text.lensTextHeightHooked = true
+		hooksecurefunc(text, "SetTextHeight", function(self, h)
+			if self.lensTextHeightSetting then return end
+			if not self.lensTextHeight then self.lensBlizzHeight = h return end
+			self.lensTextHeightSetting = true
+			pcall(self.SetTextHeight, self, self.lensTextHeight)
+			self.lensTextHeightSetting = nil
+		end)
+	end
+	local h = text.lensTextHeight or text.lensBlizzHeight
+	if not h and NamePlateSetupOptions then h = readable(NamePlateSetupOptions.healthBarFontHeight, "number") end
+	if h then
+		text.lensTextHeightSetting = true
+		pcall(text.SetTextHeight, text, h)
+		text.lensTextHeightSetting = nil
+	end
+end
+
 function ns.LogError(where, err)
 	err = (where or "?") .. ": " .. tostring(err)
 	if ns.debug then ns.Print("error in " .. err) end

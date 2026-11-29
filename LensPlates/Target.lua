@@ -118,9 +118,9 @@ function Target.Apply(plate, unit, info)
 	elseif isFocus and f.arrows then SetArrows(p, f.arrowSize, f.arrowColor, gap)
 	else SetArrows(p) end
 
-	-- Blizzard's own target/focus outline, which our border replaces when wanted.
+	-- Blizzard's own target/focus outline sits where our border goes; ours replaces it.
 	if bar.selectedBorder then
-		local hide = (isTarget and t.border and t.hideBlizzard) or (isFocus and f.border and f.hideBlizzard)
+		local hide = (isTarget and t.border) or (isFocus and f.border)
 		bar.selectedBorder:SetAlpha(hide and 0 or 1)
 	end
 end
