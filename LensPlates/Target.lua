@@ -98,6 +98,12 @@ function Target.Apply(plate, unit, info)
 		return
 	end
 	p:Show()
+	-- Wrap the bar's outer edge: the visible bar itself, or in the classic style the frame
+	-- art drawn around it. Border and arrows go outside that, never over the bar.
+	local outer = bar
+	if NamePlateSetupOptions and NamePlateSetupOptions.useClassicHealthBar and bar.bgTexture then outer = bar.bgTexture end
+	p:ClearAllPoints()
+	p:SetAllPoints(outer)
 	local isTarget = t.enabled and Target.Is(unit, "target")
 	local isFocus = f.enabled and not isTarget and Target.Is(unit, "focus")
 
@@ -107,7 +113,7 @@ function Target.Apply(plate, unit, info)
 	elseif isFocus and f.border then size, color = f.borderSize, f.borderColor end
 	SetBorder(p, size, color)
 
-	local gap = (size or 0) + 2
+	local gap = (size or 0) + 3
 	if isTarget and t.arrows then SetArrows(p, t.arrowSize, t.arrowColor, gap)
 	elseif isFocus and f.arrows then SetArrows(p, f.arrowSize, f.arrowColor, gap)
 	else SetArrows(p) end

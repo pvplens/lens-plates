@@ -426,6 +426,14 @@ function Style.Apply(plate, unit, info)
 		local ok, err = pcall(SetShadow, name, s.shadow)
 		if not ok then ns.LogError("Style shadow", err) end
 		-- Only plates that show a bar: name-only plates keep Blizzard's placement.
+		-- Blizzard switches plates to and from names-only on its own (e.g. when the setting
+		-- changes); place the name again each time it does.
+		if uf.UpdateShowOnlyName and not uf.lensOnlyNameHooked then
+			uf.lensOnlyNameHooked = true
+			hooksecurefunc(uf, "UpdateShowOnlyName", function()
+				if plate.lensUnit then ns.RefreshUnit(plate.lensUnit) end
+			end)
+		end
 		local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
 		local barShown = bar and not plate.lensBarHidden and not onlyName
 		ok, err = pcall(SetNamePlace, uf, (s.nameAbove and barShown) and (uf.HealthBarsContainer or bar) or nil, s)

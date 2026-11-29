@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.4"
+ns.version = "0.3.5"
 
 local issecret = issecretvalue or function() return false end
 
@@ -227,7 +227,7 @@ ns.PRESETS = {
 		["target.height"] = 0, ["focus.arrows"] = true, ["cast.timer"] = true, ["style.nameAbove"] = true,
 	} },
 	{ key = "legacy", name = "Pre-Midnight look", text = "Blizzard's Legacy plate style with Lens Plates' icons on top.", set = {
-		["style.plateStyle"] = "5", ["style.nameAbove"] = false, ["cast.iconOutside"] = false, ["cast.textAlign"] = "blizzard",
+		["style.plateStyle"] = "5", ["style.nameAbove"] = true, ["cast.iconOutside"] = false, ["cast.textAlign"] = "blizzard",
 		["cast.colors"] = false,
 	} },
 }
