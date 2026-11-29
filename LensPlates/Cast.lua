@@ -1,0 +1,248 @@
+-- Lens Plates cast bars.
+-- Blizzard's own nameplate cast bar is kept and restyled: show/hide per side, height,
+-- texture and colours, icon and text sizes, a time-left counter, and Blizzard's own
+-- cast bar display switches (spell name, icon, target, highlights).
+--
+-- Midnight can hide whether an enemy's cast is interruptible (the bar type is a secret
+-- value). Then the colour is set from Blizzard's own interruptible flag with
+-- SetVertexColorFromBoolean, which never reads it; without that API Blizzard's bar is kept.
+
+local _, ns = ...
+local readable, call = ns.Readable, ns.Call
+
+local Cast = { name = "Cast" }
+ns.Cast = Cast
+
+-- Used with a custom texture when "Own colours" is off: close to Blizzard's art.
+Cast.DEFAULT_COLORS = {
+	interruptible = { r = 1, g = 0.7, b = 0.1 },
+	uninterruptible = { r = 0.6, g = 0.6, b = 0.6 },
+	channel = { r = 0.25, g = 0.8, b = 0.3 },
+	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+}
+
+local function Colors()
+	local s = ns.db.cast
+	if s.colors then return s end
+	return Cast.DEFAULT_COLORS
+end
+
+local function CastBar(plate)
+	local uf = plate.UnitFrame
+	return uf and uf.CastBarsContainer and uf.CastBarsContainer.castBar
+end
+
+-------------------------------------------------------------------------------
+-- Fill texture and colour, after each time Blizzard sets its own.
+
+local KIND = {
+	uninterruptable = "uninterruptible", interrupted = "interrupted", channel = "channel",
+	standard = "interruptible", applyingcrafting = "interruptible", applyingtalents = "interruptible",
+}
+
+local function Paint(bar)
+	if not bar.lensOn then return end
+	local s = ns.db.cast
+	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or nil
+	if not path and not s.colors then return end
+	local colors = Colors()
+	local raw = bar.barType
+	local hidden = issecretvalue and issecretvalue(raw)
+	local barType = not hidden and (readable(raw, "string") or "standard") or nil
+	if barType then
+		local kind = KIND[barType]
+		if not kind then return end -- empowered casts draw their own stages
+		if path then bar:SetStatusBarTexture(path) end
+		local c = colors[kind]
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		return
+	end
+	-- Hidden bar type: colour from Blizzard's own flag without reading it.
+	local fill = bar:GetStatusBarTexture()
+	if not (fill and fill.SetVertexColorFromBoolean and bar.IsInterruptable and CreateColor) then return end
+	pcall(function()
+		local interruptible = bar:IsInterruptable()
+		if path then bar:SetStatusBarTexture(path) end
+		bar:SetStatusBarColor(1, 1, 1)
+		local i, u = colors.interruptible, colors.uninterruptible
+		bar:GetStatusBarTexture():SetVertexColorFromBoolean(interruptible,
+			CreateColor(i.r, i.g, i.b, 1), CreateColor(u.r, u.g, u.b, 1))
+	end)
+end
+
+-------------------------------------------------------------------------------
+-- Sizes Blizzard sets on each layout pass; ours are put back after.
+
+local function KeepHeight(bar, height)
+	bar.lensHeight = (height and height > 0) and height or nil
+	if not bar.lensHeightHooked then
+		bar.lensHeightHooked = true
+		hooksecurefunc(bar, "SetHeight", function(self)
+			if self.lensHeight and not self.lensSizing then
+				self.lensSizing = true
+				self:SetHeight(self.lensHeight)
+				self.lensSizing = nil
+			end
+		end)
+	end
+	if bar.lensHeight then
+		bar.lensSizing = true
+		bar:SetHeight(bar.lensHeight)
+		bar.lensSizing = nil
+	end
+end
+
+local function KeepIconSize(icon, size)
+	icon.lensSize = (size and size > 0) and size or nil
+	if not icon.lensSizeHooked then
+		icon.lensSizeHooked = true
+		hooksecurefunc(icon, "SetSize", function(self)
+			if self.lensSize and not self.lensSizing then
+				self.lensSizing = true
+				self:SetSize(self.lensSize, self.lensSize)
+				self.lensSizing = nil
+			end
+		end)
+	end
+	if icon.lensSize then
+		icon.lensSizing = true
+		icon:SetSize(icon.lensSize, icon.lensSize)
+		icon.lensSizing = nil
+	end
+end
+
+local function SetTextSize(text, size)
+	if not text then return end
+	if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
+	local original = text.lensOriginalFont
+	local face = ns.Style.FontPath(ns.db.style.font) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
+	if (size and size > 0) or ns.Style.FontPath(ns.db.style.font) then
+		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, "OUTLINE")
+		text.lensFont = true
+	elseif text.lensFont and original[1] then
+		text:SetFont(original[1], original[2], original[3] or "")
+		text.lensFont = nil
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Time left. Blizzard keeps the cast's elapsed time and length as plain numbers on the bar.
+
+local function UpdateTimer(bar)
+	local timer = bar.lensTimer
+	if not timer or not timer:IsShown() then return end
+	local value, max = readable(bar.value, "number"), readable(bar.maxValue, "number")
+	local left
+	if value and max then
+		if bar.casting or bar.reverseChanneling then left = max - value
+		elseif bar.channeling then left = value end
+	end
+	if left and left > 0 then
+		timer:SetText(string.format("%.1f", left))
+	else
+		timer:SetText("")
+	end
+end
+
+local function SetTimer(bar, on, size)
+	if on and not bar.lensTimer then
+		bar.lensTimer = bar:CreateFontString(nil, "OVERLAY")
+		bar.lensTimer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		bar.lensTimer:SetJustifyH("RIGHT")
+		bar:HookScript("OnUpdate", UpdateTimer)
+	end
+	local timer = bar.lensTimer
+	if not timer then return end
+	if on then
+		local face = ns.Style.FontPath(ns.db.style.font) or STANDARD_TEXT_FONT
+		timer:SetFont(face, size or 10, "OUTLINE")
+		timer:Show()
+	else
+		timer:Hide()
+	end
+end
+
+-------------------------------------------------------------------------------
+
+function Cast.Apply(plate, unit, info)
+	local s = ns.db.cast
+	local uf = plate.UnitFrame
+	local bar = CastBar(plate)
+	if not (bar and uf) then return end
+	if not s.enabled then
+		Cast.Clear(plate)
+		return
+	end
+
+	-- Shown on this side?
+	local show = (info.isEnemy and s.enemy) or (not info.isEnemy and s.friendly) or ns.testMode
+	uf.CastBarsContainer:SetAlpha(show and 1 or 0)
+	plate.lensCastHidden = not show or nil
+
+	pcall(KeepHeight, bar, s.height)
+	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
+	pcall(SetTextSize, bar.Text, s.textSize)
+	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
+	pcall(SetTimer, bar, s.timer, s.timerSize)
+
+	bar.lensOn = true
+	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
+		bar.lensPaintHooked = true
+		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
+	end
+	if bar.casting or bar.channeling then Paint(bar) end
+end
+
+function Cast.Clear(plate)
+	local uf = plate.UnitFrame
+	local bar = CastBar(plate)
+	if not (bar and uf) then return end
+	if plate.lensCastHidden then
+		uf.CastBarsContainer:SetAlpha(1)
+		plate.lensCastHidden = nil
+	end
+	bar.lensOn = nil
+	pcall(KeepHeight, bar, 0)
+	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
+	pcall(SetTimer, bar, false)
+	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
+		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
+			local o = text.lensOriginalFont
+			text:SetFont(o[1], o[2], o[3] or "")
+			text.lensFont = nil
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Blizzard's cast bar display switches (one account-wide bitfield setting). The values
+-- before Lens Plates changed them are kept and put back when the tab is switched off.
+
+local BITS = {
+	showName = "SpellName", showIcon = "SpellIcon", showTarget = "SpellTarget",
+	highlightImportant = "HighlightImportantCasts", highlightOnMe = "HighlightWhenCastTarget",
+}
+local FALLBACK_INDEX = { SpellName = 1, SpellIcon = 2, SpellTarget = 3, HighlightImportantCasts = 4, HighlightWhenCastTarget = 5 }
+local CVAR = "nameplateCastBarDisplay"
+
+function Cast.UpdateCVars()
+	if InCombatLockdown() or not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
+	local db, s = ns.state, ns.db.cast
+	db.savedBits = db.savedBits or {}
+	local enum = Enum and Enum.NamePlateCastBarDisplay
+	for key, enumKey in pairs(BITS) do
+		local index = (enum and enum[enumKey]) or FALLBACK_INDEX[enumKey]
+		local saveKey = CVAR .. "." .. index
+		if s.enabled then
+			if db.savedBits[saveKey] == nil then
+				db.savedBits[saveKey] = readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") or false
+			end
+			pcall(C_CVar.SetCVarBitfield, CVAR, index, s[key] == true)
+		elseif db.savedBits[saveKey] ~= nil then
+			pcall(C_CVar.SetCVarBitfield, CVAR, index, db.savedBits[saveKey])
+			db.savedBits[saveKey] = nil
+		end
+	end
+end
+
+ns.RegisterModule(Cast)

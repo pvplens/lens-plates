@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.2.4"
+ns.version = "0.3.0"
 
 local issecret = issecretvalue or function() return false end
 
@@ -104,6 +104,16 @@ ns.defaults = {
 		size = 26, bgSize = 28, x = 0, y = 4, shape = "circle", border = true,
 		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
+	cast = {
+		enabled = true, enemy = true, friendly = true, height = 0, texture = "blizzard",
+		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
+		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true,
+		colors = false,
+		interruptible = { r = 1, g = 0.7, b = 0.1 },
+		uninterruptible = { r = 0.6, g = 0.6, b = 0.6 },
+		channel = { r = 0.25, g = 0.8, b = 0.3 },
+		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+	},
 	healer = {
 		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false,
 	},
@@ -124,7 +134,7 @@ ns.defaults = {
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
-		castHeight = 0, hideCastIcon = false, hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
+		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -533,6 +543,19 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				if type(profile) == "table" and type(profile.style) == "table" then profile.style.hideGhosts = false end
 			end
 			LensPlatesDB.migrated023 = true
+		end
+		-- 0.3.0: cast bar settings get their own tab.
+		if not LensPlatesDB.migrated030 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local st = type(profile) == "table" and profile.style
+				if type(st) == "table" then
+					profile.cast = type(profile.cast) == "table" and profile.cast or {}
+					if type(st.castHeight) == "number" then profile.cast.height = st.castHeight end
+					if st.hideCastIcon == true then profile.cast.showIcon = false end
+					st.castHeight, st.hideCastIcon = nil, nil
+				end
+			end
+			LensPlatesDB.migrated030 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB

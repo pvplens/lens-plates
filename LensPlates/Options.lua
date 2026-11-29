@@ -1,4 +1,5 @@
--- Lens Plates options: its own window (/lens), with tabs, a live preview and a reset per tab.
+-- Lens Plates options: pages in Blizzard's Options > AddOns, one per tab, each with a live
+-- preview and a reset.
 -- Blizzard's AddOns page keeps a short launcher. Every control changes something visible;
 -- nothing is listed that the game blocks.
 
@@ -61,13 +62,13 @@ Options.TABS = {
 			{ header = "Test" },
 			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, so you can tune them anywhere.",
 				click = function() SlashCmdList.LENSPLATES("test") end },
-			{ note = "/lens opens this window. /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
+			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},
 	},
 	{
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
-			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText", "style.castHeight", "style.hideCastIcon" },
+			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText" },
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
@@ -79,9 +80,35 @@ Options.TABS = {
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
 			{ "style.friendlyClassBars", "Class colour friendly player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
 			{ "style.healthText", "Health text", "Blizzard's health text on the bar. Midnight hides health from addons, so this switches Blizzard's own text.", choices = HEALTH_TEXT },
-			{ header = "Cast bar" },
-			{ "style.castHeight", "Cast bar height (0 = Blizzard's)", "Going back to 0 needs a /reload.", min = 0, max = 30, step = 1 },
-			{ "style.hideCastIcon", "Hide the cast bar icon" },
+		},
+	},
+	{
+		key = "cast", name = "Cast bars",
+		owns = { "cast" },
+		rows = {
+			{ "cast.enabled", "Style cast bars", "Off gives Blizzard's cast bars back, with your own cast bar settings." },
+			{ "cast.enemy", "Cast bars on enemies" },
+			{ "cast.friendly", "Cast bars on allies", "Only plates that show a bar: name-only allies have no cast bar." },
+			{ header = "Size and look" },
+			{ "cast.height", "Height (0 = Blizzard's)", "Going back to 0 needs a /reload.", min = 0, max = 30, step = 1 },
+			{ "cast.texture", "Texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
+			{ header = "Text and icon" },
+			{ "cast.showName", "Spell name" },
+			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
+			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
+			{ "cast.showIcon", "Spell icon" },
+			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
+			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
+			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
+			{ header = "Highlights" },
+			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },
+			{ "cast.highlightOnMe", "Highlight casts at you", "Blizzard's marker when you are the spell's target." },
+			{ header = "Colours" },
+			{ "cast.colors", "Own colours", "Off keeps Blizzard's colours. With a texture chosen above, colours close to Blizzard's are used." },
+			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
+			{ "cast.uninterruptible", "Can't be interrupted", "When the game hides this from addons, the colour is still set by Blizzard's own flag." },
+			{ "cast.channel", "Channel" },
+			{ "cast.interrupted", "Interrupted or failed" },
 		},
 	},
 	{
@@ -248,7 +275,6 @@ local C = { -- Lens colours, as BG Lens.
 }
 local WIDTH, HEIGHT, TABS_W, PREVIEW_H, ROW_H = 780, 600, 150, 130, 34
 
-local window
 Options.controls = {}
 
 local function Fill(frame, color)
@@ -339,6 +365,40 @@ local function Dropdown(parent, row, y)
 	return { path = path, widget = dd, Refresh = function() if dd.GenerateMenu then dd:GenerateMenu() end end }
 end
 
+local function Color(parent, row, y)
+	local path, label, tip = row[1], row[2], row[3]
+	local b = CreateFrame("Button", nil, parent)
+	b:SetPoint("TOPLEFT", CONTROL_X, y - 4)
+	b:SetSize(40, 20)
+	local edge = b:CreateTexture(nil, "BACKGROUND")
+	edge:SetAllPoints()
+	edge:SetColorTexture(0.8, 0.8, 0.8, 1)
+	b.swatch = b:CreateTexture(nil, "ARTWORK")
+	b.swatch:SetPoint("TOPLEFT", 1, -1)
+	b.swatch:SetPoint("BOTTOMRIGHT", -1, 1)
+	Label(parent, label, y)
+	Tooltip(b, label, tip)
+	local function Refresh()
+		local c = Get(ns.db, path) or Get(ns.defaults, path)
+		b.swatch:SetColorTexture(c.r, c.g, c.b, 1)
+	end
+	b:SetScript("OnClick", function()
+		if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
+		local old = Copy(Get(ns.db, path))
+		local function Picked()
+			local r, g, bl = ColorPickerFrame:GetColorRGB()
+			Options.SetValue(path, { r = r, g = g, b = bl })
+			Refresh()
+		end
+		ColorPickerFrame:SetupColorPickerAndShow({
+			r = old.r, g = old.g, b = old.b, hasOpacity = false,
+			swatchFunc = Picked,
+			cancelFunc = function() Options.SetValue(path, old) Refresh() end,
+		})
+	end)
+	return { path = path, widget = b, Refresh = Refresh }
+end
+
 local function BuildPage(tab, parent)
 	local page = CreateFrame("Frame", nil, parent)
 	page:SetPoint("TOPLEFT")
@@ -373,7 +433,9 @@ local function BuildPage(tab, parent)
 			y = y - ROW_H
 		else
 			local ok, control = pcall(function()
-				if type(Get(ns.defaults, row[1])) == "boolean" then return Checkbox(page, row, y) end
+				local default = Get(ns.defaults, row[1])
+				if type(default) == "boolean" then return Checkbox(page, row, y) end
+				if type(default) == "table" and default.r then return Color(page, row, y) end
 				if row.choices then return Dropdown(page, row, y) end
 				return Slider(page, row, y)
 			end)
@@ -505,97 +567,110 @@ function Options.RefreshControls()
 	for _, control in ipairs(Options.controls) do pcall(control.Refresh) end
 end
 
-local function SelectTab(key)
-	if not window then return end
-	for _, entry in ipairs(window.tabs) do
-		local on = entry.tab.key == key
-		entry.page:SetShown(on)
-		entry.button.bg:SetShown(on)
-		entry.button.text:SetTextColor(unpack(on and C.text or C.dim))
-		if on then
-			window.scroll:SetScrollChild(entry.page)
-			window.scroll:SetVerticalScroll(0)
-		end
-	end
-	window.current = key
-	pcall(function() ns.state.optionsTab = key end)
-	Options.UpdatePreview()
-end
-Options.SelectTab = SelectTab
+-------------------------------------------------------------------------------
+-- Pages in Blizzard's own Options > AddOns: "Lens Plates" with one page per tab.
+-- Each page has the live preview at the top and its settings below.
 
-local function Build()
-	window = CreateFrame("Frame", "LensPlatesOptions", UIParent, "BackdropTemplate")
-	window:SetSize(WIDTH, HEIGHT)
-	window:SetPoint("CENTER")
-	window:SetFrameStrata("DIALOG")
-	window:SetToplevel(true)
-	window:EnableMouse(true)
-	window:SetMovable(true)
-	window:SetClampedToScreen(true)
-	window:RegisterForDrag("LeftButton")
-	window:SetScript("OnDragStart", window.StartMoving)
-	window:SetScript("OnDragStop", window.StopMovingOrSizing)
-	Fill(window, C.bg)
-	if UISpecialFrames then tinsert(UISpecialFrames, "LensPlatesOptions") end
+local pages = {}   -- tab key -> page frame
+local active       -- the page being shown
+local category     -- Blizzard Settings category for the main page
 
-	local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -14)
-	title:SetText("Lens Plates")
-	title:SetTextColor(unpack(C.text))
-	local version = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	version:SetPoint("LEFT", title, "RIGHT", 8, -1)
+local function BuildCanvas(tab, isMain)
+	local f = CreateFrame("Frame")
+	f:Hide()
+	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+	title:SetPoint("TOPLEFT", 10, -14)
+	title:SetText(isMain and "Lens Plates" or ("Lens Plates: " .. tab.name))
+	local version = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	version:SetPoint("LEFT", title, "RIGHT", 8, -2)
 	version:SetText(ns.version or "")
-	local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -4, -4)
 
-	-- Tabs down the left.
-	local side = CreateFrame("Frame", nil, window)
-	side:SetPoint("TOPLEFT", 8, -44)
-	side:SetPoint("BOTTOMLEFT", 8, 8)
-	side:SetWidth(TABS_W)
-	Fill(side, C.panel)
-
-	-- Preview at the top, page below it.
-	local preview = CreateFrame("Frame", nil, window)
-	preview:SetPoint("TOPLEFT", side, "TOPRIGHT", 8, 0)
-	preview:SetPoint("TOPRIGHT", -8, -44)
+	local preview = CreateFrame("Frame", nil, f)
+	preview:SetPoint("TOPLEFT", 4, -44)
+	preview:SetPoint("TOPRIGHT", -24, -44)
 	preview:SetHeight(PREVIEW_H)
 	Fill(preview, C.panel)
-	window.preview = preview
-
-	local scroll = CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -8)
-	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
-	window.scroll = scroll
-
-	window.tabs = {}
-	for i, tab in ipairs(Options.TABS) do
-		local b = CreateFrame("Button", nil, side)
-		b:SetPoint("TOPLEFT", 0, -8 - (i - 1) * 32)
-		b:SetSize(TABS_W, 30)
-		b.bg = b:CreateTexture(nil, "BACKGROUND")
-		b.bg:SetAllPoints()
-		b.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.18)
-		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		b.text:SetPoint("LEFT", 14, 0)
-		b.text:SetText(tab.name)
-		b:SetScript("OnClick", function() SelectTab(tab.key) end)
-		local page = BuildPage(tab, scroll)
-		page:Hide()
-		window.tabs[#window.tabs + 1] = { tab = tab, button = b, page = page }
-	end
-
 	Options.BuildPreview(preview)
-	window:SetScript("OnShow", function()
+
+	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -8)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+	local page = BuildPage(tab, scroll)
+	scroll:SetScrollChild(page)
+
+	f.tab, f.preview, f.scroll = tab, preview, scroll
+	f:SetScript("OnShow", function(self)
+		active = self
+		pcall(function() ns.state.optionsTab = tab.key end)
 		Options.RefreshControls()
 		Options.UpdatePreview()
 	end)
-	window:Hide()
+	f:SetScript("OnHide", function(self) if active == self then active = nil end end)
+	-- Blizzard's Settings panel calls these on its own buttons.
+	f.OnCommit = function() end
+	f.OnRefresh = function() Options.RefreshControls() Options.UpdatePreview() end
+	f.OnDefault = function() Options.ResetTab(tab) end
+	pages[tab.key] = f
+	return f
 end
+
+-- Registers the pages. Called once at login.
+function Options.Build()
+	if category then return true end
+	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterCanvasLayoutSubcategory) then return false end
+	local ok, err = pcall(function()
+		for i, tab in ipairs(Options.TABS) do
+			local frame = BuildCanvas(tab, i == 1)
+			if i == 1 then
+				category = Settings.RegisterCanvasLayoutCategory(frame, "Lens Plates")
+				frame.category = category
+			else
+				frame.category = Settings.RegisterCanvasLayoutSubcategory(category, frame, tab.name)
+			end
+		end
+		Settings.RegisterAddOnCategory(category)
+	end)
+	if not ok then ns.LogError("options", err) end
+	return ok
+end
+
+local function CategoryID(cat)
+	if not cat then return nil end
+	if cat.GetID then return cat:GetID() end
+	return cat.ID
+end
+
+-- Opens Options > AddOns > Lens Plates, on the given tab (or the last one used).
+function Options.SelectTab(key)
+	if not category and not Options.Build() then return false end
+	local page = pages[key] or pages.general
+	if not page then return false end
+	if Settings and Settings.OpenToCategory then
+		local ok = pcall(Settings.OpenToCategory, CategoryID(page.category) or CategoryID(category))
+		if ok then return true end
+	end
+	return false
+end
+
+function Options.Open(key)
+	return Options.SelectTab(key or (ns.state and ns.state.optionsTab) or "general")
+end
+
+function Options.Toggle()
+	if SettingsPanel and SettingsPanel:IsShown() and active then
+		if HideUIPanel then HideUIPanel(SettingsPanel) else SettingsPanel:Hide() end
+	else
+		Options.Open()
+	end
+end
+
+-- For tests: the page for a tab.
+function Options.Page(key) return pages[key] end
 
 -------------------------------------------------------------------------------
 -- Live preview: an ally and an enemy plate drawn with the current settings.
 
+local DrawCast
 local SAMPLE = {
 	ally = { name = "Healbot", class = "PRIEST", role = "HEALER", friendly = true },
 	enemy = { name = "Bladefury", class = "WARRIOR", role = "DAMAGER" },
@@ -667,6 +742,76 @@ local function DrawIcon(p, sample, tabKey)
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()
+end
+
+-- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,
+-- the ally's (when allies show a bar) can't.
+local CAST_SAMPLE = {
+	enemy = { spell = "Chaos Bolt", target = "Healbot", targetClass = "PRIEST", left = "1.4",
+		icon = "Interface\\Icons\\Ability_Warlock_ChaosBolt", kind = "interruptible", atlas = "ui-castingbar-filling-standard" },
+	ally = { spell = "Divine Hymn", target = "", left = "5.2",
+		icon = "Interface\\Icons\\Spell_Holy_DivineHymn", kind = "uninterruptible", atlas = "ui-castingbar-uninterruptable" },
+}
+
+function DrawCast(p, sample, tabKey)
+	local c = ns.db.cast
+	if not p.cast then
+		local bar = CreateFrame("StatusBar", nil, p)
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(0.6)
+		bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+		bar.bg:SetAllPoints()
+		bar.bg:SetColorTexture(0, 0, 0, 0.6)
+		bar.icon = bar:CreateTexture(nil, "ARTWORK")
+		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		bar.target = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		bar.timer = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		p.cast = bar
+	end
+	local bar = p.cast
+	local show = tabKey == "cast" and c.enabled and p.bar:IsShown()
+		and ((sample.friendly and c.friendly) or (not sample.friendly and c.enemy))
+	bar:SetShown(show and true or false)
+	if not show then return end
+	local cs = sample.friendly and CAST_SAMPLE.ally or CAST_SAMPLE.enemy
+	local height = (c.height or 0) > 0 and c.height or 10
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", p.bar, "BOTTOMLEFT", 0, -3)
+	bar:SetPoint("TOPRIGHT", p.bar, "BOTTOMRIGHT", 0, -3)
+	bar:SetHeight(height)
+	local path = c.texture ~= "blizzard" and ns.Style.TexturePath(c.texture) or nil
+	if path then bar:SetStatusBarTexture(path) else bar:SetStatusBarTexture(cs.atlas) end
+	if path or c.colors then
+		local col = (c.colors and c or ns.Cast.DEFAULT_COLORS)[cs.kind]
+		bar:SetStatusBarColor(col.r, col.g, col.b)
+	else
+		bar:SetStatusBarColor(1, 1, 1)
+	end
+	local iconSize = (c.iconSize or 0) > 0 and c.iconSize or height
+	bar.icon:SetTexture(cs.icon)
+	bar.icon:SetSize(iconSize, iconSize)
+	bar.icon:ClearAllPoints()
+	bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	bar.icon:SetShown(c.showIcon)
+	local font = ns.Style.FontPath(ns.db.style.font) or STANDARD_TEXT_FONT
+	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
+	bar.text:SetFont(font, textSize, "OUTLINE")
+	bar.text:ClearAllPoints()
+	bar.text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+	bar.text:SetText(cs.spell)
+	bar.text:SetShown(c.showName)
+	bar.timer:SetFont(font, c.timerSize or 10, "OUTLINE")
+	bar.timer:ClearAllPoints()
+	bar.timer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+	bar.timer:SetText(cs.left)
+	bar.timer:SetShown(c.timer)
+	bar.target:SetFont(font, textSize, "OUTLINE")
+	bar.target:ClearAllPoints()
+	bar.target:SetPoint("RIGHT", c.timer and bar.timer or bar, c.timer and "LEFT" or "RIGHT", c.timer and -4 or -3, 0)
+	bar.target:SetText(cs.target)
+	local tc = cs.targetClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cs.targetClass]
+	if tc then bar.target:SetTextColor(tc.r, tc.g, tc.b) end
+	bar.target:SetShown(c.showTarget and cs.target ~= "")
 end
 
 local function DrawPlate(p, sample, tabKey)
@@ -742,50 +887,18 @@ local function DrawPlate(p, sample, tabKey)
 	end
 
 	DrawIcon(p, sample, tabKey)
+	DrawCast(p, sample, tabKey)
 	p.caption:SetText(sample.friendly and "Ally" or (isTotem and "Enemy totem" or "Enemy"))
 end
 
 function Options.UpdatePreview()
-	if not (window and window.preview and window:IsShown()) then return end
-	local tabKey = window.current or "general"
+	if not (active and active.preview and active:IsShown()) then return end
+	local tabKey = active.tab.key
 	local ok, err = pcall(function()
-		DrawPlate(window.preview.ally, SAMPLE.ally, tabKey)
-		DrawPlate(window.preview.enemy, SAMPLE.enemy, tabKey)
+		DrawPlate(active.preview.ally, SAMPLE.ally, tabKey)
+		DrawPlate(active.preview.enemy, SAMPLE.enemy, tabKey)
 	end)
 	if not ok then ns.LogError("preview", err) end
 end
 
 -------------------------------------------------------------------------------
-
-function Options.Open()
-	if not window then
-		local ok, err = pcall(Build)
-		if not ok then
-			if window then window:Hide() end
-			window = nil
-			ns.LogError("options window", err)
-			ns.Print("the options window failed to open: " .. tostring(err))
-			return false
-		end
-	end
-	window:Show()
-	SelectTab(window.current or (ns.state and ns.state.optionsTab) or "general")
-	return true
-end
-
-function Options.Toggle()
-	if window and window:IsShown() then window:Hide() else Options.Open() end
-end
-
--- Blizzard's AddOns page: a launcher for the window.
-local category
-function Options.Build()
-	if category or not Settings or not Settings.RegisterVerticalLayoutCategory then return end
-	local layout
-	category, layout = Settings.RegisterVerticalLayoutCategory("Lens Plates")
-	layout:AddInitializer(CreateSettingsButtonInitializer("Lens Plates options", "Open", function()
-		if SettingsPanel and SettingsPanel.Close then pcall(SettingsPanel.Close, SettingsPanel, true) end
-		Options.Open()
-	end, "Opens the Lens Plates window. You can also type /lens.", true))
-	Settings.RegisterAddOnCategory(category)
-end

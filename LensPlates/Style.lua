@@ -203,36 +203,6 @@ local function SetBarHeight(uf, height)
 	end
 end
 
-local function SetCastBar(uf, height, hideIcon)
-	local bar = uf.CastBarsContainer and uf.CastBarsContainer.castBar
-	if not bar then return end
-	bar.lensHeight = (height and height > 0) and height or nil
-	if not bar.lensHeightHooked then
-		bar.lensHeightHooked = true
-		hooksecurefunc(bar, "SetHeight", function(self)
-			if self.lensHeight and not self.lensSizing then
-				self.lensSizing = true
-				self:SetHeight(self.lensHeight)
-				self.lensSizing = nil
-			end
-		end)
-	end
-	if bar.lensHeight then
-		bar.lensSizing = true
-		bar:SetHeight(bar.lensHeight)
-		bar.lensSizing = nil
-	end
-	if bar.Icon then
-		if hideIcon then
-			bar.Icon:SetAlpha(0)
-			bar.lensIconHidden = true
-		elseif bar.lensIconHidden then
-			bar.Icon:SetAlpha(1)
-			bar.lensIconHidden = nil
-		end
-	end
-end
-
 function Style.ApplyWidth()
 	local s = ns.db.style
 	local width = s.enabled and s.plateWidth or 0
@@ -333,10 +303,6 @@ function Style.Apply(plate, unit, info)
 		if not ok then ns.LogError("Style bar height", err) end
 	end
 
-	do
-		local ok, err = pcall(SetCastBar, uf, s.castHeight, s.hideCastIcon)
-		if not ok then ns.LogError("Style cast bar", err) end
-	end
 
 	local f = ns.db.friends
 	-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
@@ -413,7 +379,6 @@ function Style.Clear(plate)
 	if not uf then return end
 	SetBarHidden(plate, false)
 	if uf.HealthBarsContainer then pcall(SetBarHeight, uf, 0) end
-	pcall(SetCastBar, uf, 0, false)
 	if uf.name and uf.name.lensNpcHidden then
 		uf.name:SetAlpha(1)
 		uf.name.lensNpcHidden = nil

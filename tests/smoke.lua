@@ -194,6 +194,48 @@ do
   WORLD.units.nameplate13 = nil
 end
 
+-- Cast bars: Blizzard's bar kept, restyled; hidden per side; colours by cast type.
+do
+  local bits = {}
+  C_CVar.GetCVarBitfield = function(n, i) return bits[n .. i] or false end
+  C_CVar.SetCVarBitfield = function(n, i, v) bits[n .. i] = v end
+  WORLD.units.nameplate14 = { player = true, name = "Bladefury", class = "WARRIOR" }
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate14")
+  local uf = p.UnitFrame
+  uf.CastBarsContainer = CreateFrame("Frame")
+  local bar = CreateFrame("StatusBar")
+  uf.CastBarsContainer.castBar = bar
+  bar.Icon = bar:CreateTexture()
+  bar.Text = bar:CreateFontString()
+  bar.CastTargetNameText = bar:CreateFontString()
+  bar.HookScript = function(self, k, fn) self.hooked = fn end
+  bar.SetHeight = function(self, h) self.height = h end
+  local color
+  bar.SetStatusBarColor = function(self, r, g, b) color = { r, g, b } end
+  bar.UpdateBarFillTexture = function(self) self:SetStatusBarTexture("atlas") self:SetStatusBarColor(1, 1, 1) end
+  ns.db.cast.height = 14; ns.db.cast.texture = "flat"; ns.db.cast.colors = true
+  ns.db.cast.showIcon = false
+  ns.UpdateCVars()
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate14")
+  check(bar.height == 14 and uf.CastBarsContainer.alpha == 1, "enemy cast bar shown at chosen height")
+  check(bits["nameplateCastBarDisplay2"] == false and bits["nameplateCastBarDisplay1"] == true, "spell icon switched off through Blizzard's setting")
+  bar.barType = "uninterruptable"; bar.casting = true; bar.value = 0.6; bar.maxValue = 2
+  bar:UpdateBarFillTexture()
+  local u = ns.db.cast.uninterruptible
+  check(bar.barTexture == "Interface\\Buttons\\WHITE8X8" and color[1] == u.r and color[3] == u.b, "uninterruptible cast gets its colour and texture")
+  bar.barType = "channel"; bar:UpdateBarFillTexture()
+  check(color[2] == ns.db.cast.channel.g, "channel colour")
+  bar.lensTimer:Show(); bar.hooked(bar)
+  check(bar.lensTimer.text == "1.4", "time left shown: " .. tostring(bar.lensTimer.text))
+  ns.db.cast.enemy = false; ns.RefreshAll()
+  check(uf.CastBarsContainer.alpha == 0, "cast bars off on enemies hides them")
+  ns.db.cast.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
+  check(uf.CastBarsContainer.alpha == 1 and bits["nameplateCastBarDisplay2"] == false and not bar.lensOn, "cast bars off gives Blizzard's back")
+  for k, v in pairs(ns.defaults.cast) do ns.db.cast[k] = type(v) == "table" and { r = v.r, g = v.g, b = v.b } or v end
+  ns.UpdateCVars()
+  WORLD.units.nameplate14 = nil
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true
@@ -259,8 +301,18 @@ check(P.Current() == "Default" and #P.List() == 1, "deleting falls back to Defau
 -- Options window: builds, every row becomes a control, settings write by path, tabs reset.
 MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChanged = 1 } }
 UISpecialFrames = {}
-ns.Options.Build()
-check(ns.Options.Open() == true, "options window opens")
+local registered, opened = {}, nil
+Settings = {
+  RegisterCanvasLayoutCategory = function(frame, name) local c = { ID = name, frame = frame } registered[#registered + 1] = c return c end,
+  RegisterCanvasLayoutSubcategory = function(parent, frame, name) local c = { ID = name, frame = frame, parent = parent } registered[#registered + 1] = c return c end,
+  RegisterAddOnCategory = function(c) registered.addon = c end,
+  OpenToCategory = function(id) opened = id end,
+}
+ColorPickerFrame = nil
+check(ns.Options.Build() == true, "settings pages register")
+check(#registered == #ns.Options.TABS and registered.addon == registered[1] and registered[1].ID == "Lens Plates",
+  "one page per tab under Options > AddOns > Lens Plates")
+check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lens opens the settings on a page")
 local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
   for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
@@ -271,7 +323,14 @@ check(ns.db.icons.roles.TANK == false, "nested setting writes")
 ns.Options.SetValue("style.nameSize", 18)
 for _, tab in ipairs(ns.Options.TABS) do if tab.key == "names" then ns.Options.ResetTab(tab) end end
 check(ns.db.style.nameSize == 0 and ns.db.icons.roles.TANK == false, "reset only touches its own tab")
-for _, tab in ipairs(ns.Options.TABS) do ns.Options.SelectTab(tab.key) end
+for _, tab in ipairs(ns.Options.TABS) do
+  local page = ns.Options.Page(tab.key)
+  page:Show(); page.scripts.OnShow(page)
+  page.OnDefault()
+  page:Hide(); page.scripts.OnHide(page)
+end
+ns.db.cast.texture = "flat"; ns.db.cast.colors = true
+do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("icons.roles.TANK", true)
 
