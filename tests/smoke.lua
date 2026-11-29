@@ -414,7 +414,7 @@ Settings = {
   OpenToCategory = function(id) opened = id end,
 }
 ColorPickerFrame = nil
-check(ns.Options.Build() == true, "settings pages register")
+check(ns.Options.Build() == true, "settings pages register: " .. tostring((ns.state.errors or {})[1]))
 check(#registered == #ns.Options.TABS and registered.addon == registered[1] and registered[1].ID == "Lens Plates",
   "one page per tab under Options > AddOns > Lens Plates")
 check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lens opens the settings on a page")

@@ -207,8 +207,13 @@ local function DrawIdentity(icon, plate, info)
 	end
 	local function BlizzardSpec()
 		-- The arena spec is hidden from addons; Blizzard's helper can still draw it.
-		if not (info.arenaIndex and UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay) then return false end
-		return pcall(UnitFrameUtil.UpdateArenaOpponentSpecDisplay, { specPortrait = icon.tex }, info.arenaIndex)
+		-- Only for a real arena opponent: test mode's sample numbers have no spec behind them.
+		if not (info.arenaIndex and not info.sampleArena and UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay) then return false end
+		if not pcall(UnitFrameUtil.UpdateArenaOpponentSpecDisplay, { specPortrait = icon.tex }, info.arenaIndex) then return false end
+		-- Nothing drawn (no texture set) shows as an empty circle; treat it as no icon.
+		local tex = icon.tex:GetTexture()
+		if issecretvalue and issecretvalue(tex) then return true end
+		return tex ~= nil
 	end
 	if kind == "spec" then
 		if info.specID then
@@ -273,7 +278,10 @@ local function ApplyTestData(unit, info)
 	info.isPlayer = true
 	info.class = info.class or SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
 	if not info.role then info.role = (n % 3 == 0) and "HEALER" or "DAMAGER" end
-	info.arenaIndex = info.arenaIndex or ((n - 1) % 3 + 1)
+	if not info.arenaIndex then
+		info.arenaIndex = (n - 1) % 3 + 1
+		info.sampleArena = true
+	end
 	if info.carrier == nil and n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 end
 end
 

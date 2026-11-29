@@ -74,9 +74,6 @@ Options.TABS = {
 			{ header = "Target" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Your setting comes back when it's off." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ header = "Test" },
-			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, and the player you target is drawn as an enemy, so you can tune enemy settings anywhere (a city, say).",
-				click = function() SlashCmdList.LENSPLATES("test") end },
 			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},
 	},
@@ -477,7 +474,9 @@ local function BuildPage(tab, parent)
 			fs:SetWidth(WIDTH - TABS_W - 80)
 			fs:SetJustifyH("LEFT")
 			fs:SetText(row.note)
-			y = y - 26
+			-- Room for however many lines the note wraps to.
+			local h = tonumber((fs.GetStringHeight and fs:GetStringHeight()) or 0) or 0
+			y = y - math.max(26, h + 12)
 		elseif row.profile then
 			Options.controls[#Options.controls + 1] = Options.ProfileRow(page, y)
 			y = y - ROW_H - 30
@@ -644,6 +643,20 @@ local function BuildCanvas(tab, isMain)
 	version:SetPoint("LEFT", title, "RIGHT", 8, -2)
 	version:SetText(ns.version or "")
 
+	-- Test mode on every page, next to the title.
+	local test = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	test:SetSize(26, 26)
+	test:SetPoint("TOPRIGHT", -150, -10)
+	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
+	testLabel:SetText("Test mode")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and the player you target is drawn as an enemy, so you can tune enemy settings anywhere (a city, say).")
+	test:SetScript("OnClick", function(self)
+		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
+		self:SetChecked(ns.testMode and true or false)
+	end)
+	f.test = test
+
 	local preview = CreateFrame("Frame", nil, f)
 	preview:SetPoint("TOPLEFT", 4, -44)
 	preview:SetPoint("TOPRIGHT", -24, -44)
@@ -660,6 +673,7 @@ local function BuildCanvas(tab, isMain)
 	f.tab, f.preview, f.scroll = tab, preview, scroll
 	f:SetScript("OnShow", function(self)
 		active = self
+		self.test:SetChecked(ns.testMode and true or false)
 		pcall(function() ns.state.optionsTab = tab.key end)
 		Options.RefreshControls()
 		Options.UpdatePreview()

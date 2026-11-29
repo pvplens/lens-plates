@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.7"
+ns.version = "0.3.8"
 
 local issecret = issecretvalue or function() return false end
 
@@ -648,6 +648,21 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated037 = true
+		end
+		-- 0.3.8: a numbered preset copy still in use takes over its preset's name.
+		if not LensPlatesDB.migrated038 and LensPlatesDB.profiles then
+			local chars = LensPlatesDB.chars or {}
+			for name, profile in pairs(LensPlatesDB.profiles) do
+				local base = name:match("^(.-) %d+$")
+				if base == "Battlegrounds" or base == "Arena" or base == "Starter" or base == "Pre-Midnight look" then
+					local target = base == "Starter" and "Clean" or base
+					if base == "Pre-Midnight look" then target = "Default" end
+					if target ~= "Default" then LensPlatesDB.profiles[target] = profile end
+					LensPlatesDB.profiles[name] = nil
+					for char, used in pairs(chars) do if used == name then chars[char] = target end end
+				end
+			end
+			LensPlatesDB.migrated038 = true
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
 		if not LensPlatesDB.migrated034 then
