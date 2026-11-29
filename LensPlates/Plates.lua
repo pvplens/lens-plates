@@ -23,15 +23,10 @@ local function FirstAtlas(...)
 end
 
 local ROLE_ATLAS = {
-	-- The full-size group finder icons first: the Micro ones are drawn for about 16 pixels and
-	-- go soft when shown at plate icon sizes.
-	HEALER = { "UI-LFG-RoleIcon-Healer", "UI-LFG-RoleIcon-Healer-Micro", "roleicon-tiny-healer" },
-	TANK = { "UI-LFG-RoleIcon-Tank", "UI-LFG-RoleIcon-Tank-Micro", "roleicon-tiny-tank" },
-	DAMAGER = { "UI-LFG-RoleIcon-DPS", "UI-LFG-RoleIcon-DPS-Micro", "roleicon-tiny-dps" },
+	HEALER = { "UI-LFG-RoleIcon-Healer-Micro", "UI-LFG-RoleIcon-Healer", "roleicon-tiny-healer" },
+	TANK = { "UI-LFG-RoleIcon-Tank-Micro", "UI-LFG-RoleIcon-Tank", "roleicon-tiny-tank" },
+	DAMAGER = { "UI-LFG-RoleIcon-DPS-Micro", "UI-LFG-RoleIcon-DPS", "roleicon-tiny-dps" },
 }
--- "Clean" role icons: the gold ring cut off the full-size icon, leaving the symbol on its
--- dark round background, drawn round with the Lens icon border.
-local ROLE_CROP = 0.13
 
 -- Flag and orb icons (the game's own), keyed by PvP unit classification.
 local CARRIER = {}
@@ -65,18 +60,10 @@ local function SetClassIcon(tex, class)
 	return true
 end
 
-local function SetRoleIcon(tex, role, clean)
+local function SetRoleIcon(tex, role)
 	local list = ROLE_ATLAS[role]
 	local atlas = list and FirstAtlas(unpack(list))
 	if not atlas then return false end
-	local info = clean and C_Texture.GetAtlasInfo(atlas)
-	if info and info.file and info.leftTexCoord then
-		local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-		local w, h = (r - l) * ROLE_CROP, (b - t) * ROLE_CROP
-		tex:SetTexture(info.file)
-		tex:SetTexCoord(l + w, r - w, t + h, b - h)
-		return true, true
-	end
 	tex:SetAtlas(atlas)
 	return true
 end
@@ -166,10 +153,10 @@ Icons.SetClassIcon = SetClassIcon
 Icons.SetRoleIcon = SetRoleIcon
 
 -- One look for role icons and healer crosses (icons.roleStyle):
---   "clean"  the full-size symbol with its gold ring cut off, on a dark backdrop in the icon shape;
---   "ring"   Blizzard's icon with its gold ring (always round, as the ring is);
---   "plain"  the small symbol alone.
--- The icon border (icons.border*) goes round all three, in the icon shape.
+--   "classic"  healers get the plain cross on a dark disc, tanks and damage Blizzard's icon;
+--   "ring"     Blizzard's icon with its gold ring for every role;
+--   "plain"    the small symbol alone.
+-- The icon border (icons.border*) goes round all of them, in the icon shape.
 local PLAIN_ATLAS = {
 	HEALER = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer-Micro" },
 	TANK = { "roleicon-tiny-tank", "UI-LFG-RoleIcon-Tank-Micro" },
@@ -179,27 +166,28 @@ local function MaskIf(tex, mask, on)
 	if on then tex:AddMaskTexture(mask) else tex:RemoveMaskTexture(mask) end
 end
 -- parts: tex, mask, border, borderMask, disc, discMask. The caller places tex; the border and
--- backdrop centre on it. Returns true when something was drawn.
+-- disc centre on it. Returns true when something was drawn.
 function Icons.DrawRole(parts, role, size)
 	local s = ns.db.icons
 	local style = s.roleStyle
 	local tex = parts.tex
 	tex:RemoveMaskTexture(parts.mask)
 	tex:SetTexCoord(0, 1, 0, 1)
-	local drawn, cropped
-	if style == "plain" then
+	local disc = style == "classic" and role == "HEALER"
+	local drawn
+	if style == "plain" or disc then
 		local list = PLAIN_ATLAS[role]
 		local atlas = list and FirstAtlas(unpack(list))
-		if atlas then tex:SetAtlas(atlas) drawn = true else drawn = SetRoleIcon(tex, role, false) end
+		if atlas then tex:SetAtlas(atlas) drawn = true else drawn, disc = SetRoleIcon(tex, role), false end
 	else
-		drawn, cropped = SetRoleIcon(tex, role, style ~= "ring")
+		drawn = SetRoleIcon(tex, role)
 	end
 	if not drawn then return false end
-	local round = style == "ring" or s.shape == "circle"
-	if cropped then tex:AddMaskTexture(parts.mask) end
+	-- Blizzard's ringed icons are round whatever the shape.
+	local round = s.shape == "circle" or not (disc or style == "plain")
 	local edge = s.border and (s.borderSize or 2) or 0
 	local inner = size - edge * 2
-	tex:SetSize(inner, inner)
+	tex:SetSize(disc and inner * 0.72 or inner, disc and inner * 0.72 or inner)
 	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
 	parts.border:SetColorTexture(bc.r, bc.g, bc.b, 1)
 	parts.border:ClearAllPoints()
@@ -212,7 +200,7 @@ function Icons.DrawRole(parts, role, size)
 	parts.disc:SetPoint("CENTER", tex, "CENTER")
 	parts.disc:SetSize(inner, inner)
 	MaskIf(parts.disc, parts.discMask, round)
-	parts.disc:SetShown(style == "clean")
+	parts.disc:SetShown(disc)
 	return true
 end
 

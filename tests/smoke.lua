@@ -119,7 +119,7 @@ WORLD.units.nameplate6 = { player = true, friend = true, name = "Holyguy", class
 WORLD.units.nameplate7 = { player = true, friend = true, name = "Nospec", class = "PRIEST", classID = 5 }
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_PLATE_UNIT_ADDED", u) end
 check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
-check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):find("Healer"), "city stranger: healer role from tooltip spec")
+check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "city stranger: healer role from tooltip spec")
 check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
 ns.db.icons.roleShow = "healers"; ns.RefreshAll()
 check(not PLATES.nameplate5.lensHolder.icon.shown, "healers only: DPS icon hidden")
@@ -646,9 +646,11 @@ do
   local f = CreateFrame("Frame")
   local parts = { tex = f:CreateTexture(), mask = f:CreateMaskTexture(), border = f:CreateTexture(),
     borderMask = f:CreateMaskTexture(), disc = f:CreateTexture(), discMask = f:CreateMaskTexture() }
-  ic.border, ic.borderSize, ic.roleStyle, ic.shape = true, 3, "clean", "square"
+  ic.border, ic.borderSize, ic.roleStyle, ic.shape = true, 3, "classic", "square"
   check(ns.Icons.DrawRole(parts, "HEALER", 30), "healer cross drawn in the role look")
-  check(parts.tex.w == 24 and parts.border:IsShown() and parts.disc:IsShown(), "clean: border round a dark backdrop")
+  check(parts.tex.w < 24 and parts.border:IsShown() and parts.disc:IsShown(), "classic: healer cross on a dark disc inside the border")
+  ns.Icons.DrawRole(parts, "TANK", 30)
+  check(parts.tex.w == 24 and not parts.disc:IsShown(), "classic: tanks get Blizzard's icon, no disc")
   ic.roleStyle = "plain"
   ns.Icons.DrawRole(parts, "TANK", 30)
   check(not parts.disc:IsShown(), "symbol only has no backdrop")

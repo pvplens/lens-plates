@@ -12,7 +12,7 @@ local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, 
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
 local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
-local ROLE_STYLES = { { "clean", "Clean: symbol on a dark background" }, { "ring", "Blizzard's gold ring" }, { "plain", "Symbol only" } }
+local ROLE_STYLES = { { "classic", "Cross on a dark disc for healers" }, { "ring", "Blizzard's gold ring for everyone" }, { "plain", "Symbol only" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
@@ -253,8 +253,8 @@ Options.TABS = {
 			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard.", disabled = IconsDisabled },
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS, disabled = EnemyKindOff },
 			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW, disabled = RoleKindOff },
-			{ "icons.roleStyle", "Role icon style", "How role icons and healer crosses are drawn. Clean: the symbol without Blizzard's gold ring, on a dark background in the shape below. Gold ring: Blizzard's icon, always round. Symbol only: no background.", choices = ROLE_STYLES, disabled = NoRoleArt },
-			{ "icons.shape", "Shape", "Class and spec icons, role icons and healer crosses. Blizzard's gold ring stays round.", choices = SHAPES, disabled = NoIconArt },
+			{ "icons.roleStyle", "Role icon style", "How role icons and healer crosses are drawn. Cross on a dark disc: healers get the plain cross on a dark disc, tanks and damage Blizzard's ringed icon. Gold ring: Blizzard's ringed icon for every role. Symbol only: no background.", choices = ROLE_STYLES, disabled = NoRoleArt },
+			{ "icons.shape", "Shape", "Class and spec icons, the healer disc and plain symbols. Blizzard's ringed icons stay round.", choices = SHAPES, disabled = NoIconArt },
 			{ "icons.border", "Icon border", "A border on class, spec and role icons and healer crosses, in the shape above. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size.", disabled = NoIconArt },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1, disabled = NoBorder },
 			{ "icons.borderColor", "Border colour", nil, disabled = NoBorder },
