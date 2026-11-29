@@ -4,6 +4,7 @@
 local _, ns = ...
 
 local Style = { name = "Style" }
+local SetBarTexture
 local HookNameText
 ns.Style = Style
 
@@ -92,6 +93,40 @@ function Style.FontKey()
 	end
 	return s.font
 end
+
+-- Health bar texture. Blizzard sets its bar art (an atlas) again on every layout pass, which
+-- used to undo ours straight away; ours is put back each time. nil gives Blizzard's art back.
+local BLIZZARD_BAR_ATLAS = "UI-HUD-CoolDownManager-Bar"
+
+local function PaintBarTexture(fill)
+	local path = fill.lensPath
+	if not path or fill.lensPainting then return end
+	fill.lensPainting = true
+	fill:SetTexture(path)
+	fill:SetTexCoord(0, 1, 0, 1)
+	fill.lensPainting = nil
+end
+
+SetBarTexture = function(bar, path) -- also Style.SetBarTextureForTest
+	local fill = bar.barTexture or bar:GetStatusBarTexture()
+	if not fill then return end
+	local had = fill.lensPath
+	fill.lensPath = path
+	if path and not fill.lensTextureHooked then
+		fill.lensTextureHooked = true
+		hooksecurefunc(fill, "SetAtlas", PaintBarTexture)
+		hooksecurefunc(fill, "SetTexture", PaintBarTexture)
+	end
+	if path then
+		PaintBarTexture(fill)
+	elseif had then
+		fill.lensPainting = true
+		fill:SetAtlas(BLIZZARD_BAR_ATLAS, true)
+		fill.lensPainting = nil
+	end
+end
+
+Style.SetBarTextureForTest = function(...) return SetBarTexture(...) end
 
 local function SetShadow(text, on)
 	if not text.SetShadowOffset then return end
@@ -427,13 +462,10 @@ function Style.Apply(plate, unit, info)
 	end
 
 	local path = Style.TexturePath(Style.BarTextureKey())
-	if bar and path then
-		if not bar.lensOriginalTexture then
-			local tex = bar:GetStatusBarTexture()
-			bar.lensOriginalTexture = tex and ns.Readable(tex:GetTexture()) or true
-		end
-		bar:SetStatusBarTexture(path)
-		plate.lensTextured = true
+	if bar then
+		local ok, err = pcall(SetBarTexture, bar, path)
+		if not ok then ns.LogError("Style texture", err) end
+		plate.lensTextured = path and true or nil
 	end
 
 	if uf.HealthBarsContainer then
@@ -597,9 +629,7 @@ function Style.Clear(plate)
 	end
 	local bar = HealthBar(uf)
 	pcall(SetHealthTexts, bar, nil, 0)
-	if bar and plate.lensTextured and type(bar.lensOriginalTexture) ~= "boolean" and bar.lensOriginalTexture then
-		bar:SetStatusBarTexture(bar.lensOriginalTexture)
-	end
+	if bar then pcall(SetBarTexture, bar, nil) end
 	plate.lensTextured = nil
 end
 

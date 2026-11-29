@@ -22,12 +22,25 @@ local function PresetText(key)
 end
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
+-- One entry per texture file: SharedMedia lists the game's own bars again under other names
+-- ("Blizzard", "Solid", "Blizzard Raid Bar"), which look exactly like ours.
 local function Textures()
-	local list = {}
-	for _, entry in ipairs(ns.Style.TEXTURES) do list[#list + 1] = { entry[1], entry[2] } end
+	local list, seen = {}, {}
+	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):gsub("%.%a+$", "") or path end
+	for _, entry in ipairs(ns.Style.TEXTURES) do
+		list[#list + 1] = { entry[1], entry[2] }
+		if entry[3] then seen[key(entry[3])] = true end
+	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	if LSM then
-		for _, name in ipairs(LSM:List("statusbar")) do list[#list + 1] = { name, name } end
+		for _, name in ipairs(LSM:List("statusbar")) do
+			local path = LSM:Fetch("statusbar", name, true)
+			local k = key(path)
+			if path and not seen[k] then
+				seen[k] = true
+				list[#list + 1] = { name, name }
+			end
+		end
 	end
 	return list
 end

@@ -409,6 +409,20 @@ do
   C_NamePlate.SetNamePlateSize, NamePlateDriverFrame, CVarCallbackRegistry = realSize, realDriver, realReg
 end
 do
+  -- Blizzard re-sets its bar atlas on every layout pass; our texture must come back.
+  local bar = CreateFrame("StatusBar")
+  local fill = CreateFrame("Frame"):CreateTexture()
+  local set
+  fill.SetTexture = function(self, p) set = p end
+  fill.SetAtlas = function(self, a) set = a end
+  bar.barTexture = fill
+  LensPlates.Style.SetBarTextureForTest(bar, "Interface\\Buttons\\WHITE8X8")
+  fill:SetAtlas("UI-HUD-CoolDownManager-Bar", true)
+  check(set == "Interface\\Buttons\\WHITE8X8", "bar texture kept after Blizzard sets its atlas")
+  LensPlates.Style.SetBarTextureForTest(bar, nil)
+  check(set == "UI-HUD-CoolDownManager-Bar", "Blizzard's bar art back when the texture is Blizzard default")
+end
+do
   -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
   local t = CreateFrame("Frame"):CreateFontString()
   local heights = {}
