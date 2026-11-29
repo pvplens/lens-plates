@@ -14,6 +14,10 @@ local roster = {}       -- name key -> { class, role, team }
 local arenaByKey = {}   -- name key -> arena index
 local carrierByKey = {} -- name key -> PvP classification number
 local lastScoreRequest = 0
+-- Roles seen this match, by name key: { role, class }. The scoreboard and group roles can
+-- come back empty or hidden partway through a match; a role once seen is kept until the
+-- next zone (as BG Lens does), so healer crosses don't drop off mid-game.
+local confirmed = {}
 
 local ASSIGNED_ROLES = { [2] = "TANK", [4] = "HEALER", [8] = "DAMAGER" }
 
@@ -27,8 +31,11 @@ local function SpecRole(specID)
 end
 Data.SpecRole = SpecRole
 
+local SpecRoleByName -- defined below, with the tooltip spec helpers
+
 local function ReadScoreboard()
-	wipe(roster)
+	-- One empty or hidden read must not blank what we know: entries are only added or
+	-- updated here, and cleared on zone change.
 	local count = readable(call(GetNumBattlefieldScores), "number") or 0
 	for index = 1, count do
 		local score = C_PvP and C_PvP.GetScoreInfo and call(C_PvP.GetScoreInfo, index)
@@ -36,11 +43,16 @@ local function ReadScoreboard()
 			local key = ns.NameKey(score.name)
 			if key then
 				local assigned = readable(score.roleAssigned, "number")
+				local old = roster[key] or {}
+				local class = readable(score.classToken, "string")
+				-- The lowest bit is the leader flag.
+				local role = assigned and ASSIGNED_ROLES[assigned - assigned % 2]
+				-- The spec name, when readable, says the role even where none was assigned.
+				role = role or SpecRoleByName(class, readable(score.talentSpec, "string"))
 				roster[key] = {
-					class = readable(score.classToken, "string"),
-					-- The lowest bit is the leader flag.
-					role = assigned and ASSIGNED_ROLES[assigned - assigned % 2],
-					team = readable(score.faction, "number"),
+					class = class or old.class,
+					role = role or old.role,
+					team = readable(score.faction, "number") or old.team,
 				}
 			end
 		end
@@ -66,8 +78,16 @@ local function ReadArenaUnits(where)
 	end
 end
 
+-- Only a new instance (a new match) forgets who is who. Zone and resting events also fire
+-- inside a match, and must not throw away what was learned.
+local lastInstance
 function Data.OnZone()
+	local _, kind, _, _, _, _, _, instanceID = call(GetInstanceInfo)
+	local here = tostring(readable(kind, "string")) .. ":" .. tostring(readable(instanceID, "number"))
+	if here == lastInstance and kind ~= "none" then return end
+	lastInstance = here
 	wipe(roster)
+	wipe(confirmed)
 	wipe(arenaByKey)
 	wipe(carrierByKey)
 	lastScoreRequest = 0
@@ -143,6 +163,25 @@ function Data.LearnSpec(unit, force)
 	return specByKey[key]
 end
 
+-- "Restoration" for a DRUID -> HEALER, from the spec names the game lists for that class.
+local CLASS_IDS = {}
+SpecRoleByName = function(class, spec)
+	if not (class and spec and spec ~= "") then return nil end
+	if not next(CLASS_IDS) then
+		for id = 1, 20 do
+			local _, token = call(GetClassInfo, id)
+			token = readable(token, "string")
+			if token then CLASS_IDS[token] = id end
+		end
+	end
+	local classID = CLASS_IDS[class]
+	if not classID then return nil end
+	for _, entry in ipairs(SpecsForClass(classID)) do
+		if entry[1] == spec then return SpecRole(entry[2]) end
+	end
+end
+Data.SpecRoleByName = SpecRoleByName
+
 -- Fill in what the nameplate unit itself could not tell us.
 function Data.Enrich(unit, info)
 	if not info.isPlayer then return end
@@ -162,6 +201,15 @@ function Data.Enrich(unit, info)
 		if specID then
 			info.specID = info.specID or specID
 			info.role = SpecRole(specID)
+		end
+	end
+	-- Keep a role once seen; use the kept one when this read had none.
+	if key then
+		local last = confirmed[key]
+		if info.role then
+			confirmed[key] = { role = info.role, class = info.class }
+		elseif last and (not info.class or not last.class or last.class == info.class) then
+			info.role = last.role
 		end
 	end
 	-- Friendly carriers are readable on their own plate.

@@ -67,6 +67,17 @@ check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carri
 check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
 check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
 check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
+-- Mid-match the scoreboard can come back empty or hidden, and zone/resting events fire
+-- inside the match: a healer once seen keeps the cross.
+do
+  local scores = WORLD.scores
+  WORLD.scores = {}
+  fire("ZONE_CHANGED_NEW_AREA")
+  fire("PLAYER_UPDATE_RESTING")
+  ns.Data.Update(); ns.RefreshAll()
+  check(PLATES.nameplate2.lensHolder.icon.shown and (PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "healer cross stays when the scoreboard goes blank mid-match")
+  WORLD.scores = scores
+end
 
 -- City: PvP icons hidden by default, CVars restored.
 WORLD.instance, WORLD.resting = "none", true

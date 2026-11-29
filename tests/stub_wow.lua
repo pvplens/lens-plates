@@ -99,6 +99,8 @@ end
 -- World state the tests change.
 WORLD = { instance = "none", resting = true, solo = false, units = {}, arena = {}, scores = {} }
 IsInInstance = function() return WORLD.instance ~= "none", WORLD.instance end
+GetInstanceInfo = function() return "Somewhere", WORLD.instance, 0, "", 0, 0, false, WORLD.instanceID or (WORLD.instance == "none" and 0 or 529) end
+GetClassInfo = function(id) local t = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID" } return t[id], t[id], id end
 IsResting = function() return WORLD.resting end
 C_PvP = {
   IsSoloRBG = function() return WORLD.solo end,

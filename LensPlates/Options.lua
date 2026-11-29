@@ -1278,7 +1278,7 @@ local function BuildLive()
 	if pick.SetupMenu then
 		pick:SetupMenu(function(_, root)
 			for _, tab in ipairs(Options.TABS) do
-				root:CreateRadio(tab.name, function() return live.tab == tab end, function() LiveShowTab(tab.key) end, tab.key)
+				root:CreateRadio(tab.name, function() return live and live.tab == tab end, function() LiveShowTab(tab.key) end, tab.key)
 			end
 		end)
 	end
