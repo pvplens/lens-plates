@@ -135,8 +135,10 @@ local function PlaceIcon(icon)
 	local bar = icon.lensBar
 	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
 	icon.lensPlacing = true
-	icon:ClearAllPoints()
-	icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	pcall(function()
+		icon:ClearAllPoints()
+		icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	end)
 	icon.lensPlacing = nil
 end
 
@@ -144,14 +146,16 @@ local function PlaceText(text)
 	local bar = text.lensBar
 	if not bar or not bar.lensTextAlign or text.lensPlacing then return end
 	text.lensPlacing = true
-	text:ClearAllPoints()
-	local align = bar.lensTextAlign
-	if align == "LEFT" then
-		text:SetPoint("LEFT", bar, "LEFT", 3, 0)
-	else
-		text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-	end
-	if text.SetJustifyH then text:SetJustifyH(align) end
+	pcall(function()
+		text:ClearAllPoints()
+		local align = bar.lensTextAlign
+		if align == "LEFT" then
+			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+		else
+			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		end
+		if text.SetJustifyH then text:SetJustifyH(align) end
+	end)
 	text.lensPlacing = nil
 end
 

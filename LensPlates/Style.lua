@@ -81,13 +81,17 @@ local function PlaceName(name)
 	local place = name.lensPlace
 	if not place or name.lensPlacing then return end
 	name.lensPlacing = true
-	local a = ALIGN[place.align] or ALIGN.CENTER
-	name:ClearAllPoints()
-	name:SetPoint(a[1], place.bar, a[2], 0, place.y)
-	if name.SetJustifyH then name:SetJustifyH(place.align) end
-	-- 0 = whole name; otherwise long names are cut to this width.
-	if name.SetWidth then name:SetWidth(place.width or 0) end
+	-- The guard flag must always be cleared, or one failure would stop every later placement.
+	local ok, err = pcall(function()
+		local a = ALIGN[place.align] or ALIGN.CENTER
+		name:ClearAllPoints()
+		name:SetPoint(a[1], place.bar, a[2], 0, place.y)
+		if name.SetJustifyH then name:SetJustifyH(place.align) end
+		-- 0 = whole name; otherwise long names are cut to this width.
+		if name.SetWidth then name:SetWidth(place.width or 0) end
+	end)
 	name.lensPlacing = nil
+	if not ok then ns.LogError("name place", err) end
 end
 
 -- Put the name back the way Blizzard's UpdateAnchors draws it. Anchor only to the bar
@@ -105,6 +109,7 @@ local function RestoreName(uf, fallback)
 	local bar = container.healthBar
 	local text = bar and bar.IsShown and bar:IsShown() and bar.Text
 	name.lensPlacing = true
+	local ok, err = pcall(function()
 	name:ClearAllPoints()
 	if style == INSIDE then
 		name:SetPoint("LEFT", container, "LEFT", 4, 0)
@@ -122,7 +127,9 @@ local function RestoreName(uf, fallback)
 		name:SetPoint("BOTTOM", container, "TOP", 0, (opts and opts.healthBarToNameAboveSpacing) or 2)
 		if name.SetJustifyH then name:SetJustifyH("CENTER") end
 	end
+	end)
 	name.lensPlacing = nil
+	if not ok then ns.LogError("name restore", err) end
 end
 
 local function SetNamePlace(uf, bar, s)
@@ -286,6 +293,7 @@ local function PlaceHealthTexts(bar)
 	local value, percent = bar.RightText, bar.LeftText
 	if not (value and percent) then return end
 	bar.lensHealthPlacing = true
+	local ok = pcall(function()
 	value:ClearAllPoints()
 	percent:ClearAllPoints()
 	if place == "left" then
@@ -298,6 +306,7 @@ local function PlaceHealthTexts(bar)
 		percent:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
 		value:SetPoint("RIGHT", percent, "LEFT", -2, 0)
 	end
+	end)
 	bar.lensHealthPlacing = nil
 end
 

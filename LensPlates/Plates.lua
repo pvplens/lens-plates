@@ -259,7 +259,14 @@ local function ShowArenaNumber(h, plate, info)
 	else
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
-		if name then
+		-- Next to the name when it sits above the bar (its box is then as wide as the text);
+		-- a name inside the bar spans the whole bar, so the number goes left of the bar.
+		local bar = plate.UnitFrame and (plate.UnitFrame.HealthBarsContainer or ns.HealthBar(plate))
+		if name and name.lensPlace then
+			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
+		elseif bar and bar:IsVisible() then
+			h.number:SetPoint("RIGHT", bar, "LEFT", s.x - 4, s.y)
+		elseif name then
 			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
 		else
 			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
