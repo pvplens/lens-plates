@@ -20,6 +20,10 @@ local SIDES = { { "right", "From the right end" }, { "left", "From the left end"
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
 end
+-- Match BG Lens's bar and font decides the texture and font while it is on (and BG Lens is there).
+local function MatchingBGLens()
+	return ns.db.style.matchBGLens and ns.Style.HasBGLens and ns.Style.HasBGLens() and true or false
+end
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
 -- One entry per texture file: SharedMedia lists the game's own bars again under other names
@@ -111,8 +115,8 @@ Options.TABS = {
 			{ "style.raise", "Raise plates above heads", "Moves every plate up by this many pixels, so bars sit clear of the character instead of over them.", min = 0, max = 60, step = 2 },
 			{ header = "Look" },
 			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
-			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
-			{ "friends.hideBars", "Hide health bars on allies", "With Show allies as names on, also hides bars on other-faction players you can't attack." },
+			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Match BG Lens's bar and font is on.", choices = Textures, disabled = MatchingBGLens },
+			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars." },
 			{ "style.friendlyClassBars", "Class colour friendly player bars", "Off: plain green bars." },
 			{ "style.healthText", "Health text", "Percent, amount, or both, as Blizzard draws them.", choices = HEALTH_TEXT },
@@ -194,7 +198,7 @@ Options.TABS = {
 			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm", "style.hideEnemyRealm" },
 		rows = {
 			{ header = "Font" },
-			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Match BG Lens (Bars page) overrides this.", choices = Fonts },
+			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Greyed out while Match BG Lens's bar and font (Bars page) is on.", choices = Fonts, disabled = MatchingBGLens },
 			{ "style.outline", "Outline", nil, choices = OUTLINES },
 			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
 			{ header = "Size and colour" },
@@ -330,6 +334,7 @@ local function Changed()
 	ns.UpdateCVars()
 	if ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	ns.RefreshAll()
+	for _, control in ipairs(Options.dependents) do pcall(control.Refresh) end
 	if Options.UpdatePreview then Options.UpdatePreview() end
 end
 
@@ -354,6 +359,7 @@ local C = { -- Lens colours, as BG Lens.
 local WIDTH, HEIGHT, TABS_W, PREVIEW_H, ROW_H = 780, 600, 150, 130, 34
 
 Options.controls = {}
+Options.dependents = {} -- controls greyed out by another setting; refreshed on every change
 
 local function Fill(frame, color)
 	local t = frame:CreateTexture(nil, "BACKGROUND")
@@ -440,7 +446,13 @@ local function Dropdown(parent, row, y)
 			end
 		end)
 	end
-	return { path = path, widget = dd, Refresh = function() if dd.GenerateMenu then dd:GenerateMenu() end end }
+	local control = { path = path, widget = dd }
+	function control.Refresh()
+		if dd.GenerateMenu then dd:GenerateMenu() end
+		if row.disabled and dd.SetEnabled then dd:SetEnabled(not row.disabled()) end
+	end
+	if row.disabled then Options.dependents[#Options.dependents + 1] = control end
+	return control
 end
 
 local function Color(parent, row, y)

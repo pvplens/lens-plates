@@ -85,7 +85,10 @@ local p4c = PLATES.nameplate4
 check(p4c.UnitFrame.healthBar.alpha == 0, "other-faction player's health bar hidden")
 check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
 ns.db.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
-check(p4c.UnitFrame.healthBar.alpha == 1, "friends off brings the bar back")
+check(p4c.UnitFrame.healthBar.alpha == 0, "hide bars on allies works without names-only")
+ns.db.friends.hideBars = false; ns.RefreshAll()
+check(p4c.UnitFrame.healthBar.alpha == 1, "hide bars off brings the bar back")
+ns.db.friends.hideBars = true
 check(C_CVar.GetCVar("nameplateShowEnemies") == "0", "friends off restores the enemy plate setting")
 ns.db.friends.enabled = true; ns.UpdateCVars(); ns.RefreshAll()
 -- If the name lives inside the bar, hiding the bar would hide the player: leave it.
@@ -426,6 +429,7 @@ do
   local set
   fill.SetTexture = function(self, p) set = p end
   fill.SetAtlas = function(self, a) set = a end
+  bar.SetStatusBarTexture = function(self, p) set = p end
   bar.barTexture = fill
   LensPlates.Style.SetBarTextureForTest(bar, "Interface\\Buttons\\WHITE8X8")
   fill:SetAtlas("UI-HUD-CoolDownManager-Bar", true)

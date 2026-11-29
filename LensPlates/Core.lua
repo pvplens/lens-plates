@@ -233,7 +233,7 @@ ns.PRESETS = {
 		["cast.timer"] = false, ["absorb.enabled"] = false,
 	} },
 	{ key = "arena", name = "Arena", text = "Bars on your team too, spec icons on both teams, class-coloured arena numbers next to names, big totem icons, a taller target bar with arrows, purple arrows on your focus, absorbs and a cast timer.", set = {
-		["friends.enabled"] = false, ["style.friendlyClassBars"] = true,
+		["friends.enabled"] = false, ["friends.hideBars"] = false, ["style.friendlyClassBars"] = true,
 		["icons.where"] = "always", ["icons.friendlyKind"] = "spec", ["icons.enemyKind"] = "spec", ["icons.size"] = 30,
 		["healer.where"] = "always", ["arena.enabled"] = true, ["arena.mode"] = "prefix", ["arena.colorByClass"] = true, ["arena.size"] = 22,
 		["totems.size"] = 34, ["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
@@ -243,7 +243,7 @@ ns.PRESETS = {
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
 	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: bars on both teams, healer crosses with a glow, class icons on enemies, big flag and orb icons on carriers, smaller icons so crowds stay readable, NPC names hidden.", set = {
-		["friends.enabled"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
+		["friends.enabled"] = false, ["friends.hideBars"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
 		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
 		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
 		["icons.size"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,

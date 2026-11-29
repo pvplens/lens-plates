@@ -132,16 +132,22 @@ local function PaintBarTexture(fill)
 	local path = fill.lensPath
 	if not path or fill.lensPainting then return end
 	fill.lensPainting = true
-	fill:SetTexture(path)
-	fill:SetTexCoord(0, 1, 0, 1)
+	-- Through the status bar, as Blizzard's own code does: setting the fill texture directly
+	-- can be undone by the bar, which keeps its own idea of its texture.
+	local bar = fill.lensStatusBar
+	if not (bar and bar.SetStatusBarTexture and pcall(bar.SetStatusBarTexture, bar, path)) then
+		fill:SetTexture(path)
+	end
 	fill.lensPainting = nil
 end
 
 SetBarTexture = function(bar, path) -- also Style.SetBarTextureForTest
-	local fill = bar.barTexture or bar:GetStatusBarTexture()
-	if not fill then return end
+	local fill = bar.barTexture
+	if type(fill) ~= "table" then fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture() end
+	if type(fill) ~= "table" then return end
 	local had = fill.lensPath
 	fill.lensPath = path
+	fill.lensStatusBar = bar
 	if path and not fill.lensTextureHooked then
 		fill.lensTextureHooked = true
 		hooksecurefunc(fill, "SetAtlas", PaintBarTexture)
@@ -151,6 +157,7 @@ SetBarTexture = function(bar, path) -- also Style.SetBarTextureForTest
 		PaintBarTexture(fill)
 	elseif had then
 		fill.lensPainting = true
+		if bar.SetStatusBarTexture then pcall(bar.SetStatusBarTexture, bar, BLIZZARD_BAR_ATLAS) end
 		fill:SetAtlas(BLIZZARD_BAR_ATLAS, true)
 		fill.lensPainting = nil
 	end
@@ -402,11 +409,23 @@ HookNameText = function()
 	if nameHooked or not CompactUnitFrame_UpdateName then return end
 	nameHooked = true
 	hooksecurefunc("CompactUnitFrame_UpdateName", function(frame)
-		if not (frame and frame.lensShortName and frame.unit and frame.name) then return end
+		if not (frame and (frame.lensShortName or frame.lensStarName) and frame.unit and frame.name) then return end
 		if frame.name.IsShown and not frame.name:IsShown() then return end
-		local name = ns.Call(UnitName, frame.unit)
-		if name ~= nil then frame.name:SetText(name) end
+		Style.WriteName(frame)
 	end)
+end
+
+-- Enemies (realm hidden): the bare name. Allies from other realms: "Name*" instead of
+-- Blizzard's "Name (*)". A name the game keeps secret is left as Blizzard wrote it.
+function Style.WriteName(frame, unit)
+	local name, realm = ns.Call(UnitName, unit or frame.unit)
+	if name == nil then return end
+	if frame.lensShortName then
+		frame.name:SetText(name)
+		return
+	end
+	name, realm = ns.Readable(name, "string"), ns.Readable(realm, "string")
+	if name and realm and realm ~= "" then frame.name:SetText(name .. "*") end
 end
 
 -------------------------------------------------------------------------------
@@ -561,7 +580,9 @@ function Style.Apply(plate, unit, info)
 	-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
 	local ally = info.isPlayer and not info.isEnemy
 	local asName = f.enabled and ally and ns.ShowsHere(f.where)
-	SetBarHidden(plate, asName and f.hideBars and not ns.testMode)
+	-- Bars off on allies works on its own too (names stay); with names-only it also covers
+	-- the other faction, which Blizzard's own names-only mode leaves with a bar.
+	SetBarHidden(plate, ally and f.hideBars and ns.ShowsHere(f.where) and not ns.testMode)
 
 	if name then
 		local friendSize = asName and f.nameSize
@@ -622,13 +643,14 @@ function Style.Apply(plate, unit, info)
 		-- Enemy realms: Blizzard writes the name with the realm on every update; write it again
 		-- without. Allies are covered by Blizzard's own setting (see UpdateCVars).
 		local shortName = s.hideEnemyRealm and info.isPlayer and info.isEnemy
-		if shortName then
-			uf.lensShortName = true
+		local starName = not shortName and s.hideAllyRealm and info.isPlayer and not info.isEnemy
+		if shortName or starName then
+			uf.lensShortName = shortName or nil
+			uf.lensStarName = starName or nil
 			HookNameText()
-			local bare = ns.Call(UnitName, unit)
-			if bare ~= nil and name:IsShown() then name:SetText(bare) end
-		elseif uf.lensShortName then
-			uf.lensShortName = nil
+			if name:IsShown() then Style.WriteName(uf, unit) end
+		elseif uf.lensShortName or uf.lensStarName then
+			uf.lensShortName, uf.lensStarName = nil, nil
 			ns.Call(CompactUnitFrame_UpdateName, uf)
 		end
 		-- NPC names only on your target.
@@ -665,8 +687,8 @@ function Style.Clear(plate)
 		uf.name:SetAlpha(1)
 		uf.name.lensNpcHidden = nil
 	end
-	if uf.lensShortName then
-		uf.lensShortName = nil
+	if uf.lensShortName or uf.lensStarName then
+		uf.lensShortName, uf.lensStarName = nil, nil
 		ns.Call(CompactUnitFrame_UpdateName, uf)
 	end
 	if uf.name then
