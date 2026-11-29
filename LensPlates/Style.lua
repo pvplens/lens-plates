@@ -50,6 +50,35 @@ function Style.FontPath(key)
 end
 
 -------------------------------------------------------------------------------
+-- Raise plates: Blizzard stacks the cast bar, health bar and name upward from the bottom of the
+-- plate, which sits at the character's head; moving the bottom piece up moves the whole stack,
+-- so big plates on far-away characters don't cover them.
+
+local function PlaceStack(uf)
+	local c = uf.CastBarsContainer
+	if not c or uf.lensRaising then return end
+	uf.lensRaising = true
+	pcall(function()
+		local inset = (NamePlateSetupOptions and ns.Readable(NamePlateSetupOptions.insetWidth, "number")) or 0
+		local y = uf.lensRaise or 0
+		c:ClearAllPoints()
+		c:SetPoint("BOTTOMLEFT", uf, "BOTTOMLEFT", inset, y)
+		c:SetPoint("BOTTOMRIGHT", uf, "BOTTOMRIGHT", -inset, y)
+	end)
+	uf.lensRaising = nil
+end
+
+function Style.RaisePlate(uf, y)
+	local had = uf.lensRaise
+	uf.lensRaise = (y and y > 0) and y or nil
+	if uf.lensRaise and not uf.lensRaiseHooked and uf.UpdateAnchors then
+		uf.lensRaiseHooked = true
+		hooksecurefunc(uf, "UpdateAnchors", function(self) if self.lensRaise then PlaceStack(self) end end)
+	end
+	if uf.lensRaise or had then PlaceStack(uf) end
+end
+
+-------------------------------------------------------------------------------
 -- Match BG Lens: use the bar texture and font of the BG Lens profile in use. Read each time
 -- they are used, so a change in BG Lens shows here on the next plate update.
 
@@ -475,6 +504,8 @@ function Style.Apply(plate, unit, info)
 		if t.enabled and (t.height or 0) > 0 and ns.Target and ns.Target.Is(unit, "target") then height = t.height end
 		local ok, err = pcall(SetBarHeight, uf, height)
 		if not ok then ns.LogError("Style bar height", err) end
+		ok, err = pcall(Style.RaisePlate, uf, s.raise)
+		if not ok then ns.LogError("Style raise", err) end
 	end
 
 
@@ -611,6 +642,7 @@ function Style.Clear(plate)
 	if not uf then return end
 	SetBarHidden(plate, false)
 	if uf.HealthBarsContainer then pcall(SetBarHeight, uf, 0) end
+	if uf.lensRaise then pcall(Style.RaisePlate, uf, 0) end
 	if uf.name and uf.name.lensNpcHidden then
 		uf.name:SetAlpha(1)
 		uf.name.lensNpcHidden = nil

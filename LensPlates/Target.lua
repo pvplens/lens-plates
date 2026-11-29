@@ -70,10 +70,18 @@ local function SetArrows(p, size, color, gap)
 		p.right:Hide()
 		return
 	end
+	-- A health number beside the bar sits where an arrow would go; that arrow moves out past it.
+	-- The number can't be measured (Midnight hides it), so its width is taken from its size:
+	-- "100%" is about three times as wide as the text is tall.
+	local s = ns.db.style
+	local text = s.healthText ~= "none" and s.healthTextPos
+	local clear = ((s.healthTextSize or 0) > 0 and s.healthTextSize or 10) * 3 + 6
+	local left = (gap or 2) + (text == "left" and clear or 0)
+	local right = (gap or 2) + (text == "right" and clear or 0)
 	p.left:ClearAllPoints()
-	p.left:SetPoint("RIGHT", p, "LEFT", -(gap or 2), 0)
+	p.left:SetPoint("RIGHT", p, "LEFT", -left, 0)
 	p.right:ClearAllPoints()
-	p.right:SetPoint("LEFT", p, "RIGHT", gap or 2, 0)
+	p.right:SetPoint("LEFT", p, "RIGHT", right, 0)
 	for _, t in ipairs({ p.left, p.right }) do
 		t:SetSize(size, size)
 		t:SetVertexColor(color.r, color.g, color.b, 1)

@@ -91,7 +91,7 @@ Options.TABS = {
 	},
 	{
 		key = "bars", name = "Bars",
-		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.matchBGLens", "style.texture", "friends.hideBars",
+		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.raise", "style.matchBGLens", "style.texture", "friends.hideBars",
 			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
 			"absorb" },
@@ -100,6 +100,7 @@ Options.TABS = {
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat. 60 is the narrowest; 0 puts Blizzard's width back.", min = 0, max = 300, step = 5 },
 			{ "style.enemyHeight", "Enemy bar height (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
+			{ "style.raise", "Raise plates above heads", "Moves every plate up by this many pixels, so bars sit clear of the character instead of over them.", min = 0, max = 60, step = 2 },
 			{ header = "Look" },
 			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too.", choices = Textures },

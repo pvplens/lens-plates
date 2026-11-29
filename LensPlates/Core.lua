@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.20"
+ns.version = "0.3.21"
 
 local issecret = issecretvalue or function() return false end
 
@@ -141,7 +141,7 @@ ns.defaults = {
 		important = true, otherBuffs = true, manageCVars = true,
 	},
 	style = {
-		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, nameSize = 14, outline = "OUTLINE", shadow = false,
+		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, raise = 0, nameSize = 14, outline = "OUTLINE", shadow = false,
 		nameAbove = true, nameAlign = "CENTER", nameY = 2, nameWidth = 0,
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		npcNameSize = 13, enemyNameColor = "blizzard", hideNpcNames = false,
