@@ -9,6 +9,7 @@ local Options = {}
 ns.Options = Options
 
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
+local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
 local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
@@ -64,36 +65,29 @@ end
 Options.TABS = {
 	{
 		key = "general", name = "General",
-		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where",
+		owns = { "style.alwaysShow", "style.fullAlpha", "friends.enabled", "friends.where",
 			"style.hideFriendlyNpcs", "style.hideGhosts", "style.stackEnemies", "style.stackFriends",
-			"style.overlapV", "style.overlapH", "style.stackByBar" },
+			"style.overlapV", "style.stackByBar" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
 			{ note = "New characters start on the default profile (Blitz on new installs). Pick another here to give this character its own settings. New copies the current profile." },
 			{ header = "Presets" },
-			{ note = "Each preset has one profile of its own; clicking it switches to that profile and starts it over. Your current profile is kept: pick it above to go back." },
+			{ note = "Each preset switches to a profile of its own and starts it over; your current profile is kept. Hover a preset to see what it sets." },
 			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() ns.Profiles.FromPreset("minimal") end },
-			{ note = PresetText("minimal") },
 			{ button = "Arena", tooltip = PresetText("arena"), click = function() ns.Profiles.FromPreset("arena") end },
-			{ note = PresetText("arena") },
 			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() ns.Profiles.FromPreset("blitz") end },
-			{ note = PresetText("blitz") },
 
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
 			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
 			{ "friends.where", "Allies as names in", nil, choices = ns.WHERE },
-			{ header = "Distance" },
-			{ note = "How plates look when they're far away or behind walls." },
-			{ "style.fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls." },
-			{ "style.fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance." },
+			{ "style.fullAlpha", "Keep distant plates bright and full size", "Stops Blizzard fading plates with distance and behind walls, and shrinking them with distance." },
 			{ header = "Stacking" },
 			{ note = "Stacked plates push each other apart when they meet; plates that don't stack can sit on top of each other." },
 			{ "style.stackEnemies", "Stack enemy plates", "Enemy plates move apart instead of overlapping. Off lets them overlap where the units stand." },
 			{ "style.stackFriends", "Stack friendly plates", "Friendly plates (allies, guards, dummies) move apart instead of overlapping." },
 			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5 },
-			{ "style.overlapH", "Horizontal spacing (0 = Blizzard's)", "How far apart stacked plates sit, side to side, as a percentage of a plate's width.", min = 0, max = 150, step = 5 },
 			{ "style.stackByBar", "Stack by the health bar only", "Only the bar counts when plates push apart, not the empty space and name above it, so stacks are tighter and plates move less." },
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
@@ -104,7 +98,7 @@ Options.TABS = {
 	{
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.raise", "style.matchBGLens", "style.texture", "friends.hideBars",
-			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
+			"style.barShade", "style.brighten", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
 			"absorb" },
 		rows = {
@@ -116,6 +110,8 @@ Options.TABS = {
 			{ header = "Look" },
 			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Match BG Lens's bar and font is on.", choices = Textures, disabled = MatchingBGLens },
+			{ "style.barShade", "Empty bar brightness (0 = Blizzard's)", "Lightens the empty part of every health bar, so dark plates don't disappear against dark ground.", min = 0, max = 60, step = 5 },
+			{ "style.brighten", "Brighten bar colours", "Lifts the colour of every bar a little, so dark class colours (warlock, death knight, priest grey) read at a glance.", min = 0, max = 50, step = 5 },
 			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars." },
 			{ "style.friendlyClassBars", "Class colour friendly player bars", "Off: plain green bars." },
@@ -144,18 +140,16 @@ Options.TABS = {
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
 			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
-			{ "target.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "target.borderSize", "Border width", "Also used for your focus.", min = 1, max = 6, step = 1 },
 			{ "target.borderColor", "Border colour" },
 			{ "target.arrows", "Arrows either side", "Arrows pointing at your target's bar." },
-			{ "target.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
+			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
 			{ "target.arrowColor", "Arrow colour" },
 			{ header = "Your focus" },
 			{ "focus.enabled", "Mark your focus", "Border and arrows below. Off leaves your focus as Blizzard draws it." },
 			{ "focus.border", "Border on your focus", "Replaces Blizzard's focus outline." },
-			{ "focus.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "focus.borderColor", "Border colour" },
 			{ "focus.arrows", "Arrows either side" },
-			{ "focus.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
 			{ "focus.arrowColor", "Arrow colour" },
 		},
 	},
@@ -228,9 +222,7 @@ Options.TABS = {
 			{ "icons.friendlyKind", "Ally icon", nil, choices = KINDS },
 			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard." },
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS },
-			{ "icons.roles.TANK", "Role icon: tanks", "With Role selected. Healers always show their cross; for healers only, untick tanks, damage and the class fallback." },
-			{ "icons.roles.DAMAGER", "Role icon: damage", "With Role selected." },
-			{ "icons.roleFallback", "Class icon when role unknown", "With Role selected: players whose role the game doesn't give show their class icon, or nothing." },
+			{ "icons.roleShow", "Role icons on", "With Role selected. Everyone: tanks, healers and damage, with the class icon where the game gives no role. Healers only: just the healer icon.", choices = ROLE_SHOW },
 			{ "icons.shape", "Shape", nil, choices = SHAPES },
 			{ "icons.border", "Border on class and spec icons", "Role icons and healer crosses have their own ring. The border is drawn inside the icon size, so every icon type is the same size." },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
@@ -294,7 +286,7 @@ Options.TABS = {
 }
 
 -------------------------------------------------------------------------------
--- Settings by path ("style.nameSize", "icons.roles.TANK")
+-- Settings by path ("style.nameSize", "target.borderColor")
 
 local function Split(path)
 	local parts = {}
@@ -859,7 +851,7 @@ local function DrawIcon(p, sample, tabKey)
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" then
-			if sample.role ~= "HEALER" and not s.roles[sample.role] then return end
+			if sample.role ~= "HEALER" and s.roleShow == "healers" then return end
 			icon = p.roleIcon
 			ns.Icons.SetRoleIcon(icon, sample.role)
 		else
@@ -987,7 +979,7 @@ function DrawFrame(p, asTarget, asFocus)
 	local size, color
 	if s.border then size, color = s.borderSize, s.borderColor end
 	if asTarget and t.border then size, color = t.borderSize, t.borderColor
-	elseif asFocus and f.border then size, color = f.borderSize, f.borderColor end
+	elseif asFocus and f.border then size, color = t.borderSize, f.borderColor end
 	local bar, e = p.bar, p.edges
 	local shown = bar:IsShown() and size and color
 	if shown then
@@ -1000,7 +992,7 @@ function DrawFrame(p, asTarget, asFocus)
 	for i = 1, 4 do e[i]:SetShown(shown and true or false) end
 	local arrows, asize, acolor
 	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
-	elseif asFocus and f.arrows then arrows, asize, acolor = true, f.arrowSize, f.arrowColor end
+	elseif asFocus and f.arrows then arrows, asize, acolor = true, t.arrowSize, f.arrowColor end
 	arrows = arrows and bar:IsShown()
 	if arrows then
 		local gap = (shown and size or 0) + 2

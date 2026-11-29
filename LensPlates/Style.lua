@@ -7,7 +7,7 @@ local Style = { name = "Style" }
 local SetBarTexture
 local HookNameText
 ns.Style = Style
-local SetStackBounds -- below
+local SetStackBounds, SetBarLight -- below
 
 Style.TEXTURES = {
 	{ "blizzard", "Blizzard default" },
@@ -164,6 +164,40 @@ SetBarTexture = function(bar, path) -- also Style.SetBarTextureForTest
 end
 
 Style.SetBarTextureForTest = function(...) return SetBarTexture(...) end
+Style.SetBarLightForTest = function(...) return SetBarLight(...) end
+
+-- Plates that stand out on dark ground: a lighter shade for the empty part of the bar, drawn
+-- over Blizzard's dark background, and a soft additive light over the coloured fill.
+function SetBarLight(bar, shade, brighten, path)
+	shade, brighten = shade or 0, brighten or 0
+	if shade > 0 then
+		if not bar.lensShade then
+			bar.lensShade = bar:CreateTexture(nil, "BACKGROUND", nil, 7)
+			bar.lensShade:SetAllPoints(bar)
+		end
+		local v = shade / 100
+		bar.lensShade:SetColorTexture(v, v, v, 1)
+		bar.lensShade:Show()
+	elseif bar.lensShade then
+		bar.lensShade:Hide()
+	end
+	local fill = bar.barTexture
+	if type(fill) ~= "table" then fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture() end
+	if brighten > 0 and type(fill) == "table" then
+		if not bar.lensLight then
+			bar.lensLight = bar:CreateTexture(nil, "ARTWORK", nil, 7)
+			bar.lensLight:SetBlendMode("ADD")
+		end
+		local light = bar.lensLight
+		light:ClearAllPoints()
+		light:SetAllPoints(fill)
+		light:SetTexture(path or "Interface\\Buttons\\WHITE8X8")
+		light:SetVertexColor(1, 1, 1, brighten / 100)
+		light:Show()
+	elseif bar.lensLight then
+		bar.lensLight:Hide()
+	end
+end
 
 local function SetShadow(text, on)
 	if not text.SetShadowOffset then return end
@@ -531,6 +565,8 @@ function Style.Apply(plate, unit, info)
 		local ok, err = pcall(SetBarTexture, bar, path)
 		if not ok then ns.LogError("Style texture", err) end
 		plate.lensTextured = path and true or nil
+		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path)
+		if not ok2 then ns.LogError("Style visibility", err2) end
 	end
 
 	if uf.HealthBarsContainer then
@@ -701,7 +737,7 @@ function Style.Clear(plate)
 	end
 	local bar = HealthBar(uf)
 	pcall(SetHealthTexts, bar, nil, 0)
-	if bar then pcall(SetBarTexture, bar, nil) end
+	if bar then pcall(SetBarTexture, bar, nil) pcall(SetBarLight, bar, 0, 0) end
 	plate.lensTextured = nil
 end
 
@@ -739,7 +775,7 @@ function Style.UpdateCVars()
 		if s.alwaysShow then want.nameplateShowAll = "1" end
 		-- Blizzard fades plates to 60% with distance and 40% behind walls, and shrinks them to 80%.
 		if s.fullAlpha then want.nameplateMinAlpha = "1" want.nameplateOccludedAlphaMult = "1" end
-		if s.fullScale then want.nameplateMinScale = "1" end
+		if s.fullAlpha then want.nameplateMinScale = "1" end
 		-- Sliders pass through tiny values on their way down to 0 ("Blizzard's"); a plate at 5%
 		-- size or opacity is as good as gone, so neither ever goes that low.
 		if (s.targetScale or 0) > 0 then
@@ -751,7 +787,6 @@ function Style.UpdateCVars()
 		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
 		-- Stacking spacing: 0 leaves Blizzard's. Below half a plate, stacks jitter.
 		if (s.overlapV or 0) > 0 then want.nameplateOverlapV = string.format("%.2f", math.max(s.overlapV, 50) / 100) end
-		if (s.overlapH or 0) > 0 then want.nameplateOverlapH = string.format("%.2f", math.max(s.overlapH, 50) / 100) end
 		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
 		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's
 		-- default is class colours, so only setting "1" left "off" doing nothing.

@@ -103,7 +103,7 @@ ns.defaults = {
 		enemy = true, enemyKind = "class",
 		size = 26, x = 0, y = 4, shape = "circle", border = true,
 		borderSize = 2, borderColor = { r = 0, g = 0, b = 0 },
-		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
+		roleShow = "all",
 	},
 	cast = {
 		enabled = true, enemy = true, friendly = true, height = 0, texture = "blizzard",
@@ -121,8 +121,8 @@ ns.defaults = {
 		arrows = true, arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
 	},
 	focus = {
-		enabled = true, border = true, borderSize = 2, borderColor = { r = 0.75, g = 0.35, b = 1 },
-		arrows = false, arrowSize = 14, arrowColor = { r = 0.75, g = 0.35, b = 1 },
+		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
+		arrows = false, arrowColor = { r = 0.75, g = 0.35, b = 1 },
 	},
 	absorb = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
@@ -150,8 +150,9 @@ ns.defaults = {
 		enemyClassBars = false, friendlyClassBars = false,
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
-		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
-		stackEnemies = true, stackFriends = false, overlapV = 0, overlapH = 0, stackByBar = false,
+		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
+		stackEnemies = true, stackFriends = false, overlapV = 0, stackByBar = false,
+		barShade = 0, brighten = 0,
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
@@ -242,10 +243,10 @@ ns.PRESETS = {
 		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
-	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: bars on both teams, healer crosses with a glow, class icons on enemies, big flag and orb icons on carriers, smaller icons so crowds stay readable, NPC names hidden.", set = {
+	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: bars on both teams, lighter and brighter so they stand out on dark ground, bold names, healer crosses with a glow, class icons on enemies, big flag and orb icons on carriers, smaller icons so crowds stay readable, NPC names hidden.", set = {
 		["friends.enabled"] = false, ["friends.hideBars"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
 		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
-		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
+		["icons.roleShow"] = "healers",
 		["icons.size"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
 		["carriers.enabled"] = true, ["carriers.size"] = 34, ["style.hideNpcNames"] = true,
 		["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
@@ -253,6 +254,7 @@ ns.PRESETS = {
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 		["target.border"] = true, ["target.arrows"] = true, ["target.height"] = 14,
 		["cast.timer"] = false, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["absorb.enabled"] = true,
+		["style.barShade"] = 30, ["style.brighten"] = 15, ["style.outline"] = "THICKOUTLINE", ["style.shadow"] = true,
 	} },
 }
 -- What new installs start on.
@@ -657,7 +659,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		-- each tab has its own switches, and healers always show their cross in role mode.
 		if not LensPlatesDB.migrated020 then
 			if LensPlatesDB.style then LensPlatesDB.style.enabled = true end
-			if LensPlatesDB.icons and LensPlatesDB.icons.roles then LensPlatesDB.icons.roles.HEALER = true end
+			-- (roles moved to icons.roleShow in 0.3.29)
 			LensPlatesDB.migrated020 = true
 		end
 		-- 0.2.1: settings move into profiles; what was there becomes "Default".
@@ -766,6 +768,20 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
 				local ic = type(profile) == "table" and profile.icons
 				if type(ic) == "table" then ic.bgSize = nil end
+				-- 0.3.29: one "Role icons on" choice replaces three role checkboxes.
+				if type(ic) == "table" and type(ic.roles) == "table" then
+					ic.roleShow = (ic.roles.TANK == false and ic.roles.DAMAGER == false) and "healers" or "all"
+					ic.roles, ic.roleFallback = nil, nil
+				end
+				-- 0.3.29: one switch keeps distant plates both bright and full size.
+				if type(st) == "table" and st.fullScale ~= nil then
+					if st.fullScale and st.fullAlpha == false then st.fullAlpha = true end
+					st.fullScale = nil
+				end
+				if type(st) == "table" then st.overlapH = nil end
+				-- 0.3.29: focus border and arrows use the target's sizes.
+				local fo = type(profile) == "table" and profile.focus
+				if type(fo) == "table" then fo.borderSize, fo.arrowSize = nil, nil end
 			end
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).

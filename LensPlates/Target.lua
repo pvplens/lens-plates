@@ -118,12 +118,12 @@ function Target.Apply(plate, unit, info)
 	local size, color
 	if s.border then size, color = s.borderSize, s.borderColor end
 	if isTarget and t.border then size, color = t.borderSize, t.borderColor
-	elseif isFocus and f.border then size, color = f.borderSize, f.borderColor end
+	elseif isFocus and f.border then size, color = t.borderSize, f.borderColor end
 	SetBorder(p, size, color)
 
 	local gap = (size or 0) + 3
 	if isTarget and t.arrows then SetArrows(p, t.arrowSize, t.arrowColor, gap)
-	elseif isFocus and f.arrows then SetArrows(p, f.arrowSize, f.arrowColor, gap)
+	elseif isFocus and f.arrows then SetArrows(p, t.arrowSize, f.arrowColor, gap)
 	else SetArrows(p) end
 
 	-- Blizzard's own target/focus outline sits where our border goes; ours replaces it.

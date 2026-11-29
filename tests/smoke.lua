@@ -109,11 +109,11 @@ for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_P
 check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
 check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):find("Healer"), "city stranger: healer role from tooltip spec")
 check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
-ns.db.icons.roles.DAMAGER = false; ns.db.icons.roleFallback = false; ns.RefreshAll()
+ns.db.icons.roleShow = "healers"; ns.RefreshAll()
 check(not PLATES.nameplate5.lensHolder.icon.shown, "healers only: DPS icon hidden")
 check(PLATES.nameplate6.lensHolder.icon.shown, "healers only: healer icon still shown")
-check(not PLATES.nameplate7.lensHolder.icon.shown, "healers only: unknown role shows nothing when fallback is off")
-ns.db.icons.roles.DAMAGER = true; ns.db.icons.roleFallback = true
+check(not PLATES.nameplate7.lensHolder.icon.shown, "healers only: unknown role shows nothing")
+ns.db.icons.roleShow = "all"
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do WORLD.units[u] = nil end
 ns.db.icons.where = "pvp"; ns.db.icons.friendlyKind = "class"
 
@@ -479,20 +479,20 @@ check(dn8.alpha == 0, "NPC name hidden when not targeted")
 check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50" and C_CVar.GetCVar("nameplateShowFriendlyNpcs") == "0", "target size and friendly NPC CVars set")
 do -- Stacking: which plates stack, spacing, and stacking by the bar only.
   Enum.NamePlateStackType = Enum.NamePlateStackType or { Enemy = 0, Friendly = 1 }
-  CVARS.nameplateOverlapV = "1.10"; CVARS.nameplateOverlapH = "0.80"
-  ns.db.style.stackFriends = true; ns.db.style.overlapV = 20; ns.db.style.overlapH = 120; ns.db.style.stackByBar = true
+  CVARS.nameplateOverlapV = "1.10"
+  ns.db.style.stackFriends = true; ns.db.style.overlapV = 20; ns.db.style.stackByBar = true
   local p = PLATES.nameplate8
   local bounds
   p.UnitFrame.HealthBarsContainer = p.UnitFrame.HealthBarsContainer or CreateFrame("Frame")
   p.SetStackingBoundsFrame = function(self, f) bounds = f end
   ns.UpdateCVars(); ns.RefreshAll()
   check(bits["nameplateStackingTypes1"] == true and bits["nameplateStackingTypes0"] == true, "enemy and friendly stacking on")
-  check(CVARS.nameplateOverlapV == "0.50" and CVARS.nameplateOverlapH == "1.20", "stacking spacing set, never below half a plate")
+  check(CVARS.nameplateOverlapV == "0.50", "stacking spacing set, never below half a plate")
   check(bounds and bounds == p.UnitFrame.HealthBarsContainer, "plates stack by the health bar")
-  ns.db.style.stackFriends = false; ns.db.style.overlapV = 0; ns.db.style.overlapH = 0; ns.db.style.stackByBar = false
+  ns.db.style.stackFriends = false; ns.db.style.overlapV = 0; ns.db.style.stackByBar = false
   ns.UpdateCVars(); ns.RefreshAll()
   check(bits["nameplateStackingTypes1"] == false, "friendly stacking off")
-  check(CVARS.nameplateOverlapV == "1.10" and CVARS.nameplateOverlapH == "0.80", "spacing 0 gives Blizzard's back")
+  check(CVARS.nameplateOverlapV == "1.10", "spacing 0 gives Blizzard's back")
   check(bounds == p, "stacking zone back to the whole plate")
 end
 check(bits["nameplateInfoDisplay1"] == true and not bits["nameplateInfoDisplay2"], "health text percent only")
@@ -542,11 +542,11 @@ for _, tab in ipairs(ns.Options.TABS) do
   for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
 end
 check(#ns.Options.controls == rows and rows > 50, "every option row has a working control (" .. rows .. ")")
-ns.Options.SetValue("icons.roles.TANK", false)
-check(ns.db.icons.roles.TANK == false, "nested setting writes")
+ns.Options.SetValue("target.borderColor.r", 0.5)
+check(ns.db.target.borderColor.r == 0.5, "nested setting writes")
 ns.Options.SetValue("style.nameSize", 18)
 for _, tab in ipairs(ns.Options.TABS) do if tab.key == "names" then ns.Options.ResetTab(tab) end end
-check(ns.db.style.nameSize == 14 and ns.db.icons.roles.TANK == false, "reset only touches its own tab")
+check(ns.db.style.nameSize == 14 and ns.db.target.borderColor.r == 0.5, "reset only touches its own tab")
 for _, tab in ipairs(ns.Options.TABS) do
   local page = ns.Options.Page(tab.key)
   page:Show(); page.scripts.OnShow(page)
@@ -556,7 +556,7 @@ end
 ns.db.cast.texture = "flat"; ns.db.cast.colors = true
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
-ns.Options.SetValue("icons.roles.TANK", true)
+ns.Options.SetValue("target.borderColor.r", 1)
 -- Edit on screen: the same settings in a small window; changes reach the real plates.
 do
   local before = #ns.Options.controls
@@ -572,6 +572,15 @@ do
   SlashCmdList.LENSPLATES("edit")
   check(not live.shown, "/lens edit toggles the on-screen editor")
   check(#(ns.state.errors or {}) == 0, "no errors in the on-screen editor: " .. tostring((ns.state.errors or {})[1]))
+end
+
+do -- Visibility: lighter empty bar and brighter fill, both off at 0.
+  local bar = CreateFrame("StatusBar")
+  bar.barTexture = bar:CreateTexture()
+  LensPlates.Style.SetBarLightForTest(bar, 30, 15, nil)
+  check(bar.lensShade and bar.lensShade.shown and bar.lensLight and bar.lensLight.shown, "empty bar shade and bar light shown")
+  LensPlates.Style.SetBarLightForTest(bar, 0, 0)
+  check(not bar.lensShade.shown and not bar.lensLight.shown, "both gone at 0")
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

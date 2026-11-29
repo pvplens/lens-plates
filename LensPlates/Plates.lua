@@ -227,10 +227,10 @@ local function DrawIdentity(icon, plate, info)
 	if kind == "role" then
 		if info.role then
 			-- Roles switched off show nothing, so "healers only" really means only healers.
-			if info.role ~= "HEALER" and not s.roles[info.role] then return false end
+			if info.role ~= "HEALER" and s.roleShow == "healers" then return false end
 			drawn = SetRoleIcon(icon.tex, info.role)
 			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, false) return true end
-		elseif not s.roleFallback then
+		elseif s.roleShow == "healers" then
 			return false
 		end
 	end
