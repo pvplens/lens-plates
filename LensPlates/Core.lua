@@ -283,10 +283,27 @@ local function PresetProfile(key)
 end
 Profiles.PresetProfile = PresetProfile
 
+-- A free name for keeping an old profile: "Blitz (old)", "Blitz (old 2)", ...
+local function KeepName(name)
+	local try, n = name .. " (old)", 2
+	while ns.state.profiles[try] do
+		try = name .. " (old " .. n .. ")"
+		n = n + 1
+	end
+	return try
+end
+
 function Profiles.FromPreset(key)
-	-- One profile per preset: clicking again starts that profile over, never a copy.
+	-- One profile per preset. A profile already using the preset's name is never thrown
+	-- away: it is kept under "<name> (old)" so nothing anyone set up can be lost.
 	local name, profile = PresetProfile(key)
 	if not name then return false end
+	local existing = ns.state.profiles[name]
+	if existing then
+		local kept = KeepName(name)
+		ns.state.profiles[kept] = existing
+		ns.Print("your previous " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
+	end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
 	return name

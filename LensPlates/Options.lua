@@ -77,7 +77,7 @@ Options.TABS = {
 			{ profile = true },
 			{ note = "New characters start on the default profile (Blitz on new installs). Pick another here to give this character its own settings. New copies the current profile." },
 			{ header = "Presets" },
-			{ note = "Each preset switches to a profile of its own and starts it over; your current profile is kept. Hover a preset to see what it sets." },
+			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and an older profile of the same name is kept as \"(old)\". Hover a preset to see what it sets." },
 			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() ns.Profiles.FromPreset("minimal") end },
 			{ button = "Arena", tooltip = PresetText("arena"), click = function() ns.Profiles.FromPreset("arena") end },
 			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() ns.Profiles.FromPreset("blitz") end },

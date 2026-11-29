@@ -312,9 +312,11 @@ do
   local name = ns.Profiles.FromPreset("arena")
   check(name == "Arena" and ns.Profiles.Current() == "Arena" and ns.db.icons.enemyKind == "spec" and ns.db.style.healthTextPos == "left",
     "Arena preset makes and switches to its own profile")
-  ns.Profiles.FromPreset("arena"); ns.Profiles.FromPreset("arena")
-  check(#ns.Profiles.List() == 2, "clicking a preset again reuses its one profile")
-  ns.Profiles.Use(before); ns.Profiles.Delete("Arena")
+  ns.db.icons.size = 41 -- the player's own change to the Arena profile
+  ns.Profiles.FromPreset("arena")
+  check(ns.state.profiles["Arena (old)"] and ns.state.profiles["Arena (old)"].icons.size == 41 and ns.db.icons.size ~= 41,
+    "clicking a preset again keeps the old profile with its changes")
+  ns.Profiles.Use(before); ns.Profiles.Delete("Arena"); ns.Profiles.Delete("Arena (old)")
   check(ns.Profiles.Current() == before, "previous profile kept")
   local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)
   check(bname == "Blitz" and blitz.healer.glow == true and blitz.carriers.enabled == true, "new installs start on the Blitz preset")
