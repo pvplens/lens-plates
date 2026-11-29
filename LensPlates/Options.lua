@@ -619,8 +619,18 @@ local function TextWindow(title, text, onAccept)
 		box:SetAutoFocus(false)
 		box:SetFontObject("ChatFontNormal")
 		box:SetWidth(400)
+		-- A box with no height can't be clicked into, and EditBoxes cap their text unless told
+		-- not to: a whole profile string is a couple of thousand letters.
+		box:SetHeight(200)
+		if box.SetMaxLetters then box:SetMaxLetters(0) end
+		if box.SetMaxBytes then box:SetMaxBytes(0) end
+		box:EnableMouse(true)
 		box:SetScript("OnEscapePressed", function() f:Hide() end)
 		scroll:SetScrollChild(box)
+		-- Clicking anywhere in the text area puts the cursor in the box.
+		scroll:EnableMouse(true)
+		scroll:SetScript("OnMouseDown", function() box:SetFocus() end)
+		f:SetScript("OnMouseDown", function() box:SetFocus() end)
 		f.box = box
 		f.accept = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 		f.accept:SetSize(120, 24)
@@ -634,6 +644,7 @@ local function TextWindow(title, text, onAccept)
 	f.title:SetText(title)
 	f.status:SetText("")
 	f.box:SetText(text or "")
+	f.status:SetText(onAccept and "Click in the box and press Ctrl+V, then Import." or "")
 	f.accept:SetShown(onAccept ~= nil)
 	f.accept:SetText(onAccept and "Import" or "")
 	f.accept:SetScript("OnClick", function()
