@@ -56,7 +56,7 @@ Options.TABS = {
 			{ profile = true },
 			{ note = "Every character starts on Default. Pick another profile here to give this character its own settings. New copies the current profile." },
 			{ header = "Presets" },
-			{ note = "Each preset makes a new profile and switches to it. Your current profile is kept: pick it above to go back." },
+			{ note = "Each preset has one profile of its own; clicking it switches to that profile and starts it over. Your current profile is kept: pick it above to go back." },
 			{ button = "Clean", tooltip = PresetText("starter"), click = function() ns.Profiles.FromPreset("starter") end },
 			{ note = PresetText("starter") },
 			{ button = "Battlegrounds", tooltip = PresetText("bgs"), click = function() ns.Profiles.FromPreset("bgs") end },

@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.6"
+ns.version = "0.3.7"
 
 local issecret = issecretvalue or function() return false end
 
@@ -262,8 +262,8 @@ function Profiles.FromPreset(key)
 	local preset
 	for _, p in ipairs(ns.PRESETS) do if p.key == key then preset = p end end
 	if not preset then return false end
-	local name, n = preset.name, 1
-	while ns.state.profiles[name] do n = n + 1 name = preset.name .. " " .. n end
+	-- One profile per preset: clicking again starts that profile over, never a copy.
+	local name = preset.name
 	local profile = Copy(ns.defaults)
 	for path, value in pairs(preset.set) do SetPath(profile, path, value) end
 	ns.state.profiles[name] = profile
@@ -633,6 +633,21 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated030 = true
+		end
+		-- 0.3.7: presets used to make a numbered copy on every click; remove the copies and
+		-- old preset profiles that no character uses.
+		if not LensPlatesDB.migrated037 and LensPlatesDB.profiles then
+			local used = {}
+			for _, name in pairs(LensPlatesDB.chars or {}) do used[name] = true end
+			for name in pairs(LensPlatesDB.profiles) do
+				local base, num = name:match("^(.-) (%d+)$")
+				local root = num and base or name
+				local preset = root == "Starter" or root == "Battlegrounds" or root == "Arena" or root == "Pre-Midnight look"
+				if preset and (num or root == "Starter" or root == "Pre-Midnight look") and not used[name] then
+					LensPlatesDB.profiles[name] = nil
+				end
+			end
+			LensPlatesDB.migrated037 = true
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
 		if not LensPlatesDB.migrated034 then

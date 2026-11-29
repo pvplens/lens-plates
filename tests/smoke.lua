@@ -306,6 +306,8 @@ do
   local name = ns.Profiles.FromPreset("arena")
   check(name == "Arena" and ns.Profiles.Current() == "Arena" and ns.db.icons.enemyKind == "spec" and ns.db.style.healthTextPos == "left",
     "Arena preset makes and switches to its own profile")
+  ns.Profiles.FromPreset("arena"); ns.Profiles.FromPreset("arena")
+  check(#ns.Profiles.List() == 2, "clicking a preset again reuses its one profile")
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena")
   check(ns.Profiles.Current() == before, "previous profile kept")
   WORLD.units.nameplate18 = nil
