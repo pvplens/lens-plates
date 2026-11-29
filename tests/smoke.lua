@@ -311,6 +311,19 @@ do
   WORLD.units.nameplate18 = nil
 end
 
+-- Every preset setting is a real setting of the right type.
+do
+  local bad = {}
+  for _, preset in ipairs(ns.PRESETS) do
+    for path, value in pairs(preset.set) do
+      local t = ns.defaults
+      for part in path:gmatch("[^%.]+") do if type(t) == "table" then t = t[part] else t = nil end end
+      if type(t) ~= type(value) then bad[#bad + 1] = preset.key .. ":" .. path end
+    end
+  end
+  check(#bad == 0, "preset settings all exist: " .. table.concat(bad, ", "))
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true

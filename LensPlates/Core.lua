@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.5"
+ns.version = "0.3.6"
 
 local issecret = issecretvalue or function() return false end
 
@@ -216,19 +216,33 @@ end
 -- One-click starting points. Each makes a new profile from the defaults plus these
 -- settings and switches to it; the old profile is kept, so it can be picked again.
 ns.PRESETS = {
-	{ key = "starter", name = "Starter", text = "Lens Plates' defaults.", set = {} },
-	{ key = "bgs", name = "Battlegrounds", text = "Small class icons, healer crosses, health number left of the bar, arrows on your target.", set = {
-		["icons.bgSize"] = 24, ["icons.enemyKind"] = "class", ["style.healthText"] = "value", ["style.healthTextPos"] = "left",
-		["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true, ["target.arrows"] = true, ["target.height"] = 0,
-		["cast.timer"] = false, ["style.nameAbove"] = true,
+	{ key = "starter", name = "Clean", text = "Class icons on everyone, healer crosses, class-coloured enemy bars, health number left of the bar, thin black borders, compact green/grey cast bars, white border and arrows on your target. Shown everywhere, cities included.", set = {
+		["icons.where"] = "always", ["icons.friendlyKind"] = "class", ["icons.enemyKind"] = "class", ["icons.size"] = 26,
+		["healer.where"] = "always", ["style.enemyClassBars"] = true, ["style.healthText"] = "value", ["style.healthTextPos"] = "left",
+		["style.healthTextSize"] = 11, ["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth",
+		["style.font"] = "lens", ["style.nameSize"] = 12, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+		["target.arrows"] = true, ["target.border"] = true, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["cast.textAlign"] = "CENTER",
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
 	} },
-	{ key = "arena", name = "Arena", text = "Spec icons, arena numbers, health percent left of the bar, a taller target and arrows on your focus.", set = {
-		["icons.enemyKind"] = "spec", ["arena.enabled"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
-		["target.height"] = 0, ["focus.arrows"] = true, ["cast.timer"] = true, ["style.nameAbove"] = true,
+	{ key = "bgs", name = "Battlegrounds", text = "Health bars on allies and enemies with names centred above, healer crosses (with a glow) on allied healers, class icons on enemies, class-coloured bars; flag and orb carriers; small icons so crowds stay readable; NPC names hidden; no cast timer.", set = {
+		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
+		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
+		["icons.size"] = 24, ["icons.bgSize"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
+		["carriers.enabled"] = true, ["carriers.size"] = 30, ["style.enemyClassBars"] = true, ["style.hideNpcNames"] = true,
+		["style.healthText"] = "value", ["style.healthTextPos"] = "left", ["style.border"] = true, ["style.texture"] = "smooth",
+		["style.font"] = "lens", ["friends.nameSize"] = 16, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+		["target.arrows"] = true, ["cast.timer"] = false, ["cast.colors"] = true,
+		-- Allies get a health bar too, with every name centred above its bar.
+		["friends.enabled"] = false, ["style.friendlyClassBars"] = true,
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
 	} },
-	{ key = "legacy", name = "Pre-Midnight look", text = "Blizzard's Legacy plate style with Lens Plates' icons on top.", set = {
-		["style.plateStyle"] = "5", ["style.nameAbove"] = true, ["cast.iconOutside"] = false, ["cast.textAlign"] = "blizzard",
-		["cast.colors"] = false,
+	{ key = "arena", name = "Arena", text = "Spec icons on both teams, class-coloured arena numbers next to names, big totem icons, health percent left of the bar, a taller target bar with arrows, purple arrows on your focus, cast timer on.", set = {
+		["icons.where"] = "always", ["icons.friendlyKind"] = "spec", ["icons.enemyKind"] = "spec", ["icons.size"] = 30,
+		["healer.where"] = "always", ["arena.enabled"] = true, ["arena.mode"] = "prefix", ["arena.colorByClass"] = true, ["arena.size"] = 22,
+		["totems.size"] = 34, ["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
+		["style.healthTextSize"] = 12, ["style.border"] = true, ["style.borderSize"] = 2, ["style.texture"] = "smooth", ["style.font"] = "lens",
+		["target.height"] = 18, ["target.arrows"] = true, ["focus.arrows"] = true, ["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true,
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
 	} },
 }
 
