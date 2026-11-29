@@ -149,6 +149,8 @@ Options.TABS = {
 			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
 			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
 			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
+			{ "target.arrowX", "Arrow left/right", "One arrow: moves it along the bar. Arrows at each end: moves them apart (plus) or closer (minus). Also used for your focus.", min = -100, max = 100, step = 1 },
+			{ "target.arrowY", "Arrow up/down", "Moves the arrows up (plus) or down (minus). Also used for your focus.", min = -40, max = 40, step = 1 },
 			{ "target.arrowColor", "Arrow colour" },
 			{ header = "Your focus" },
 			{ "focus.enabled", "Mark your focus", "Border and arrows below. Off leaves your focus as Blizzard draws it." },
@@ -1123,7 +1125,7 @@ function DrawFrame(p, asTarget, asFocus)
 	if above then
 		local h = math.floor(asize * 0.6 + 0.5)
 		p.arrowT:ClearAllPoints()
-		p.arrowT:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		p.arrowT:SetPoint("CENTER", bar, "CENTER", t.arrowX or 0, t.arrowY or 0)
 		p.arrowT:SetSize(h, asize)
 		p.arrowT:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)
 		arrows = false
@@ -1131,8 +1133,9 @@ function DrawFrame(p, asTarget, asFocus)
 	p.arrowT:SetShown(above and true or false)
 	if arrows then
 		local gap = (shown and size or 0) + 2
-		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap, 0)
-		p.arrowR:ClearAllPoints() p.arrowR:SetPoint("LEFT", bar, "RIGHT", gap, 0)
+		local ox, oy = t.arrowX or 0, t.arrowY or 0
+		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap - ox, oy)
+		p.arrowR:ClearAllPoints() p.arrowR:SetPoint("LEFT", bar, "RIGHT", gap + ox, oy)
 		for _, a in ipairs({ p.arrowL, p.arrowR }) do
 			a:SetSize(asize, asize)
 			a:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)
