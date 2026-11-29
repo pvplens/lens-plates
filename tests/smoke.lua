@@ -72,6 +72,7 @@ check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "fri
 check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
 check(C_CVar.GetCVar("nameplateShowEnemies") == "1", "enemy-type plates on so the other faction gets plates")
 check(C_CVar.GetCVar("nameplateShowAll") == "1", "Always show nameplates on, so plates aren't only on the target")
+check(C_CVar.GetCVar("nameplateMinAlpha") == "1" and C_CVar.GetCVar("nameplateMinScale") == "1", "distant plates kept bright and full size")
 
 -- Other faction in a city: enemy-type plate, not attackable -> name only, bar hidden.
 WORLD.units.nameplate4 = { player = true, peaceful = true, name = "Alliguy", class = "PALADIN" }

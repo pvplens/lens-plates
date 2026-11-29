@@ -70,6 +70,8 @@ local CONTROLS = {
 	{ section = "Plate style" },
 	{ "style", "enabled", "Style nameplates", "Texture and name font below. Nameplate size follows Blizzard's Nameplate Size setting." },
 	{ "style", "alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat (Blizzard's Always Show Nameplates). Your setting comes back when it's off." },
+	{ "style", "fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls. Your setting comes back when it's off." },
+	{ "style", "fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance. Your setting comes back when it's off." },
 	{ "style", "texture", "Health bar texture", nil, choices = function()
 		local list = {}
 		for _, entry in ipairs(ns.Style.TEXTURES) do list[#list + 1] = { entry[1], entry[2] } end

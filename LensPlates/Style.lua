@@ -155,7 +155,16 @@ function Style.UpdateCVars()
 	end
 	-- "Always show nameplates": off, the game only gives plates to your target and units in combat.
 	local s = ns.db.style
-	ns.WantCVars("style", (s.enabled and s.alwaysShow) and { nameplateShowAll = "1" } or nil)
+	local want
+	if s.enabled then
+		want = {}
+		if s.alwaysShow then want.nameplateShowAll = "1" end
+		-- Blizzard fades plates to 60% with distance and 40% behind walls, and shrinks them to 80%.
+		if s.fullAlpha then want.nameplateMinAlpha = "1" want.nameplateOccludedAlphaMult = "1" end
+		if s.fullScale then want.nameplateMinScale = "1" end
+		if not next(want) then want = nil end
+	end
+	ns.WantCVars("style", want)
 end
 
 ns.RegisterModule(Style)
