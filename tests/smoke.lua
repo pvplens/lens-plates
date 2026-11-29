@@ -71,6 +71,7 @@ check(not PLATES.nameplate2.lensHolder.icon.shown, "icons hidden in city by defa
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly names stay on in city (Show in: everywhere)")
 check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
 check(C_CVar.GetCVar("nameplateShowEnemies") == "1", "enemy-type plates on so the other faction gets plates")
+check(C_CVar.GetCVar("nameplateShowAll") == "1", "Always show nameplates on, so plates aren't only on the target")
 
 -- Other faction in a city: enemy-type plate, not attackable -> name only, bar hidden.
 WORLD.units.nameplate4 = { player = true, peaceful = true, name = "Alliguy", class = "PALADIN" }
@@ -82,6 +83,13 @@ LensPlatesDB.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 1, "friends off brings the bar back")
 check(C_CVar.GetCVar("nameplateShowEnemies") == "0", "friends off restores the enemy plate setting")
 LensPlatesDB.friends.enabled = true; ns.UpdateCVars(); ns.RefreshAll()
+-- If the name lives inside the bar, hiding the bar would hide the player: leave it.
+p4c.UnitFrame.name.parent = p4c.UnitFrame.healthBar
+ns.RefreshAll()
+check(p4c.UnitFrame.healthBar.alpha == 1, "bar that holds the name is never hidden")
+LensPlatesDB.style.alwaysShow = false; LensPlatesDB.friends.enabled = false; ns.UpdateCVars()
+check(C_CVar.GetCVar("nameplateShowAll") == "0", "Always show off restores the player's setting")
+LensPlatesDB.style.alwaysShow = true; LensPlatesDB.friends.enabled = true; ns.UpdateCVars()
 WORLD.units.nameplate4 = nil
 
 -- Test mode shows samples anywhere.

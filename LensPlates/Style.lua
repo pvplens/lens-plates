@@ -33,16 +33,31 @@ end
 
 -- Other-faction players you can't attack use enemy-type plates, which Blizzard's name-only
 -- mode doesn't cover. Their health bar is hidden here so they look like your own allies.
+local function Contains(frame, region)
+	local parent = region and region:GetParent()
+	for _ = 1, 10 do
+		if not parent then return false end
+		if parent == frame then return true end
+		parent = parent:GetParent()
+	end
+	return false
+end
+
 local function SetBarHidden(plate, hide)
 	local uf = plate.UnitFrame
-	local frame = uf and BarFrame(uf)
-	if not frame then return end
-	if hide then
-		frame:SetAlpha(0)
-		plate.lensBarHidden = true
-	elseif plate.lensBarHidden then
-		frame:SetAlpha(1)
+	if not uf then return end
+	-- Never hide a frame that holds the name, or the player vanishes entirely.
+	local frame = hide and BarFrame(uf)
+	if frame and Contains(frame, uf.name) then frame = uf.healthBar end
+	if frame and Contains(frame, uf.name) then frame = nil end
+	local previous = plate.lensBarHidden
+	if previous and previous ~= frame then
+		previous:SetAlpha(1)
 		plate.lensBarHidden = nil
+	end
+	if frame then
+		frame:SetAlpha(0)
+		plate.lensBarHidden = frame
 	end
 end
 
@@ -130,6 +145,7 @@ function Style.UpdateCVars()
 	local f = ns.db.friends
 	if f.enabled and ns.ShowsHere(f.where) then
 		ns.WantCVars("friends", {
+			nameplateShowAll = "1",
 			nameplateShowEnemies = "1",
 			nameplateShowFriendlyPlayers = "1",
 			nameplateShowOnlyNameForFriendlyPlayerUnits = "1",
@@ -137,6 +153,9 @@ function Style.UpdateCVars()
 	else
 		ns.WantCVars("friends", nil)
 	end
+	-- "Always show nameplates": off, the game only gives plates to your target and units in combat.
+	local s = ns.db.style
+	ns.WantCVars("style", (s.enabled and s.alwaysShow) and { nameplateShowAll = "1" } or nil)
 end
 
 ns.RegisterModule(Style)

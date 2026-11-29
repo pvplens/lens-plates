@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.2"
+ns.version = "0.1.3"
 
 local issecret = issecretvalue or function() return false end
 
@@ -118,7 +118,7 @@ ns.defaults = {
 	},
 	style = {
 		enabled = true, texture = "blizzard", nameSize = 0, outline = "OUTLINE",
-		friendlyClassNames = true,
+		friendlyClassNames = true, alwaysShow = true,
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).

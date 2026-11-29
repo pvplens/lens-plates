@@ -58,6 +58,7 @@ local function Region(kind)
   function m:CreateFontString() return Region("FontString") end
   function m:SetFrameLevel(l) self.level = l end
   function m:GetFrameLevel() return self.level or 1 end
+  function m:GetParent() return self.parent end
   function m:RegisterEvent(e) end
   function m:UnregisterEvent() end
   function m:SetScript(k, fn) self.scripts = self.scripts or {} self.scripts[k] = fn end
@@ -107,7 +108,7 @@ GetSpecializationInfoByID = function(id) return id, "Spec", "", 12345, "HEALER" 
 UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i) elements.specPortrait:SetTexture("secret-spec-" .. i) end }
 AuraUtil = { AuraFilters = { Helpful = "HELPFUL", Important = "IMPORTANT" },
   CreateFilterString = function(...) return table.concat({ ... }, "|") end }
-C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or (n == "nameplateShowEnemies" and "0") or "1" end,
+C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or ((n == "nameplateShowEnemies" or n == "nameplateShowAll") and "0") or "1" end,
   SetCVar = function(n, v) CVARS = CVARS or {} CVARS[n] = v end }
 Settings = nil -- options panel not exercised here
 print = function(...) local t = {} for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end io.write(table.concat(t, " "), "\n") end

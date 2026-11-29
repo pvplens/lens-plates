@@ -69,6 +69,7 @@ local CONTROLS = {
 
 	{ section = "Plate style" },
 	{ "style", "enabled", "Style nameplates", "Texture and name font below. Nameplate size follows Blizzard's Nameplate Size setting." },
+	{ "style", "alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat (Blizzard's Always Show Nameplates). Your setting comes back when it's off." },
 	{ "style", "texture", "Health bar texture", nil, choices = function()
 		local list = {}
 		for _, entry in ipairs(ns.Style.TEXTURES) do list[#list + 1] = { entry[1], entry[2] } end
@@ -91,7 +92,7 @@ local function AddControl(control)
 		function() return ns.db[group][key] end,
 		function(value)
 			ns.db[group][key] = value
-			if group == "totems" or group == "friends" then ns.UpdateCVars() end
+			if group == "totems" or group == "friends" or group == "style" then ns.UpdateCVars() end
 			ns.RefreshAll()
 		end)
 	if type(default) == "boolean" then
