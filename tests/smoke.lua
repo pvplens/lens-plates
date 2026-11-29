@@ -93,6 +93,29 @@ check(C_CVar.GetCVar("nameplateShowAll") == "0", "Always show off restores the p
 LensPlatesDB.style.alwaysShow = true; LensPlatesDB.friends.enabled = true; ns.UpdateCVars()
 WORLD.units.nameplate4 = nil
 
+-- Strangers in a city: role from the tooltip spec line.
+LensPlatesDB.icons.where = "always"; LensPlatesDB.icons.friendlyKind = "role"
+WORLD.units.nameplate5 = { player = true, friend = true, name = "Shadowguy", class = "PRIEST", classID = 5, tipSpec = "Shadow Priest" }
+WORLD.units.nameplate6 = { player = true, friend = true, name = "Holyguy", class = "PRIEST", classID = 5, tipSpec = "Holy Priest" }
+WORLD.units.nameplate7 = { player = true, friend = true, name = "Nospec", class = "PRIEST", classID = 5 }
+for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_PLATE_UNIT_ADDED", u) end
+check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
+check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):find("Healer"), "city stranger: healer role from tooltip spec")
+check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
+for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do WORLD.units[u] = nil end
+LensPlatesDB.icons.where = "pvp"; LensPlatesDB.icons.friendlyKind = "class"
+
+-- Fonts: chosen face and shadow on names, back to Blizzard's when style is off.
+WORLD.units.nameplate5 = { player = true, friend = true, name = "Fonty", class = "MAGE" }
+fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
+LensPlatesDB.style.font = "arialn"; LensPlatesDB.style.shadow = true; ns.RefreshAll()
+local nm = PLATES.nameplate5.UnitFrame.name
+check(nm.font and nm.font[1]:find("ARIALN") and nm.shadow and nm.shadow[1] == 1, "font face and shadow applied to names")
+LensPlatesDB.style.enabled = false; ns.RefreshAll()
+check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores font and shadow")
+LensPlatesDB.style.enabled = true; LensPlatesDB.style.font = "blizzard"; LensPlatesDB.style.shadow = false
+WORLD.units.nameplate5 = nil
+
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
 SlashCmdList.LENSPLATES("test")

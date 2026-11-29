@@ -81,8 +81,18 @@ local CONTROLS = {
 		end
 		return list
 	end },
-	{ "style", "nameSize", "Name size (0 = Blizzard's)", nil, min = 0, max = 24, step = 1 },
+	{ "style", "font", "Font", "Font for names and arena numbers. Fonts from SharedMedia addons are listed too.", choices = function()
+		local list = {}
+		for _, entry in ipairs(ns.Style.FONTS) do list[#list + 1] = { entry[1], entry[2] } end
+		local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+		if LSM then
+			for _, name in ipairs(LSM:List("font")) do list[#list + 1] = { name, name } end
+		end
+		return list
+	end },
+	{ "style", "nameSize", "Name size (0 = Blizzard's)", "Enemy and NPC names. Ally names use the size under Friendly players.", min = 0, max = 30, step = 1 },
 	{ "style", "outline", "Name outline", nil, choices = OUTLINES },
+	{ "style", "shadow", "Name shadow", "Drop shadow behind names and arena numbers." },
 	{ "style", "friendlyClassNames", "Class colour ally names", nil },
 }
 

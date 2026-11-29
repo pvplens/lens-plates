@@ -59,6 +59,9 @@ local function Region(kind)
   function m:SetFrameLevel(l) self.level = l end
   function m:GetFrameLevel() return self.level or 1 end
   function m:GetParent() return self.parent end
+  function m:SetShadowOffset(x, y) self.shadow = { x, y } end
+  function m:GetShadowOffset() return 0, 0 end
+  function m:SetShadowColor() end
   function m:RegisterEvent(e) end
   function m:UnregisterEvent() end
   function m:SetScript(k, fn) self.scripts = self.scripts or {} self.scripts[k] = fn end
@@ -98,13 +101,19 @@ UnitCanAttack = function(_, u) return not (U(u).friend or U(u).peaceful) end
 UnitIsMinion = function(u) return U(u).minion or false end
 UnitIsOtherPlayersPet = function(u) return U(u).pet or false end
 UnitName = function(u) return U(u).name, nil end
-UnitClass = function(u) return "x", U(u).class end
+UnitClass = function(u) return "x", U(u).class, U(u).classID end
 UnitGroupRolesAssigned = function(u) return U(u).role or "NONE" end
 UnitPvpClassification = function(u) return U(u).carrier end
 UnitCastingInfo = function(u) return U(u).casting end
 UnitChannelInfo = function(u) return U(u).channel end
 GetArenaOpponentSpec = function(i) return SECRET end
-GetSpecializationInfoByID = function(id) return id, "Spec", "", 12345, "HEALER" end
+GetSpecializationInfoByID = function(id)
+  if id == 258 then return 258, "Shadow", "", 136207, "DAMAGER" end
+  if id == 257 then return 257, "Holy", "", 237542, "HEALER" end
+  return id, "Spec", "", 12345, "HEALER" end
+GetNumSpecializationsForClassID = function(c) return c == 5 and 3 or 0 end
+GetSpecializationInfoForClassID = function(c, i) return ({ 256, 257, 258 })[i], ({ "Discipline", "Holy", "Shadow" })[i] end
+C_TooltipInfo = { GetUnit = function(u) return { lines = { { leftText = U(u).name }, { leftText = "Level 90 Void Elf (Player)" }, U(u).tipSpec and { leftText = U(u).tipSpec } or nil } } end }
 UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i) elements.specPortrait:SetTexture("secret-spec-" .. i) end }
 AuraUtil = { AuraFilters = { Helpful = "HELPFUL", Important = "IMPORTANT" },
   CreateFilterString = function(...) return table.concat({ ... }, "|") end }

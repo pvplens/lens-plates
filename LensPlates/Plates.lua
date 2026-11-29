@@ -206,8 +206,10 @@ local function ShowArenaNumber(h, plate, info)
 		h.number:Hide()
 		return
 	end
-	local font = (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+	local style = ns.db.style
+	local font = (style.enabled and ns.Style.FontPath(style.font)) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	h.number:SetFont(font, s.size, "OUTLINE")
+	ns.Style.SetShadow(h.number, style.enabled and style.shadow)
 	h.number:SetText(tostring(info.arenaIndex))
 	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 	if color then h.number:SetTextColor(color.r, color.g, color.b) else h.number:SetTextColor(1, 0.82, 0) end

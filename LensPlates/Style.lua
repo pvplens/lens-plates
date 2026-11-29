@@ -22,6 +22,39 @@ local function TexturePath(key)
 	return LSM and LSM:Fetch("statusbar", key, true) or nil
 end
 
+Style.FONTS = {
+	{ "blizzard", "Blizzard default" },
+	{ "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
+	{ "arialn", "Arial Narrow", "Fonts\\ARIALN.TTF" },
+	{ "morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },
+	{ "skurri", "Skurri", "Fonts\\SKURRI.TTF" },
+}
+
+-- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
+function Style.FontPath(key)
+	if not key or key == "blizzard" then return nil end
+	for _, entry in ipairs(Style.FONTS) do
+		if entry[1] == key then return entry[3] end
+	end
+	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+	return LSM and LSM:Fetch("font", key, true) or nil
+end
+
+local function SetShadow(text, on)
+	if not text.SetShadowOffset then return end
+	if text.lensOriginalShadow == nil and text.GetShadowOffset then
+		local x, y = text:GetShadowOffset()
+		text.lensOriginalShadow = { ns.Readable(x, "number") or 0, ns.Readable(y, "number") or 0 }
+	end
+	if on then
+		text:SetShadowColor(0, 0, 0, 1)
+		text:SetShadowOffset(1, -1)
+	elseif text.lensOriginalShadow then
+		text:SetShadowOffset(text.lensOriginalShadow[1], text.lensOriginalShadow[2])
+	end
+end
+Style.SetShadow = SetShadow
+
 local function HealthBar(uf)
 	return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar)
 end
@@ -100,13 +133,15 @@ function Style.Apply(plate, unit, info)
 
 	if name then
 		local friendSize = asName and f.nameSize
-		if friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
+		local face = Style.FontPath(s.font)
+		if face or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
-			font = ns.Readable(font) or STANDARD_TEXT_FONT
+			font = face or ns.Readable(font) or STANDARD_TEXT_FONT
 			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
 			name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 		end
+		SetShadow(name, s.shadow)
 		local color = s.friendlyClassNames and ally and info.class
 			and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 		name.lensColor = color or nil
@@ -130,6 +165,7 @@ function Style.Clear(plate)
 		uf.name.lensColor = nil
 		local original = uf.name.lensOriginalFont
 		if original and original[1] then uf.name:SetFont(original[1], original[2], original[3] or "") end
+		SetShadow(uf.name, false)
 	end
 	local bar = HealthBar(uf)
 	if bar and plate.lensTextured and type(bar.lensOriginalTexture) ~= "boolean" and bar.lensOriginalTexture then
