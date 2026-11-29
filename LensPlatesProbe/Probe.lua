@@ -4,8 +4,8 @@
 -- It never compares or does maths on a value until it has checked the value is not secret.
 
 local ADDON = ...
-local VERSION = "0.1.0"
-local MAX_SAMPLES = 300
+local VERSION = "0.2.0"
+local MAX_SAMPLES = 1500
 local TICK_SECONDS = 2
 local MAX_PLATES_PER_TICK = 40
 
@@ -132,12 +132,14 @@ end
 local function ProbeUnit(unit, reason)
 	if not unit or not UnitExists(unit) then return end
 	local ctx = GetContext()
-	local sample = { t = time(), ctx = ctx, why = reason }
+	local mapName = GetInstanceInfo and select(1, GetInstanceInfo()) or "?"
+	local sample = { t = time(), ctx = ctx, why = reason, map = mapName }
 	for _, entry in ipairs(UNIT_PROBES) do
 		local api, fn = entry[1], entry[2]
 		local status, value = fn(unit)
 		Count(ctx, api, status)
 		-- Keep plain values that help us read the log; never names or GUIDs.
+		-- (UnitIsFriend is stored as true/false so carriers can be split by side.)
 		if status == "ok" and api ~= "UnitName" and api ~= "UnitGUID" then
 			sample[api] = Short(value)
 		else
@@ -145,6 +147,12 @@ local function ProbeUnit(unit, reason)
 		end
 	end
 	ArenaMatch(unit, ctx, sample)
+	local pc = sample.UnitPvpClassification
+	if type(pc) == "number" then
+		local side = (sample.UnitIsFriend == true) and "friend" or "enemy"
+		local key = mapName .. " | " .. side .. " | " .. pc
+		db.carriers[key] = (db.carriers[key] or 0) + 1
+	end
 	AddSample(sample)
 end
 
@@ -224,6 +232,10 @@ local function SummariseContext(ctx)
 end
 
 local function Summary(all)
+	local keys = {}
+	for k in pairs(db.carriers) do keys[#keys + 1] = k end
+	table.sort(keys)
+	for _, k in ipairs(keys) do print("  carrier: " .. k .. " x" .. db.carriers[k]) end
 	if all then
 		for ctx in pairs(db.contexts) do SummariseContext(ctx) end
 	else
@@ -239,7 +251,7 @@ SLASH_LENSPLATESPROBE1 = "/lpp"
 SlashCmdList.LENSPLATESPROBE = function(msg)
 	msg = (msg or ""):lower()
 	if msg == "reset" then
-		db.contexts, db.samples = {}, {}
+		db.contexts, db.samples, db.carriers = {}, {}, {}
 		Print("data cleared.")
 	elseif msg == "all" then
 		Summary(true)
@@ -267,6 +279,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		db.build = select(4, GetBuildInfo())
 		db.contexts = db.contexts or {}
 		db.samples = db.samples or {}
+		db.carriers = db.carriers or {}
 		self:UnregisterEvent("ADDON_LOADED")
 		self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 		self:RegisterEvent("ARENA_OPPONENT_UPDATE")
