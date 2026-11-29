@@ -146,6 +146,17 @@ Icons.Holder = Holder
 Icons.SetClassIcon = SetClassIcon
 Icons.SetRoleIcon = SetRoleIcon
 
+-- Healer cross styles: "disc" a plain cross on a small dark disc, "plain" the cross alone,
+-- "ring" Blizzard's role icon with its gold ring. Returns how to frame it (nil: nothing drawn).
+local PLAIN_CROSS = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer-Micro" }
+function Icons.SetHealerCross(tex, style)
+	if style == "ring" then return SetRoleIcon(tex, "HEALER") and false or nil end
+	local atlas = FirstAtlas(unpack(PLAIN_CROSS))
+	if not atlas then return SetRoleIcon(tex, "HEALER") and false or nil end
+	tex:SetAtlas(atlas)
+	return style == "plain" and false or "disc"
+end
+
 local function ResetTexture(tex)
 	tex:SetTexture(nil)
 	tex:SetTexCoord(0, 1, 0, 1)
@@ -159,11 +170,24 @@ end
 Icons.Size = IconSize
 
 -- Shape and border apply to class/spec icons; role, healer and carrier icons are shown as drawn.
+-- framed = "disc": a round disc in the border colour behind a symbol (the healer cross).
 local function LayoutIcon(icon, plate, size, x, y, framed)
 	local s = ns.db.icons
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
+	if framed == "disc" then
+		icon.tex:RemoveMaskTexture(icon.mask)
+		icon.border:AddMaskTexture(icon.borderMask)
+		icon.tex:SetSize(size * 0.72, size * 0.72)
+		local bc = s.borderColor or { r = 0, g = 0, b = 0 }
+		icon.border:SetColorTexture(bc.r, bc.g, bc.b, 0.85)
+		icon.border:ClearAllPoints()
+		icon.border:SetPoint("CENTER")
+		icon.border:SetSize(size, size)
+		icon.border:Show()
+		return
+	end
 	local circle = framed and s.shape == "circle"
 	if circle then
 		icon.tex:AddMaskTexture(icon.mask)
@@ -210,10 +234,11 @@ local function DrawHealer(icon, plate, info)
 	if not (s.enabled and info.role == "HEALER" and ns.ShowsHere(s.where)) then return false end
 	if not SideAllowed(info, s.friendly, s.enemy) then return false end
 	ResetTexture(icon.tex)
-	if not SetRoleIcon(icon.tex, "HEALER") then return false end
+	local framed = Icons.SetHealerCross(icon.tex, s.style)
+	if framed == nil then return false end
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
 	local size = (s.size and s.size > 0) and s.size or IconSize()
-	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
+	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, framed)
 	return true
 end
 

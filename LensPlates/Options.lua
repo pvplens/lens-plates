@@ -12,6 +12,7 @@ local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, 
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
 local ARROW_PLACE = { { "above", "One above the bar" }, { "sides", "Either side" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
+local HEALER_STYLES = { { "disc", "Cross on a dark disc" }, { "plain", "Cross only" }, { "ring", "Blizzard's gold ring" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
@@ -240,6 +241,7 @@ Options.TABS = {
 			{ "healer.where", "Show in", nil, choices = ns.WHERE },
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
+			{ "healer.style", "Cross style", "Cross on a dark disc (thin edge, uses the icon border colour), the cross alone, or Blizzard's icon with its gold ring.", choices = HEALER_STYLES },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
 			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd." },
 			{ "healer.glowColor", "Glow colour" },
@@ -849,7 +851,8 @@ local function DrawIcon(p, sample, tabKey)
 		size, x, y = db.totems.size, db.totems.x, db.totems.y
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		icon = p.roleIcon
-		ns.Icons.SetRoleIcon(icon, "HEALER")
+		local framed = ns.Icons.SetHealerCross(icon, db.healer.style)
+		if framed == "disc" then p.iconDisc = true end
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
 		healGlow = db.healer.glow
 	else
@@ -872,7 +875,8 @@ local function DrawIcon(p, sample, tabKey)
 		p.iconBorderMask:SetAllPoints(p.iconBorder)
 	end
 	local framed = p.iconFramed
-	p.iconFramed = nil
+	local disc = p.iconDisc
+	p.iconFramed, p.iconDisc = nil, nil
 	local edge = (framed and s.border) and (s.borderSize or 2) or 0
 	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
 	p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
@@ -883,6 +887,13 @@ local function DrawIcon(p, sample, tabKey)
 	p.iconBorder:SetShown(edge > 0)
 	icon:ClearAllPoints()
 	icon:SetSize(size - edge * 2, size - edge * 2)
+	if disc then -- healer cross on a dark disc, as Plates.lua draws it
+		p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 0.85)
+		p.iconBorder:AddMaskTexture(p.iconBorderMask)
+		p.iconBorder:Show()
+		icon:SetSize(size * 0.72, size * 0.72)
+		edge = (size - size * 0.72) / 2
+	end
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()

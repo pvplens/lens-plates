@@ -635,7 +635,8 @@ function Style.Apply(plate, unit, info)
 	SetBarHidden(plate, ally and f.hideBars and ns.ShowsHere(f.where) and not ns.testMode)
 
 	if name then
-		local friendSize = asName and f.nameSize
+		-- Ally name size: allies drawn as names, and allies whose bar is hidden.
+		local friendSize = (asName or (ally and plate.lensBarHidden)) and f.nameSize
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(Style.FontKey())
