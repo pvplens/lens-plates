@@ -11,6 +11,8 @@ local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, 
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
 local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
+local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class where known" }, { "white", "White" } }
+local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
 local function Textures()
@@ -38,8 +40,12 @@ end
 Options.TABS = {
 	{
 		key = "general", name = "General",
-		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where" },
+		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where",
+			"style.targetScale", "style.nonTargetAlpha", "style.hideFriendlyNpcs" },
 		rows = {
+			{ header = "Profile" },
+			{ profile = true },
+			{ note = "Every character starts on Default. Pick another profile here to give this character its own settings. New copies the current profile." },
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Your own setting comes back when it's off." },
 			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
@@ -47,6 +53,10 @@ Options.TABS = {
 			{ header = "Distance" },
 			{ "style.fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls." },
 			{ "style.fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance." },
+			{ header = "Target" },
+			{ "style.targetScale", "Target plate size (0 = Blizzard's)", "Your target's plate grows to this percent.", min = 0, max = 200, step = 5 },
+			{ "style.nonTargetAlpha", "Other plates' opacity (0 = Blizzard's)", "Opacity of plates that aren't your target, in percent.", min = 0, max = 100, step = 5 },
+			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Your setting comes back when it's off." },
 			{ header = "Test" },
 			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, so you can tune them anywhere.",
 				click = function() SlashCmdList.LENSPLATES("test") end },
@@ -55,7 +65,8 @@ Options.TABS = {
 	},
 	{
 		key = "bars", name = "Bars",
-		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars" },
+		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
+			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText", "style.castHeight", "style.hideCastIcon" },
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
@@ -64,21 +75,31 @@ Options.TABS = {
 			{ header = "Look" },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
 			{ "friends.hideBars", "Hide health bars on allies", "With Show allies as names on, also hides bars on other-faction players you can't attack." },
+			{ "style.enemyClassBars", "Class colour enemy player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
+			{ "style.friendlyClassBars", "Class colour friendly player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
+			{ "style.healthText", "Health text", "Blizzard's health text on the bar. Midnight hides health from addons, so this switches Blizzard's own text.", choices = HEALTH_TEXT },
+			{ header = "Cast bar" },
+			{ "style.castHeight", "Cast bar height (0 = Blizzard's)", "Going back to 0 needs a /reload.", min = 0, max = 30, step = 1 },
+			{ "style.hideCastIcon", "Hide the cast bar icon" },
 		},
 	},
 	{
 		key = "names", name = "Names",
 		owns = { "style.font", "style.outline", "style.shadow", "style.nameAbove", "style.nameAlign", "style.nameY",
-			"style.nameWidth", "style.nameSize", "friends.nameSize", "style.friendlyClassNames" },
+			"style.nameWidth", "style.nameSize", "friends.nameSize", "style.friendlyClassNames",
+			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames" },
 		rows = {
 			{ header = "Font" },
 			{ "style.font", "Font", "Lens tight and tighter have narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers.", choices = Fonts },
 			{ "style.outline", "Outline", nil, choices = OUTLINES },
 			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
 			{ header = "Size and colour" },
-			{ "style.nameSize", "Enemy and NPC name size (0 = Blizzard's)", nil, min = 0, max = 30, step = 1 },
+			{ "style.nameSize", "Enemy name size (0 = Blizzard's)", "Enemy players, and NPCs when NPC name size is 0.", min = 0, max = 30, step = 1 },
+			{ "style.npcNameSize", "NPC name size (0 = same as enemies)", nil, min = 0, max = 30, step = 1 },
 			{ "friends.nameSize", "Ally name size", "Used while Show allies as names is on (General tab).", min = 8, max = 30, step = 1 },
 			{ "style.friendlyClassNames", "Class colour ally names" },
+			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: arena, battleground scoreboard, and players you can read.", choices = NAME_COLORS },
+			{ "style.hideNpcNames", "NPC names only on your target", "Hides NPC names except on your current target." },
 			{ header = "Position on plates with a bar" },
 			{ "style.nameAbove", "Name above the health bar", "Off: Blizzard's own place. Name-only plates always keep their place." },
 			{ "style.nameAlign", "Alignment", nil, choices = ALIGNS },
@@ -111,6 +132,7 @@ Options.TABS = {
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
+			{ "healer.glow", "Glow behind healer crosses" },
 		},
 	},
 	{
@@ -333,6 +355,9 @@ local function BuildPage(tab, parent)
 			fs:SetJustifyH("LEFT")
 			fs:SetText(row.note)
 			y = y - 26
+		elseif row.profile then
+			Options.controls[#Options.controls + 1] = Options.ProfileRow(page, y)
+			y = y - ROW_H - 30
 		elseif row.button then
 			local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 			b:SetPoint("TOPLEFT", CONTROL_X, y - 2)
@@ -365,6 +390,113 @@ local function BuildPage(tab, parent)
 	return page
 end
 
+-------------------------------------------------------------------------------
+-- Profiles row: pick, new, delete, export, import.
+
+local textFrame
+local function TextWindow(title, text, onAccept)
+	if not textFrame then
+		local f = CreateFrame("Frame", "LensPlatesProfileText", UIParent)
+		f:SetSize(460, 300)
+		f:SetPoint("CENTER")
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:EnableMouse(true)
+		Fill(f, C.bg)
+		f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		f.title:SetPoint("TOPLEFT", 14, -12)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+		scroll:SetPoint("TOPLEFT", 14, -40)
+		scroll:SetPoint("BOTTOMRIGHT", -34, 46)
+		local box = CreateFrame("EditBox", nil, scroll)
+		box:SetMultiLine(true)
+		box:SetAutoFocus(false)
+		box:SetFontObject("ChatFontNormal")
+		box:SetWidth(400)
+		box:SetScript("OnEscapePressed", function() f:Hide() end)
+		scroll:SetScrollChild(box)
+		f.box = box
+		f.accept = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		f.accept:SetSize(120, 24)
+		f.accept:SetPoint("BOTTOMRIGHT", -14, 12)
+		f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		f.status:SetPoint("BOTTOMLEFT", 14, 18)
+		if UISpecialFrames then tinsert(UISpecialFrames, "LensPlatesProfileText") end
+		textFrame = f
+	end
+	local f = textFrame
+	f.title:SetText(title)
+	f.status:SetText("")
+	f.box:SetText(text or "")
+	f.accept:SetShown(onAccept ~= nil)
+	f.accept:SetText(onAccept and "Import" or "")
+	f.accept:SetScript("OnClick", function()
+		local ok, result = onAccept(f.box:GetText())
+		if ok then f:Hide() else f.status:SetText("Not imported: " .. tostring(result)) end
+	end)
+	f:Show()
+	f.box:SetFocus()
+	if text then f.box:HighlightText() end
+end
+
+local function AskName(title, onAccept)
+	if not StaticPopupDialogs then return end
+	StaticPopupDialogs.LENSPLATES_NAME = {
+		text = title, button1 = ACCEPT or "OK", button2 = CANCEL or "Cancel", hasEditBox = true,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+		OnAccept = function(self)
+			local box = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
+			local name = box and box:GetText() or ""
+			name = name:gsub("^%s+", ""):gsub("%s+$", "")
+			if name ~= "" then onAccept(name) end
+		end,
+	}
+	StaticPopup_Show("LENSPLATES_NAME")
+end
+
+function Options.ProfileRow(page, y)
+	local P = ns.Profiles
+	Label(page, "Profile for this character", y)
+	local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+	dd:SetPoint("TOPLEFT", CONTROL_X, y - 2)
+	dd:SetWidth(250)
+	if dd.SetupMenu then
+		dd:SetupMenu(function(_, root)
+			for _, name in ipairs(P.List()) do
+				root:CreateRadio(name, function() return P.Current() == name end, function() P.Use(name) end, name)
+			end
+		end)
+	end
+	local buttons = {
+		{ "New", function() AskName("Name for the new profile (a copy of the current one):", function(name)
+			if not P.New(name) then ns.Print("a profile called " .. name .. " already exists.") end
+		end) end },
+		{ "Delete", function()
+			local name = P.Current()
+			if name == "Default" then ns.Print("Default can't be deleted.") return end
+			P.Delete(name)
+		end },
+		{ "Export", function() TextWindow("Export: copy this text (Ctrl+C)", P.Export()) end },
+		{ "Import", function() TextWindow("Import: paste a profile string", "", function(text)
+			return P.Import(text, "Imported")
+		end) end },
+	}
+	for i, b in ipairs(buttons) do
+		local btn = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+		btn:SetSize(80, 22)
+		btn:SetPoint("TOPLEFT", 12 + (i - 1) * 86, y - ROW_H - 2)
+		btn:SetText(b[1])
+		btn:SetScript("OnClick", b[2])
+	end
+	return { path = "profile", widget = dd, Refresh = function() if dd.GenerateMenu then dd:GenerateMenu() end end }
+end
+
+function Options.OnProfileChanged()
+	Options.RefreshControls()
+	Options.UpdatePreview()
+end
+
 function Options.RefreshControls()
 	for _, control in ipairs(Options.controls) do pcall(control.Refresh) end
 end
@@ -382,7 +514,7 @@ local function SelectTab(key)
 		end
 	end
 	window.current = key
-	pcall(function() ns.db.optionsTab = key end)
+	pcall(function() ns.state.optionsTab = key end)
 	Options.UpdatePreview()
 end
 Options.SelectTab = SelectTab
@@ -551,6 +683,13 @@ local function DrawPlate(p, sample, tabKey)
 	if isTotem and db.totems.colorBar then r, g, b = 0.55, 0.75, 0.55 end
 	p.bar:SetStatusBarColor(r, g, b)
 	p.bar:SetShown(not (asName and f.hideBars))
+	if not p.htext then
+		p.htext = p.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		p.htext:SetPoint("RIGHT", p.bar, "RIGHT", -3, 0)
+	end
+	local ht = ({ percent = "72%", value = "432 K", both = "432 K  72%" })[s.healthText]
+	p.htext:SetText(ht or "")
+	p.htext:SetShown(ht ~= nil)
 
 	-- Name
 	local font = ns.Style.FontPath(s.font) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
@@ -559,6 +698,10 @@ local function DrawPlate(p, sample, tabKey)
 	ns.Style.SetShadow(p.name, s.shadow)
 	p.name:SetText(isTotem and "Totem" or sample.name)
 	local color = sample.friendly and s.friendlyClassNames and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
+	if not sample.friendly and not isTotem then
+		if s.enemyNameColor == "class" then color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
+		elseif s.enemyNameColor == "blizzard" then color = { r = 1, g = 0.25, b = 0.2 } end
+	end
 	if color then p.name:SetTextColor(color.r, color.g, color.b) else p.name:SetTextColor(1, 1, 1) end
 	p.name:ClearAllPoints()
 	p.name:SetWidth(0)
@@ -622,7 +765,7 @@ function Options.Open()
 		end
 	end
 	window:Show()
-	SelectTab(window.current or (ns.db and ns.db.optionsTab) or "general")
+	SelectTab(window.current or (ns.state and ns.state.optionsTab) or "general")
 	return true
 end
 

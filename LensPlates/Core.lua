@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.2.0"
+ns.version = "0.2.1"
 
 local issecret = issecretvalue or function() return false end
 
@@ -105,7 +105,7 @@ ns.defaults = {
 		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false,
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
@@ -121,6 +121,10 @@ ns.defaults = {
 		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 0, outline = "OUTLINE", shadow = false,
 		nameAbove = true, nameAlign = "CENTER", nameY = 2, nameWidth = 0,
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
+		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
+		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
+		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
+		castHeight = 0, hideCastIcon = false,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -140,11 +144,174 @@ local function Merge(target, defaults)
 	end
 end
 
-function ns.ResetSettings()
-	wipe(LensPlatesDB)
-	Merge(LensPlatesDB, ns.defaults)
-	ns.db = LensPlatesDB
+-- Settings live in profiles. ns.state is the account-wide saved table (profiles, which
+-- character uses which, saved Blizzard settings, errors); ns.db is the active profile.
+local function CharKey()
+	local name = UnitName and UnitName("player") or "?"
+	local realm = GetRealmName and GetRealmName() or "?"
+	return tostring(name) .. "-" .. tostring(realm)
+end
+
+local Profiles = {}
+ns.Profiles = Profiles
+
+function Profiles.List()
+	local list = {}
+	for name in pairs(ns.state.profiles) do list[#list + 1] = name end
+	table.sort(list)
+	return list
+end
+
+function Profiles.Current()
+	return ns.state.chars[CharKey()] or "Default"
+end
+
+local function Activate(name)
+	ns.state.profiles[name] = ns.state.profiles[name] or {}
+	Merge(ns.state.profiles[name], ns.defaults)
+	ns.state.chars[CharKey()] = name
+	ns.db = ns.state.profiles[name]
+end
+
+function Profiles.Use(name)
+	if not name or name == "" then return end
+	Activate(name)
+	ns.UpdateCVars()
 	ns.RefreshAll()
+	if ns.Options and ns.Options.OnProfileChanged then ns.Options.OnProfileChanged() end
+end
+
+local function Copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for k, v in pairs(value) do out[k] = Copy(v) end
+	return out
+end
+
+-- New profile, copied from the current one.
+function Profiles.New(name)
+	if not name or name == "" or ns.state.profiles[name] then return false end
+	ns.state.profiles[name] = Copy(ns.db)
+	Profiles.Use(name)
+	return true
+end
+
+function Profiles.Delete(name)
+	if name == "Default" or not ns.state.profiles[name] then return false end
+	ns.state.profiles[name] = nil
+	for char, used in pairs(ns.state.chars) do
+		if used == name then ns.state.chars[char] = "Default" end
+	end
+	Profiles.Use(Profiles.Current())
+	return true
+end
+
+-- Export/import as text. Only keys and value types Lens Plates knows are read back.
+local function Serialize(t)
+	local keys = {}
+	for k in pairs(t) do if type(k) == "string" then keys[#keys + 1] = k end end
+	table.sort(keys)
+	local parts = {}
+	for _, k in ipairs(keys) do
+		local v, out = t[k], nil
+		if type(v) == "table" then out = Serialize(v)
+		elseif type(v) == "string" then out = '"' .. v:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+		elseif type(v) == "number" or type(v) == "boolean" then out = tostring(v) end
+		if out then parts[#parts + 1] = k .. "=" .. out end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function Parse(text)
+	local pos = 1
+	local function Skip() pos = text:find("[^%s]", pos) or #text + 1 end
+	local Value
+	local function Table()
+		local out = {}
+		pos = pos + 1
+		Skip()
+		if text:sub(pos, pos) == "}" then pos = pos + 1 return out end
+		while true do
+			Skip()
+			local key = text:match("^[%w_]+", pos)
+			if not key then error("bad key at " .. pos) end
+			pos = pos + #key
+			Skip()
+			if text:sub(pos, pos) ~= "=" then error("expected = at " .. pos) end
+			pos = pos + 1
+			Skip()
+			out[key] = Value()
+			Skip()
+			local c = text:sub(pos, pos)
+			pos = pos + 1
+			if c == "}" then return out end
+			if c ~= "," then error("expected , at " .. pos) end
+		end
+	end
+	function Value()
+		local c = text:sub(pos, pos)
+		if c == "{" then return Table() end
+		if c == '"' then
+			local buf, i = {}, pos + 1
+			while i <= #text do
+				local ch = text:sub(i, i)
+				if ch == "\\" then buf[#buf + 1] = text:sub(i + 1, i + 1) i = i + 2
+				elseif ch == '"' then pos = i + 1 return table.concat(buf)
+				else buf[#buf + 1] = ch i = i + 1 end
+			end
+			error("unclosed string")
+		end
+		local word = text:match("^[%w%.%-]+", pos)
+		if not word then error("bad value at " .. pos) end
+		pos = pos + #word
+		if word == "true" then return true end
+		if word == "false" then return false end
+		local n = tonumber(word)
+		if n == nil then error("bad value " .. word) end
+		return n
+	end
+	Skip()
+	if text:sub(pos, pos) ~= "{" then error("not a Lens Plates profile") end
+	return Table()
+end
+
+-- Copies only what matches the defaults' shape, so a bad string can't break settings.
+local function Filter(source, shape)
+	local out = {}
+	for k, def in pairs(shape) do
+		local v = source[k]
+		if type(def) == "table" then
+			out[k] = Filter(type(v) == "table" and v or {}, def)
+		elseif type(v) == type(def) then
+			out[k] = v
+		end
+	end
+	return out
+end
+
+local EXPORT_PREFIX = "LensPlates1:"
+
+function Profiles.Export()
+	return EXPORT_PREFIX .. Serialize(Filter(ns.db, ns.defaults))
+end
+
+function Profiles.Import(text, name)
+	if type(text) ~= "string" then return false, "nothing to import" end
+	text = text:gsub("^%s+", ""):gsub("%s+$", "")
+	if text:sub(1, #EXPORT_PREFIX) ~= EXPORT_PREFIX then return false, "not a Lens Plates profile string" end
+	local ok, data = pcall(Parse, text:sub(#EXPORT_PREFIX + 1))
+	if not ok then return false, tostring(data) end
+	name = (name and name ~= "") and name or "Imported"
+	local base, n = name, 2
+	while ns.state.profiles[name] do name = base .. " " .. n n = n + 1 end
+	ns.state.profiles[name] = Filter(data, ns.defaults)
+	Profiles.Use(name)
+	return true, name
+end
+
+function ns.ResetSettings()
+	ns.state.profiles[Profiles.Current()] = {}
+	Profiles.Use(Profiles.Current())
 end
 
 function ns.Print(msg)
@@ -168,7 +335,7 @@ end
 
 function ns.ApplyCVars()
 	if InCombatLockdown() or not ns.db then return end
-	local db = ns.db
+	local db = ns.state
 	db.savedCVars = db.savedCVars or {}
 	local wanted = {}
 	for _, values in pairs(cvarWants) do
@@ -251,7 +418,7 @@ end
 function ns.LogError(where, err)
 	err = (where or "?") .. ": " .. tostring(err)
 	if ns.debug then ns.Print("error in " .. err) end
-	local db = ns.db
+	local db = ns.state
 	if not db then return end
 	db.errors = db.errors or {}
 	for _, seen in ipairs(db.errors) do if seen == err then return end end
@@ -344,8 +511,17 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			if LensPlatesDB.icons and LensPlatesDB.icons.roles then LensPlatesDB.icons.roles.HEALER = true end
 			LensPlatesDB.migrated020 = true
 		end
-		Merge(LensPlatesDB, ns.defaults)
-		ns.db = LensPlatesDB
+		-- 0.2.1: settings move into profiles; what was there becomes "Default".
+		if not LensPlatesDB.profiles then
+			local default = {}
+			for key in pairs(ns.defaults) do
+				if LensPlatesDB[key] ~= nil then default[key] = LensPlatesDB[key] LensPlatesDB[key] = nil end
+			end
+			LensPlatesDB.profiles = { Default = default }
+		end
+		LensPlatesDB.chars = LensPlatesDB.chars or {}
+		ns.state = LensPlatesDB
+		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
@@ -390,7 +566,7 @@ SlashCmdList.LENSPLATES = function(msg)
 	elseif msg == "name" then
 		if ns.Style and ns.Style.Diagnose then ns.Style.Diagnose() end
 	elseif msg == "errors" then
-		local list = ns.db.errors or {}
+		local list = ns.state.errors or {}
 		if #list == 0 then ns.Print("no errors recorded.") end
 		for i, e in ipairs(list) do ns.Print(i .. ". " .. e) end
 	elseif msg == "cvars" then
@@ -403,7 +579,7 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 	elseif msg == "reset" then
 		ns.ResetSettings()
-		ns.Print("settings reset to defaults.")
+		ns.Print("profile " .. ns.Profiles.Current() .. " reset to defaults.")
 	else
 		if ns.Options and ns.Options.Open() then return end
 		ns.Print("/lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")

@@ -6,8 +6,12 @@ local function fire(e, a) handler(core, e, a) end
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
 
+LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, savedCVars = {} } -- a 0.1.x save
 fire("ADDON_LOADED", "LensPlates")
-check(LensPlatesDB.icons.enabled == true, "defaults loaded")
+check(LensPlatesDB.profiles.Default.icons.size == 33 and LensPlatesDB.icons == nil, "old settings moved into the Default profile")
+check(ns.db == LensPlatesDB.profiles.Default and ns.db.friends.nameSize == 20, "Default active, old migrations still apply")
+ns.db.icons.size = 26
+check(ns.db.icons.enabled == true, "defaults loaded")
 
 -- Arena: names readable, arena tokens readable by name, enemy class hidden, spec hidden.
 WORLD.instance, WORLD.resting = "arena", false
@@ -28,7 +32,7 @@ local p1, p2, p3, p4 = PLATES.nameplate1, PLATES.nameplate2, PLATES.nameplate3, 
 check(p1.lensHolder.number.shown and p1.lensHolder.number.text == "2", "arena number 2 on matched enemy plate")
 check(p1.UnitFrame.name.alpha == 0, "name replaced by arena number")
 check(p1.lensHolder.icon.shown and p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena icon falls back to Blizzard-drawn spec when class is hidden")
-LensPlatesDB.icons.enemyKind = "spec"; ns.RefreshAll()
+ns.db.icons.enemyKind = "spec"; ns.RefreshAll()
 check(p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena spec drawn by Blizzard helper")
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):find("Healer"), "friendly healer icon")
 check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
@@ -39,10 +43,10 @@ check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nam
 check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
 -- Turning features off hides them.
-LensPlatesDB.arena.enabled = false; LensPlatesDB.healer.enabled = false; ns.RefreshAll()
+ns.db.arena.enabled = false; ns.db.healer.enabled = false; ns.RefreshAll()
 check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
-LensPlatesDB.arena.enabled = true; LensPlatesDB.healer.enabled = true
+ns.db.arena.enabled = true; ns.db.healer.enabled = true
 
 -- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
 WORLD.instance = "pvp"
@@ -80,21 +84,21 @@ fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
 local p4c = PLATES.nameplate4
 check(p4c.UnitFrame.healthBar.alpha == 0, "other-faction player's health bar hidden")
 check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
-LensPlatesDB.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
+ns.db.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 1, "friends off brings the bar back")
 check(C_CVar.GetCVar("nameplateShowEnemies") == "0", "friends off restores the enemy plate setting")
-LensPlatesDB.friends.enabled = true; ns.UpdateCVars(); ns.RefreshAll()
+ns.db.friends.enabled = true; ns.UpdateCVars(); ns.RefreshAll()
 -- If the name lives inside the bar, hiding the bar would hide the player: leave it.
 p4c.UnitFrame.name.parent = p4c.UnitFrame.healthBar
 ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 1, "bar that holds the name is never hidden")
-LensPlatesDB.style.alwaysShow = false; LensPlatesDB.friends.enabled = false; ns.UpdateCVars()
+ns.db.style.alwaysShow = false; ns.db.friends.enabled = false; ns.UpdateCVars()
 check(C_CVar.GetCVar("nameplateShowAll") == "0", "Always show off restores the player's setting")
-LensPlatesDB.style.alwaysShow = true; LensPlatesDB.friends.enabled = true; ns.UpdateCVars()
+ns.db.style.alwaysShow = true; ns.db.friends.enabled = true; ns.UpdateCVars()
 WORLD.units.nameplate4 = nil
 
 -- Strangers in a city: role from the tooltip spec line.
-LensPlatesDB.icons.where = "always"; LensPlatesDB.icons.friendlyKind = "role"
+ns.db.icons.where = "always"; ns.db.icons.friendlyKind = "role"
 WORLD.units.nameplate5 = { player = true, friend = true, name = "Shadowguy", class = "PRIEST", classID = 5, tipSpec = "Shadow Priest" }
 WORLD.units.nameplate6 = { player = true, friend = true, name = "Holyguy", class = "PRIEST", classID = 5, tipSpec = "Holy Priest" }
 WORLD.units.nameplate7 = { player = true, friend = true, name = "Nospec", class = "PRIEST", classID = 5 }
@@ -102,23 +106,23 @@ for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_P
 check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
 check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):find("Healer"), "city stranger: healer role from tooltip spec")
 check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
-LensPlatesDB.icons.roles.DAMAGER = false; LensPlatesDB.icons.roleFallback = false; ns.RefreshAll()
+ns.db.icons.roles.DAMAGER = false; ns.db.icons.roleFallback = false; ns.RefreshAll()
 check(not PLATES.nameplate5.lensHolder.icon.shown, "healers only: DPS icon hidden")
 check(PLATES.nameplate6.lensHolder.icon.shown, "healers only: healer icon still shown")
 check(not PLATES.nameplate7.lensHolder.icon.shown, "healers only: unknown role shows nothing when fallback is off")
-LensPlatesDB.icons.roles.DAMAGER = true; LensPlatesDB.icons.roleFallback = true
+ns.db.icons.roles.DAMAGER = true; ns.db.icons.roleFallback = true
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do WORLD.units[u] = nil end
-LensPlatesDB.icons.where = "pvp"; LensPlatesDB.icons.friendlyKind = "class"
+ns.db.icons.where = "pvp"; ns.db.icons.friendlyKind = "class"
 
 -- Fonts: chosen face and shadow on names, back to Blizzard's when style is off.
 WORLD.units.nameplate5 = { player = true, friend = true, name = "Fonty", class = "MAGE" }
 fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
-LensPlatesDB.style.font = "arialn"; LensPlatesDB.style.shadow = true; ns.RefreshAll()
+ns.db.style.font = "arialn"; ns.db.style.shadow = true; ns.RefreshAll()
 local nm = PLATES.nameplate5.UnitFrame.name
 check(nm.font and nm.font[1]:find("ARIALN") and nm.shadow and nm.shadow[1] == 1, "font face and shadow applied to names")
-LensPlatesDB.style.enabled = false; ns.RefreshAll()
+ns.db.style.enabled = false; ns.RefreshAll()
 check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores font and shadow")
-LensPlatesDB.style.enabled = true; LensPlatesDB.style.font = "blizzard"; LensPlatesDB.style.shadow = false
+ns.db.style.enabled = true; ns.db.style.font = "blizzard"; ns.db.style.shadow = false
 WORLD.units.nameplate5 = nil
 
 -- Names above the bar on enemy/NPC plates, survive Blizzard re-anchoring, restore when off.
@@ -126,13 +130,13 @@ WORLD.units.nameplate5 = { name = "Training Dummy" }
 fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
 local dn = PLATES.nameplate5.UnitFrame.name
 check(dn.points[1] and dn.points[1][1] == "BOTTOM" and dn.points[1][3] == "TOP", "name sits above the bar, centred")
-LensPlatesDB.style.nameAlign = "LEFT"; ns.RefreshAll()
+ns.db.style.nameAlign = "LEFT"; ns.RefreshAll()
 check(dn.points[1][1] == "BOTTOMLEFT" and dn.justify == "LEFT", "name aligned left")
 dn:ClearAllPoints(); dn:SetPoint("CENTER", PLATES.nameplate5.UnitFrame.healthBar, "CENTER")
 check(dn.points[1][1] == "BOTTOMLEFT", "Blizzard re-anchor is undone")
-LensPlatesDB.style.nameAbove = false; ns.RefreshAll()
+ns.db.style.nameAbove = false; ns.RefreshAll()
 check(dn.points[1] == nil or dn.points[1][1] ~= "BOTTOMLEFT", "name above off gives the name back")
-LensPlatesDB.style.nameAbove = true; LensPlatesDB.style.nameAlign = "CENTER"
+ns.db.style.nameAbove = true; ns.db.style.nameAlign = "CENTER"
 WORLD.units.nameplate5 = nil
 
 -- Personal resource display: never touched.
@@ -148,6 +152,46 @@ check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city"
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 SlashCmdList.LENSPLATES("test")
 
+-- New options: NPC name size, NPC names only on target, CVar-backed options, health text bits.
+local bits = {}
+C_CVar.SetCVarBitfield = function(n, i, v) bits[n .. i] = v end
+C_CVar.GetCVarBitfield = function(n, i) return bits[n .. i] or false end
+WORLD.units.nameplate8 = { name = "Dummy" }
+fire("NAME_PLATE_UNIT_ADDED", "nameplate8")
+ns.db.style.npcNameSize = 9; ns.db.style.hideNpcNames = true
+ns.db.style.targetScale = 150; ns.db.style.hideFriendlyNpcs = true; ns.db.style.healthText = "percent"
+ns.UpdateCVars(); ns.RefreshAll()
+local dn8 = PLATES.nameplate8.UnitFrame.name
+check(dn8.font and dn8.font[2] == 9, "NPC name size applies")
+check(dn8.alpha == 0, "NPC name hidden when not targeted")
+check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50" and C_CVar.GetCVar("nameplateShowFriendlyNpcs") == "0", "target size and friendly NPC CVars set")
+check(bits["nameplateInfoDisplay1"] == true and bits["nameplateInfoDisplay2"] == false, "health text percent only")
+ns.db.style.npcNameSize = 0; ns.db.style.hideNpcNames = false
+ns.db.style.targetScale = 0; ns.db.style.hideFriendlyNpcs = false; ns.db.style.healthText = "blizzard"
+ns.UpdateCVars(); ns.RefreshAll()
+check(dn8.alpha == 1 and bits["nameplateInfoDisplay1"] == false and CVARS.nameplateShowFriendlyNpcs ~= "0", "options off restore names, bits and CVars")
+WORLD.units.nameplate8 = nil
+
+-- Profiles: new copies the current one, switching changes ns.db, export/import round-trips,
+-- bad strings are refused, delete falls back to Default.
+local P = ns.Profiles
+ns.db.arena.size = 23
+check(P.New("Arena") and P.Current() == "Arena" and ns.db.arena.size == 23, "new profile copies current settings")
+ns.db.arena.size = 30
+P.Use("Default")
+check(ns.db.arena.size == 23, "switching profile switches settings")
+P.Use("Arena")
+local str = P.Export()
+check(str:find("^LensPlates1:{") ~= nil, "export string")
+local ok, name = P.Import(str, "Arena")
+check(ok and name == "Arena 2" and ns.db.arena.size == 30 and P.Current() == "Arena 2", "import round-trips into a new profile")
+check(not P.Import("LensPlates1:{arena={size=os.exit()}}"), "code in an import string is refused")
+check(not P.Import("hello"), "non-profile string refused")
+local ok2 = P.Import('LensPlates1:{arena={size="big",mode="prefix"},bogus=1}', "Weird")
+check(ok2 and ns.db.arena.size == ns.defaults.arena.size and ns.db.arena.mode == "prefix" and ns.db.bogus == nil, "wrong types and unknown keys are dropped")
+P.Delete("Weird"); P.Delete("Arena 2"); P.Delete("Arena")
+check(P.Current() == "Default" and #P.List() == 1, "deleting falls back to Default")
+
 -- Options window: builds, every row becomes a control, settings write by path, tabs reset.
 MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChanged = 1 } }
 UISpecialFrames = {}
@@ -155,16 +199,16 @@ ns.Options.Build()
 check(ns.Options.Open() == true, "options window opens")
 local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
-  for _, row in ipairs(tab.rows) do if row[1] then rows = rows + 1 end end
+  for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
 end
 check(#ns.Options.controls == rows and rows > 50, "every option row has a working control (" .. rows .. ")")
 ns.Options.SetValue("icons.roles.TANK", false)
-check(LensPlatesDB.icons.roles.TANK == false, "nested setting writes")
+check(ns.db.icons.roles.TANK == false, "nested setting writes")
 ns.Options.SetValue("style.nameSize", 18)
 for _, tab in ipairs(ns.Options.TABS) do if tab.key == "names" then ns.Options.ResetTab(tab) end end
-check(LensPlatesDB.style.nameSize == 0 and LensPlatesDB.icons.roles.TANK == false, "reset only touches its own tab")
+check(ns.db.style.nameSize == 0 and ns.db.icons.roles.TANK == false, "reset only touches its own tab")
 for _, tab in ipairs(ns.Options.TABS) do ns.Options.SelectTab(tab.key) end
-check(#(LensPlatesDB.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((LensPlatesDB.errors or {})[1]))
+check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("icons.roles.TANK", true)
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

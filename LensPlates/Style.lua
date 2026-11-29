@@ -175,6 +175,36 @@ local function SetBarHeight(uf, height)
 	end
 end
 
+local function SetCastBar(uf, height, hideIcon)
+	local bar = uf.CastBarsContainer and uf.CastBarsContainer.castBar
+	if not bar then return end
+	bar.lensHeight = (height and height > 0) and height or nil
+	if not bar.lensHeightHooked then
+		bar.lensHeightHooked = true
+		hooksecurefunc(bar, "SetHeight", function(self)
+			if self.lensHeight and not self.lensSizing then
+				self.lensSizing = true
+				self:SetHeight(self.lensHeight)
+				self.lensSizing = nil
+			end
+		end)
+	end
+	if bar.lensHeight then
+		bar.lensSizing = true
+		bar:SetHeight(bar.lensHeight)
+		bar.lensSizing = nil
+	end
+	if bar.Icon then
+		if hideIcon then
+			bar.Icon:SetAlpha(0)
+			bar.lensIconHidden = true
+		elseif bar.lensIconHidden then
+			bar.Icon:SetAlpha(1)
+			bar.lensIconHidden = nil
+		end
+	end
+end
+
 function Style.ApplyWidth()
 	local s = ns.db.style
 	local width = s.enabled and s.plateWidth or 0
@@ -217,10 +247,12 @@ function Style.Diagnose()
 		name:SetPoint("BOTTOM", container, "TOP", 0, 2)
 	end)
 	P("test move above bar: " .. (good and "ok" or ("error " .. tostring(err))))
-	local list = ns.db.errors or {}
+	local list = ns.state.errors or {}
 	for i = 1, math.min(3, #list) do P("recent error: " .. list[i]) end
 	ns.RefreshAll()
 end
+
+local WHITE = { r = 1, g = 1, b = 1 }
 
 local function ColorName(name)
 	local color = name.lensColor
@@ -259,6 +291,11 @@ function Style.Apply(plate, unit, info)
 		if not ok then ns.LogError("Style bar height", err) end
 	end
 
+	do
+		local ok, err = pcall(SetCastBar, uf, s.castHeight, s.hideCastIcon)
+		if not ok then ns.LogError("Style cast bar", err) end
+	end
+
 	local f = ns.db.friends
 	-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
 	local ally = info.isPlayer and not info.isEnemy
@@ -267,6 +304,8 @@ function Style.Apply(plate, unit, info)
 
 	if name then
 		local friendSize = asName and f.nameSize
+		-- NPCs can have their own size; 0 follows the enemy name size.
+		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(s.font)
 		if face or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
@@ -284,7 +323,24 @@ function Style.Apply(plate, unit, info)
 		if not ok then ns.LogError("Style name place", err) end
 		local color = s.friendlyClassNames and ally and info.class
 			and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+		if info.isPlayer and info.isEnemy then
+			if s.enemyNameColor == "class" and info.class then
+				color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+			elseif s.enemyNameColor == "white" then
+				color = WHITE
+			end
+		end
 		name.lensColor = color or nil
+		-- NPC names only on your target.
+		local hideName = s.hideNpcNames and not info.isPlayer
+			and not ns.Readable(ns.Call(UnitIsUnit, unit, "target"), "boolean")
+		if hideName then
+			name:SetAlpha(0)
+			name.lensNpcHidden = true
+		elseif name.lensNpcHidden then
+			name:SetAlpha(1)
+			name.lensNpcHidden = nil
+		end
 		if color then
 			if not name.lensHooked then
 				name.lensHooked = true
@@ -302,6 +358,11 @@ function Style.Clear(plate)
 	if not uf then return end
 	SetBarHidden(plate, false)
 	if uf.HealthBarsContainer then pcall(SetBarHeight, uf, 0) end
+	pcall(SetCastBar, uf, 0, false)
+	if uf.name and uf.name.lensNpcHidden then
+		uf.name:SetAlpha(1)
+		uf.name.lensNpcHidden = nil
+	end
 	if uf.name then
 		uf.name.lensColor = nil
 		local original = uf.name.lensOriginalFont
@@ -340,9 +401,41 @@ function Style.UpdateCVars()
 		-- Blizzard fades plates to 60% with distance and 40% behind walls, and shrinks them to 80%.
 		if s.fullAlpha then want.nameplateMinAlpha = "1" want.nameplateOccludedAlphaMult = "1" end
 		if s.fullScale then want.nameplateMinScale = "1" end
+		if (s.targetScale or 0) > 0 then want.nameplateSelectedScale = string.format("%.2f", s.targetScale / 100) end
+		if (s.nonTargetAlpha or 0) > 0 then want.nameplateNotSelectedAlpha = string.format("%.2f", s.nonTargetAlpha / 100) end
+		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
+		if s.enemyClassBars then want.nameplateShowClassColor = "1" end
+		if s.friendlyClassBars then want.nameplateShowFriendlyClassColor = "1" end
 		if not next(want) then want = nil end
 	end
 	ns.WantCVars("style", want)
+	Style.ApplyHealthText()
+end
+
+-- Health text is a bitfield setting (percent and value bits). Originals are kept and
+-- put back when the option returns to Blizzard's.
+local HEALTH_BITS = { percent = 1, value = 2 }
+local HEALTH_MODES = { none = {}, percent = { percent = true }, value = { value = true }, both = { percent = true, value = true } }
+
+function Style.ApplyHealthText()
+	if InCombatLockdown() or not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
+	local db, s = ns.state, ns.db.style
+	db.savedBits = db.savedBits or {}
+	local mode = s.enabled and HEALTH_MODES[s.healthText]
+	local enum = Enum and Enum.NamePlateInfoDisplay
+	for key, fallback in pairs(HEALTH_BITS) do
+		local index = enum and enum[key == "percent" and "CurrentHealthPercent" or "CurrentHealthValue"] or fallback
+		local saveKey = "nameplateInfoDisplay." .. index
+		if mode then
+			if db.savedBits[saveKey] == nil then
+				db.savedBits[saveKey] = ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateInfoDisplay", index), "boolean") or false
+			end
+			pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, mode[key] == true)
+		elseif db.savedBits[saveKey] ~= nil then
+			pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, db.savedBits[saveKey])
+			db.savedBits[saveKey] = nil
+		end
+	end
 end
 
 ns.RegisterModule(Style)

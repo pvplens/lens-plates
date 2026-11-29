@@ -84,6 +84,14 @@ local function Holder(plate)
 	plate.lensHolder = h
 
 	local icon = CreateFrame("Frame", nil, h)
+	icon.glow = icon:CreateTexture(nil, "BACKGROUND", nil, -2)
+	icon.glow:SetColorTexture(0.25, 1, 0.45, 0.55)
+	icon.glow:SetPoint("CENTER")
+	icon.glowMask = icon:CreateMaskTexture()
+	icon.glowMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	icon.glowMask:SetAllPoints(icon.glow)
+	icon.glow:AddMaskTexture(icon.glowMask)
+	icon.glow:Hide()
 	icon.border = icon:CreateTexture(nil, "BACKGROUND")
 	icon.border:SetColorTexture(0, 0, 0, 1)
 	icon.tex = icon:CreateTexture(nil, "ARTWORK")
@@ -266,6 +274,14 @@ function Icons.Apply(plate, unit, info)
 		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
 	end
 	icon:SetShown(shown)
+	-- Optional green glow behind healer crosses.
+	local glow = shown and ns.db.healer.glow and info.role == "HEALER" and icon.tex:GetAtlas() ~= nil
+		and tostring(icon.tex:GetAtlas()):find("Healer") ~= nil
+	if glow then
+		local w = icon:GetWidth() or 26
+		icon.glow:SetSize(w + 12, w + 12)
+	end
+	icon.glow:SetShown(glow and true or false)
 	ShowArenaNumber(h, plate, info)
 end
 
