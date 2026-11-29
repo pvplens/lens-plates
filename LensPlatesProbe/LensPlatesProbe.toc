@@ -1,0 +1,8 @@
+## Interface: 120105, 120107
+## Title: Lens Plates Probe
+## Notes: Phase 0 test for Lens Plates. Records which nameplate data the game gives addons in each context. /lpp for a summary.
+## Author: PVP Lens
+## Version: 0.1.0
+## SavedVariables: LensPlatesProbeDB
+
+Probe.lua
