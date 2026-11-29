@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.2.2"
+ns.version = "0.2.3"
 
 local issecret = issecretvalue or function() return false end
 
@@ -124,7 +124,7 @@ ns.defaults = {
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
-		castHeight = 0, hideCastIcon = false, hideGhosts = true,
+		castHeight = 0, hideCastIcon = false, hideGhosts = false, hideAllyRealm = true,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -390,7 +390,9 @@ end
 function ns.Anchor(plate)
 	local uf = plate.UnitFrame
 	local bar = ns.HealthBar(plate)
-	if bar and bar:IsVisible() and (bar:GetAlpha() or 1) > 0 then return bar end
+	-- The container, not the bar inside it: Blizzard hides the bar itself on name-only plates,
+	-- and anything anchored inside a hidden frame stops following the plate.
+	if bar and bar:IsVisible() and (bar:GetAlpha() or 1) > 0 then return (uf and uf.HealthBarsContainer) or bar end
 	if uf and uf.name and uf.name:IsVisible() then return uf.name end
 	return uf or plate
 end
@@ -520,6 +522,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				if LensPlatesDB[key] ~= nil then default[key] = LensPlatesDB[key] LensPlatesDB[key] = nil end
 			end
 			LensPlatesDB.profiles = { Default = default }
+		end
+		-- 0.2.3: "hide dead players" was shipped on as a fix for floating names, which it
+		-- wasn't (that was the name anchor); it is an opt-in option now.
+		if not LensPlatesDB.migrated023 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				if type(profile) == "table" and type(profile.style) == "table" then profile.style.hideGhosts = false end
+			end
+			LensPlatesDB.migrated023 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB

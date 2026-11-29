@@ -139,9 +139,34 @@ check(dn.points[1] == nil or dn.points[1][1] ~= "BOTTOMLEFT", "name above off gi
 ns.db.style.nameAbove = true; ns.db.style.nameAlign = "CENTER"
 WORLD.units.nameplate5 = nil
 
+-- A plate that had its name moved above the bar, reused for a name-only ally: Blizzard hides
+-- the health bar there, so the name must not stay anchored to anything inside it.
+WORLD.units.nameplate11 = { name = "Training Dummy" }
+do
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate11")
+  local uf = p.UnitFrame
+  uf.HealthBarsContainer = CreateFrame("Frame")
+  uf.HealthBarsContainer.healthBar = uf.healthBar
+  uf.healthBar.Text = uf.HealthBarsContainer:CreateFontString()
+  uf.healthBar.GetParent = function() return uf.HealthBarsContainer end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate11")
+  check(uf.name.points[1] and uf.name.points[1][2] == uf.HealthBarsContainer, "name above anchors to the bar container")
+  uf.showOnly = true
+  uf.IsShowOnlyName = function(self) return self.showOnly end
+  uf.healthBar:Hide()
+  WORLD.units.nameplate11 = { player = true, friend = true, name = "Nightus", class = "MONK" }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate11")
+  local inside = false
+  for _, pt in ipairs(uf.name.points) do
+    if pt[2] == uf.healthBar or pt[2] == uf.healthBar.Text then inside = true end
+  end
+  check(#uf.name.points > 0 and not inside, "name-only plate: name not anchored inside the hidden bar")
+  WORLD.units.nameplate11 = nil
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
-ns.db.healer.where = "always"
+ns.db.healer.where = "always"; ns.db.style.hideGhosts = true
 fire("NAME_PLATE_UNIT_ADDED", "nameplate10")
 check(PLATES.nameplate10.UnitFrame.name.alpha == 0 and not PLATES.nameplate10.lensHolder.icon.shown, "ghost's name and icon hidden")
 WORLD.units.nameplate10.ghost = false; ns.RefreshUnit("nameplate10")

@@ -88,7 +88,7 @@ Options.TABS = {
 		key = "names", name = "Names",
 		owns = { "style.font", "style.outline", "style.shadow", "style.nameAbove", "style.nameAlign", "style.nameY",
 			"style.nameWidth", "style.nameSize", "friends.nameSize", "style.friendlyClassNames",
-			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames" },
+			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm" },
 		rows = {
 			{ header = "Font" },
 			{ "style.font", "Font", "Lens tight and tighter have narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers.", choices = Fonts },
@@ -101,6 +101,7 @@ Options.TABS = {
 			{ "style.friendlyClassNames", "Class colour ally names" },
 			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: arena, battleground scoreboard, and players you can read.", choices = NAME_COLORS },
 			{ "style.hideNpcNames", "NPC names only on your target", "Hides NPC names except on your current target." },
+			{ "style.hideAllyRealm", "Hide realm on ally names", "Shows \"Gronckowski\" instead of \"Gronckowski-Silvermoon\" on players on your side." },
 			{ header = "Position on plates with a bar" },
 			{ "style.nameAbove", "Name above the health bar", "Off: Blizzard's own place. Name-only plates always keep their place." },
 			{ "style.nameAlign", "Alignment", nil, choices = ALIGNS },

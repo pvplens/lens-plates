@@ -89,6 +89,41 @@ local function PlaceName(name)
 	name.lensPlacing = nil
 end
 
+-- Put the name back the way Blizzard's UpdateAnchors draws it. Anchor only to the bar
+-- container, which is always shown: on name-only plates Blizzard hides the health bar, and a
+-- name anchored to anything inside a hidden frame stops following the plate and is left
+-- behind on screen.
+local INSIDE = 1
+local function RestoreName(uf, fallback)
+	local name = uf.name
+	local container = uf.HealthBarsContainer or fallback
+	if not (name and container) then return end
+	local opts = NamePlateSetupOptions
+	local style = opts and opts.unitNameAnchorStyle or INSIDE
+	local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
+	local bar = container.healthBar
+	local text = bar and bar.IsShown and bar:IsShown() and bar.Text
+	name.lensPlacing = true
+	name:ClearAllPoints()
+	if style == INSIDE then
+		name:SetPoint("LEFT", container, "LEFT", 4, 0)
+		if text and not onlyName then
+			name:SetPoint("RIGHT", text, "LEFT", -2, 0)
+		else
+			name:SetPoint("RIGHT", container, "RIGHT", -4, 0)
+		end
+		if name.SetJustifyH then name:SetJustifyH((onlyName and "CENTER") or "LEFT") end
+	elseif onlyName then
+		name:SetPoint("BOTTOMLEFT", container, "TOPLEFT", 4, 2)
+		name:SetPoint("BOTTOMRIGHT", container, "TOPRIGHT", -4, 2)
+		if name.SetJustifyH then name:SetJustifyH("CENTER") end
+	else
+		name:SetPoint("BOTTOM", container, "TOP", 0, (opts and opts.healthBarToNameAboveSpacing) or 2)
+		if name.SetJustifyH then name:SetJustifyH("CENTER") end
+	end
+	name.lensPlacing = nil
+end
+
 local function SetNamePlace(uf, bar, s)
 	local name = uf.name
 	if bar then
@@ -100,17 +135,9 @@ local function SetNamePlace(uf, bar, s)
 		end
 		PlaceName(name)
 	elseif name.lensPlace then
-		-- Back inside the bar the way Blizzard's default style draws it; Blizzard's next
-		-- layout pass (style change, /reload) puts it wherever its own setting says.
-		local container = uf.HealthBarsContainer or name.lensPlace.bar
-		local text = container.healthBar and container.healthBar.Text
+		local fallback = name.lensPlace.bar
 		name.lensPlace = nil
-		name.lensPlacing = true
-		name:ClearAllPoints()
-		name:SetPoint("LEFT", container, "LEFT", 4, 0)
-		if text then name:SetPoint("RIGHT", text, "LEFT", -2, 0) else name:SetPoint("RIGHT", container, "RIGHT", -4, 0) end
-		if name.SetJustifyH then name:SetJustifyH("LEFT") end
-		name.lensPlacing = nil
+		RestoreName(uf, fallback)
 	end
 end
 
@@ -405,6 +432,7 @@ function Style.UpdateCVars()
 		if (s.targetScale or 0) > 0 then want.nameplateSelectedScale = string.format("%.2f", s.targetScale / 100) end
 		if (s.nonTargetAlpha or 0) > 0 then want.nameplateNotSelectedAlpha = string.format("%.2f", s.nonTargetAlpha / 100) end
 		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
+		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
 		if s.enemyClassBars then want.nameplateShowClassColor = "1" end
 		if s.friendlyClassBars then want.nameplateShowFriendlyClassColor = "1" end
 		if not next(want) then want = nil end
