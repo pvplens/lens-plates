@@ -218,7 +218,7 @@ do
   ns.UpdateCVars()
   fire("NAME_PLATE_UNIT_ADDED", "nameplate14")
   check(bar.height == 14 and uf.CastBarsContainer.alpha == 1, "enemy cast bar shown at chosen height")
-  check(bits["nameplateCastBarDisplay2"] == false and bits["nameplateCastBarDisplay1"] == true, "spell icon switched off through Blizzard's setting")
+  check(not bits["nameplateCastBarDisplay2"] and bits["nameplateCastBarDisplay1"] == true, "spell icon switched off through Blizzard's setting")
   bar.barType = "uninterruptable"; bar.casting = true; bar.value = 0.6; bar.maxValue = 2
   bar:UpdateBarFillTexture()
   local u = ns.db.cast.uninterruptible
@@ -292,8 +292,10 @@ do
   cb.HookScript = function() end
   ns.db.style.healthTextPos = "left"
   fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
-  local pt = hb.RightText.points[1]
+  local pt, vt = hb.LeftText.points[1], hb.RightText.points[1]
   check(pt and pt[1] == "RIGHT" and pt[2] == hb and pt[3] == "LEFT", "health number sits left of the bar")
+  -- Blizzard anchors the value to the percent; the percent must never hang off the value.
+  check(vt and vt[2] == hb.LeftText, "health value hangs off the percent, never the other way round")
   hb.RightText:SetPoint("CENTER", hb, "CENTER")
   check(hb.RightText.points[1][3] == "LEFT", "Blizzard re-anchoring the health number is undone")
   check(cb.Icon.points[1][1] == "RIGHT" and cb.Icon.points[1][3] == "LEFT", "cast icon outside the bar on the left")

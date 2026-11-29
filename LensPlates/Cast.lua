@@ -142,6 +142,10 @@ end
 local function PlaceIcon(icon)
 	local bar = icon.lensBar
 	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
+	-- With the spell name under the bar, Blizzard stacks the bar on top of the icon; anchoring
+	-- the icon to the bar then loops and breaks the whole plate's layout. Leave it there.
+	local opts = NamePlateSetupOptions
+	if opts and readable(opts.spellNameInsideCastBar, "boolean") ~= true then return end
 	icon.lensPlacing = true
 	pcall(function()
 		icon:ClearAllPoints()
@@ -386,7 +390,11 @@ function Cast.UpdateCVars()
 			if db.savedBits[saveKey] == nil then
 				db.savedBits[saveKey] = readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") or false
 			end
-			pcall(C_CVar.SetCVarBitfield, CVAR, index, s[key] == true)
+			-- Only on a real change: every write makes Blizzard re-lay its cast bars from our code.
+			local want = s[key] == true
+			if readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") ~= want then
+				pcall(C_CVar.SetCVarBitfield, CVAR, index, want)
+			end
 		elseif db.savedBits[saveKey] ~= nil then
 			pcall(C_CVar.SetCVarBitfield, CVAR, index, db.savedBits[saveKey])
 			db.savedBits[saveKey] = nil

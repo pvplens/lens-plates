@@ -421,12 +421,14 @@ local function PlaceHealthTexts(bar)
 	local ok = pcall(function()
 	value:ClearAllPoints()
 	percent:ClearAllPoints()
+	-- Blizzard anchors the value to the percent on every layout pass, so the percent must
+	-- never hang off the value: that loop makes Blizzard's layout fail and the plate vanish.
 	if place == "left" then
-		value:SetPoint("RIGHT", bar, "LEFT", -4, 0)
-		percent:SetPoint("RIGHT", value, "LEFT", -3, 0)
+		percent:SetPoint("RIGHT", bar, "LEFT", -4, 0)
+		value:SetPoint("RIGHT", percent, "LEFT", -3, 0)
 	elseif place == "right" then
-		value:SetPoint("LEFT", bar, "RIGHT", 4, 0)
-		percent:SetPoint("LEFT", value, "RIGHT", 3, 0)
+		percent:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+		value:SetPoint("LEFT", percent, "RIGHT", 3, 0)
 	else -- back inside, as Blizzard draws it
 		percent:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
 		value:SetPoint("RIGHT", percent, "LEFT", -2, 0)
