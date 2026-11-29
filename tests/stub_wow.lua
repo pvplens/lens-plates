@@ -62,6 +62,10 @@ local function Region(kind)
   function m:SetShadowOffset(x, y) self.shadow = { x, y } end
   function m:GetShadowOffset() return 0, 0 end
   function m:SetShadowColor() end
+  function m:GetNumPoints() return #self.points end
+  function m:GetPoint(i) return unpack(self.points[i]) end
+  function m:SetJustifyH(j) self.justify = j end
+  function m:GetJustifyH() return self.justify or "CENTER" end
   function m:RegisterEvent(e) end
   function m:UnregisterEvent() end
   function m:SetScript(k, fn) self.scripts = self.scripts or {} self.scripts[k] = fn end
@@ -131,6 +135,7 @@ C_NamePlate = { GetNamePlateForUnit = function(unit)
     p.UnitFrame = Region("Frame")
     p.UnitFrame.name = Region("FontString")
     p.UnitFrame.healthBar = Region("StatusBar")
+    p.UnitFrame.name:SetPoint("CENTER", p.UnitFrame.healthBar, "CENTER")
     PLATES[unit] = p
   end
   return p

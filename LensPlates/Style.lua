@@ -22,8 +22,16 @@ local function TexturePath(key)
 	return LSM and LSM:Fetch("statusbar", key, true) or nil
 end
 
+local MEDIA = "Interface\\AddOns\\LensPlates\\Media\\"
+-- Lens is Montserrat Bold (pvplens.com's headline font). WoW has no letter-spacing setting,
+-- so the Tight versions are the same font with narrower spacing built into the file.
 Style.FONTS = {
 	{ "blizzard", "Blizzard default" },
+	{ "lens", "Lens Bold", MEDIA .. "Montserrat-Bold.ttf" },
+	{ "lenstight", "Lens Bold, tight", MEDIA .. "LensTight-Bold.ttf" },
+	{ "lenstighter", "Lens Bold, tighter", MEDIA .. "LensTighter-Bold.ttf" },
+	{ "ptsans", "PT Sans Narrow Bold", MEDIA .. "PTSansNarrow-Bold.ttf" },
+	{ "inter", "Inter SemiBold", MEDIA .. "Inter-SemiBold.ttf" },
 	{ "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
 	{ "arialn", "Arial Narrow", "Fonts\\ARIALN.TTF" },
 	{ "morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },
@@ -57,6 +65,60 @@ Style.SetShadow = SetShadow
 
 local function HealthBar(uf)
 	return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar)
+end
+
+-------------------------------------------------------------------------------
+-- Name above the health bar, aligned left, centre or right.
+
+local ALIGN = {
+	LEFT = { "BOTTOMLEFT", "TOPLEFT" },
+	CENTER = { "BOTTOM", "TOP" },
+	RIGHT = { "BOTTOMRIGHT", "TOPRIGHT" },
+}
+
+local function SavePoints(name)
+	if name.lensOriginalPoints then return end
+	local points = {}
+	for i = 1, (name.GetNumPoints and name:GetNumPoints() or 0) do
+		points[#points + 1] = { name:GetPoint(i) }
+	end
+	name.lensOriginalPoints = points
+	name.lensOriginalJustify = name.GetJustifyH and name:GetJustifyH() or "CENTER"
+end
+
+local function PlaceName(name)
+	local place = name.lensPlace
+	if not place or name.lensPlacing then return end
+	name.lensPlacing = true
+	local a = ALIGN[place.align] or ALIGN.CENTER
+	name:ClearAllPoints()
+	name:SetPoint(a[1], place.bar, a[2], 0, place.y)
+	if name.SetJustifyH then name:SetJustifyH(place.align) end
+	name.lensPlacing = nil
+end
+
+local function SetNamePlace(uf, bar, s)
+	local name = uf.name
+	if bar then
+		SavePoints(name)
+		name.lensPlace = { bar = bar, align = s.nameAlign, y = s.nameY }
+		if not name.lensPlaceHooked then
+			name.lensPlaceHooked = true
+			-- Blizzard re-anchors the name on its own updates; put it back each time.
+			hooksecurefunc(name, "SetPoint", PlaceName)
+		end
+		PlaceName(name)
+	elseif name.lensPlace then
+		name.lensPlace = nil
+		local points = name.lensOriginalPoints
+		if points and #points > 0 then
+			name.lensPlacing = true
+			name:ClearAllPoints()
+			for _, pt in ipairs(points) do pt[1] = pt[1] or "CENTER" name:SetPoint(unpack(pt)) end
+			name.lensPlacing = nil
+		end
+		if name.SetJustifyH and name.lensOriginalJustify then name:SetJustifyH(name.lensOriginalJustify) end
+	end
 end
 
 -- The bar's frame: Blizzard's container when there is one, so the border goes too.
@@ -142,6 +204,10 @@ function Style.Apply(plate, unit, info)
 			name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 		end
 		SetShadow(name, s.shadow)
+		-- Only plates that show a bar: name-only plates keep Blizzard's placement.
+		local onlyName = uf.IsShowOnlyName and ns.Readable(uf:IsShowOnlyName(), "boolean")
+		local barShown = bar and not plate.lensBarHidden and not onlyName
+		SetNamePlace(uf, (s.nameAbove and barShown) and bar or nil, s)
 		local color = s.friendlyClassNames and ally and info.class
 			and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 		name.lensColor = color or nil
@@ -166,6 +232,7 @@ function Style.Clear(plate)
 		local original = uf.name.lensOriginalFont
 		if original and original[1] then uf.name:SetFont(original[1], original[2], original[3] or "") end
 		SetShadow(uf.name, false)
+		SetNamePlace(uf, nil)
 	end
 	local bar = HealthBar(uf)
 	if bar and plate.lensTextured and type(bar.lensOriginalTexture) ~= "boolean" and bar.lensOriginalTexture then

@@ -11,6 +11,7 @@ local category, layout
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
+local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
 
 -- group, key, label, tooltip, and either choices or slider range.
@@ -85,7 +86,7 @@ local CONTROLS = {
 		end
 		return list
 	end },
-	{ "style", "font", "Font", "Font for names and arena numbers. Fonts from SharedMedia addons are listed too.", choices = function()
+	{ "style", "font", "Font", "Font for names and arena numbers. Lens tight and tighter have narrower letter spacing. Fonts from SharedMedia addons are listed too.", choices = function()
 		local list = {}
 		for _, entry in ipairs(ns.Style.FONTS) do list[#list + 1] = { entry[1], entry[2] } end
 		local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
@@ -97,6 +98,9 @@ local CONTROLS = {
 	{ "style", "nameSize", "Name size (0 = Blizzard's)", "Enemy and NPC names. Ally names use the size under Friendly players.", min = 0, max = 30, step = 1 },
 	{ "style", "outline", "Name outline", nil, choices = OUTLINES },
 	{ "style", "shadow", "Name shadow", "Drop shadow behind names and arena numbers." },
+	{ "style", "nameAbove", "Name above the health bar", "Moves names off the bar to sit above it. Name-only plates keep their own place." },
+	{ "style", "nameAlign", "Name alignment", "Left, centre or right over the health bar.", choices = ALIGNS },
+	{ "style", "nameY", "Name height above the bar", nil, min = -10, max = 20, step = 1 },
 	{ "style", "friendlyClassNames", "Class colour ally names", nil },
 }
 

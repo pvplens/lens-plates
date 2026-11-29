@@ -121,6 +121,20 @@ check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores f
 LensPlatesDB.style.enabled = true; LensPlatesDB.style.font = "blizzard"; LensPlatesDB.style.shadow = false
 WORLD.units.nameplate5 = nil
 
+-- Names above the bar on enemy/NPC plates, survive Blizzard re-anchoring, restore when off.
+WORLD.units.nameplate5 = { name = "Training Dummy" }
+fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
+local dn = PLATES.nameplate5.UnitFrame.name
+check(dn.points[1] and dn.points[1][1] == "BOTTOM" and dn.points[1][3] == "TOP", "name sits above the bar, centred")
+LensPlatesDB.style.nameAlign = "LEFT"; ns.RefreshAll()
+check(dn.points[1][1] == "BOTTOMLEFT" and dn.justify == "LEFT", "name aligned left")
+dn:ClearAllPoints(); dn:SetPoint("CENTER", PLATES.nameplate5.UnitFrame.healthBar, "CENTER")
+check(dn.points[1][1] == "BOTTOMLEFT", "Blizzard re-anchor is undone")
+LensPlatesDB.style.nameAbove = false; ns.RefreshAll()
+check(dn.points[1] == nil or dn.points[1][1] ~= "BOTTOMLEFT", "name above off gives the name back")
+LensPlatesDB.style.nameAbove = true; LensPlatesDB.style.nameAlign = "CENTER"
+WORLD.units.nameplate5 = nil
+
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
 SlashCmdList.LENSPLATES("test")
