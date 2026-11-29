@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.35"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.36"
 
 local issecret = issecretvalue or function() return false end
 
@@ -120,7 +120,7 @@ ns.defaults = {
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
-		arrows = true, arrowPlace = "above", arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
+		arrows = true, arrowPlace = "center", arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
@@ -807,6 +807,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
 				local ic = type(profile) == "table" and profile.icons
 				if type(ic) == "table" then ic.bgSize = nil end
+				-- 0.3.36: the arrow above the bar covered the name; it now sits on the bar.
+				local tg = type(profile) == "table" and profile.target
+				if type(tg) == "table" and tg.arrowPlace == "above" then tg.arrowPlace = "center" end
 				-- 0.3.29: one "Role icons on" choice replaces three role checkboxes.
 				if type(ic) == "table" and type(ic.roles) == "table" then
 					ic.roleShow = (ic.roles.TANK == false and ic.roles.DAMAGER == false) and "healers" or "all"

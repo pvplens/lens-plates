@@ -270,6 +270,19 @@ local function DrawHealer(icon, plate, info)
 	return true
 end
 
+-- Which roles get a role icon (icons.roleShow). A role left out shows no icon at all.
+local ROLE_SETS = {
+	all = { TANK = true, HEALER = true, DAMAGER = true },
+	healers = { HEALER = true },
+	healtank = { HEALER = true, TANK = true },
+	none = {},
+}
+function Icons.RoleShown(role)
+	local set = ROLE_SETS[ns.db.icons.roleShow] or ROLE_SETS.all
+	if role == nil then return ns.db.icons.roleShow == "all" or ROLE_SETS[ns.db.icons.roleShow] == nil end
+	return set[role] and true or false
+end
+
 local function DrawIdentity(icon, plate, info)
 	local s = ns.db.icons
 	if not (s.enabled and info.isPlayer and ns.ShowsHere(s.where)) then return false end
@@ -280,10 +293,10 @@ local function DrawIdentity(icon, plate, info)
 	if kind == "role" then
 		if info.role then
 			-- Roles switched off show nothing, so "healers only" really means only healers.
-			if info.role ~= "HEALER" and s.roleShow == "healers" then return false end
+			if not Icons.RoleShown(info.role) then return false end
 			drawn = SetRoleIcon(icon.tex, info.role)
 			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, false) return true end
-		elseif s.roleShow == "healers" then
+		elseif not Icons.RoleShown(nil) then
 			return false
 		end
 	end

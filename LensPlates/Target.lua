@@ -74,13 +74,13 @@ local function SetArrows(p, size, color, gap, place)
 		p.top:Hide()
 		return
 	end
-	-- One arrow on the top edge of the bar, pointing down at it, between bar and name.
-	if place == "above" then
+	-- One arrow in the middle of the bar, pointing down, so it never covers the name above.
+	if place ~= "sides" then
 		p.left:Hide()
 		p.right:Hide()
 		local h = math.floor(size * 0.6 + 0.5)
 		p.top:ClearAllPoints()
-		p.top:SetPoint("CENTER", p, "TOP", 0, (gap or 2) - 2 + h / 2)
+		p.top:SetPoint("CENTER", p, "CENTER", 0, 0)
 		p.top:SetSize(h, size)
 		p.top:SetVertexColor(color.r, color.g, color.b, 1)
 		p.top:Show()

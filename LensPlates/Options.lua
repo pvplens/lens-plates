@@ -10,10 +10,10 @@ ns.Options = Options
 
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
-local ARROW_PLACE = { { "above", "One above the bar" }, { "sides", "Either side" } }
+local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
 local HEALER_STYLES = { { "disc", "Cross on a dark disc" }, { "plain", "Cross only" }, { "ring", "Blizzard's gold ring" } }
-local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" } }
+local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
 local SHAPES = { { "circle", "Circle" }, { "square", "Square" } }
 local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to the name" } }
 local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
@@ -228,9 +228,9 @@ Options.TABS = {
 			{ "icons.friendlyKind", "Ally icon", nil, choices = KINDS },
 			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard." },
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS },
-			{ "icons.roleShow", "Role icons on", "With Role selected. Everyone: tanks, healers and damage, with the class icon where the game gives no role. Healers only: just the healer icon.", choices = ROLE_SHOW },
+			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW },
 			{ "icons.shape", "Shape", nil, choices = SHAPES },
-			{ "icons.border", "Border on class and spec icons", "Role icons and healer crosses have their own ring. The border is drawn inside the icon size, so every icon type is the same size." },
+			{ "icons.border", "Border on class and spec icons", "Role icons are shown as drawn, and healer crosses have their own border below. The border is drawn inside the icon size, so every icon type is the same size." },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "icons.borderColor", "Border colour" },
 			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1 },
@@ -903,7 +903,7 @@ local function DrawIcon(p, sample, tabKey)
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" then
-			if sample.role ~= "HEALER" and s.roleShow == "healers" then return end
+			if not ns.Icons.RoleShown(sample.role) then return end
 			icon = p.roleIcon
 			ns.Icons.SetRoleIcon(icon, sample.role)
 		else
@@ -1080,11 +1080,11 @@ function DrawFrame(p, asTarget, asFocus)
 	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
 	elseif asFocus and f.arrows then arrows, asize, acolor = true, t.arrowSize, f.arrowColor end
 	arrows = arrows and bar:IsShown()
-	local above = arrows and t.arrowPlace == "above"
+	local above = arrows and t.arrowPlace ~= "sides"
 	if above then
 		local h = math.floor(asize * 0.6 + 0.5)
 		p.arrowT:ClearAllPoints()
-		p.arrowT:SetPoint("CENTER", bar, "TOP", 0, (shown and size or 0) + h / 2)
+		p.arrowT:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		p.arrowT:SetSize(h, asize)
 		p.arrowT:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)
 		arrows = false

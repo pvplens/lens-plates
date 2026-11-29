@@ -260,7 +260,7 @@ do
   fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
   local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
-  check(t and t.edges[1].shown and t.top.shown and not t.left.shown, "target gets a border and one arrow above")
+  check(t and t.edges[1].shown and t.top.shown and not t.left.shown, "target gets a border and one arrow on the bar")
   check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
   check(plates.nameplate16.UnitFrame.healthBar.selectedBorder.alpha == 0, "Blizzard's target outline hidden under ours")
   check(f and f.edges[1].shown and not f.left.shown, "focus gets its border, no arrows by default")
@@ -634,6 +634,20 @@ do
   local _, _, cp = ns.Icons.HealerLayout(30, "plain")
   check(cp == 24, "healer border applies to the plain cross too")
   h.border, h.borderSize = was[1], was[2]
+end
+
+-- 0.3.36: role icon sets; the target arrow sits in the middle of the bar.
+do
+  local ic = ns.db.icons
+  local was = ic.roleShow
+  ic.roleShow = "healtank"
+  check(ns.Icons.RoleShown("TANK") and ns.Icons.RoleShown("HEALER") and not ns.Icons.RoleShown("DAMAGER") and not ns.Icons.RoleShown(nil), "healers and tanks")
+  ic.roleShow = "none"
+  check(not ns.Icons.RoleShown("HEALER") and not ns.Icons.RoleShown(nil), "no one gets role icons")
+  ic.roleShow = "all"
+  check(ns.Icons.RoleShown("DAMAGER") and ns.Icons.RoleShown(nil), "everyone, with class fallback")
+  ic.roleShow = was
+  check(ns.defaults.target.arrowPlace == "center", "arrow defaults to the middle of the bar")
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
