@@ -622,5 +622,19 @@ do
   check(ns.Options.ApplyPreset and ns.Options.Confirm, "preset and delete ask before replacing a profile")
 end
 
+-- 0.3.35: the healer cross has its own border, not the class icon one.
+do
+  local h = ns.db.healer
+  local was = { h.border, h.borderSize }
+  h.border, h.borderSize = false, 3
+  local e0, i0, c0 = ns.Icons.HealerLayout(30, "disc")
+  h.border = true
+  local e1, i1, c1 = ns.Icons.HealerLayout(30, "disc")
+  check(e0 == 0 and e1 == 3 and i1 == 24 and c1 < c0, "healer border makes a ring and shrinks the cross inside it")
+  local _, _, cp = ns.Icons.HealerLayout(30, "plain")
+  check(cp == 24, "healer border applies to the plain cross too")
+  h.border, h.borderSize = was[1], was[2]
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

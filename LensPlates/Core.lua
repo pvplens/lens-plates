@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.34"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.35"
 
 local issecret = issecretvalue or function() return false end
 
@@ -130,7 +130,7 @@ ns.defaults = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, style = "disc", glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, style = "disc", border = false, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,

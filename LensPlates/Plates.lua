@@ -135,6 +135,13 @@ local function Holder(plate)
 	icon.borderMask = icon:CreateMaskTexture()
 	icon.borderMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	icon.borderMask:SetAllPoints(icon.border)
+	-- The healer cross's dark disc, inside its own border ring.
+	icon.disc = icon:CreateTexture(nil, "BACKGROUND", nil, 2)
+	icon.discMask = icon:CreateMaskTexture()
+	icon.discMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	icon.discMask:SetAllPoints(icon.disc)
+	icon.disc:AddMaskTexture(icon.discMask)
+	icon.disc:Hide()
 	icon:Hide()
 	h.icon = icon
 
@@ -169,25 +176,46 @@ local function IconSize()
 end
 Icons.Size = IconSize
 
--- Shape and border apply to class/spec icons; role, healer and carrier icons are shown as drawn.
--- framed = "disc": a round disc in the border colour behind a symbol (the healer cross).
-local function LayoutIcon(icon, plate, size, x, y, framed)
-	local s = ns.db.icons
+-- The healer cross has its own border (healer.border*): a round ring of that colour behind
+-- the cross, around the dark disc when the style has one. Works the same for every style.
+function Icons.HealerLayout(size, style)
+	local h = ns.db.healer
+	local edge = h.border and (h.borderSize or 2) or 0
+	local inner = size - edge * 2
+	local cross = style == "disc" and inner * 0.72 or inner
+	return edge, inner, cross
+end
+
+local function LayoutHealer(icon, plate, size, x, y, disc)
+	local h = ns.db.healer
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
-	if framed == "disc" then
-		icon.tex:RemoveMaskTexture(icon.mask)
-		icon.border:AddMaskTexture(icon.borderMask)
-		icon.tex:SetSize(size * 0.72, size * 0.72)
-		local bc = s.borderColor or { r = 0, g = 0, b = 0 }
-		icon.border:SetColorTexture(bc.r, bc.g, bc.b, 0.85)
-		icon.border:ClearAllPoints()
-		icon.border:SetPoint("CENTER")
-		icon.border:SetSize(size, size)
-		icon.border:Show()
-		return
-	end
+	icon.tex:RemoveMaskTexture(icon.mask)
+	local edge, inner, cross = Icons.HealerLayout(size, disc and "disc" or "plain")
+	icon.tex:SetSize(cross, cross)
+	icon.border:AddMaskTexture(icon.borderMask)
+	local bc = h.borderColor or { r = 1, g = 1, b = 1 }
+	icon.border:SetColorTexture(bc.r, bc.g, bc.b, 1)
+	icon.border:ClearAllPoints()
+	icon.border:SetPoint("CENTER")
+	icon.border:SetSize(size, size)
+	icon.border:SetShown(edge > 0)
+	icon.disc:SetColorTexture(0, 0, 0, 0.85)
+	icon.disc:ClearAllPoints()
+	icon.disc:SetPoint("CENTER")
+	icon.disc:SetSize(inner, inner)
+	icon.disc:SetShown(disc and true or false)
+end
+
+-- Shape and border (icons.border*) apply to class/spec icons only; role and carrier icons
+-- are shown as drawn, and the healer cross has its own border (LayoutHealer).
+local function LayoutIcon(icon, plate, size, x, y, framed)
+	local s = ns.db.icons
+	icon.disc:Hide()
+	icon:ClearAllPoints()
+	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
+	icon:SetSize(size, size)
 	local circle = framed and s.shape == "circle"
 	if circle then
 		icon.tex:AddMaskTexture(icon.mask)
@@ -238,7 +266,7 @@ local function DrawHealer(icon, plate, info)
 	if framed == nil then return false end
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
 	local size = (s.size and s.size > 0) and s.size or IconSize()
-	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, framed)
+	LayoutHealer(icon, plate, size, ns.db.icons.x, ns.db.icons.y, framed == "disc")
 	return true
 end
 

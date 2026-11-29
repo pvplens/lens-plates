@@ -241,7 +241,10 @@ Options.TABS = {
 			{ "healer.where", "Show in", nil, choices = ns.WHERE },
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
-			{ "healer.style", "Cross style", "Cross on a dark disc (thin edge, uses the icon border colour), the cross alone, or Blizzard's icon with its gold ring.", choices = HEALER_STYLES },
+			{ "healer.style", "Cross style", "Cross on a dark disc, the cross alone, or Blizzard's icon with its gold ring.", choices = HEALER_STYLES },
+			{ "healer.border", "Border on healer crosses", "A round ring around the cross, separate from the class and spec icon border above." },
+			{ "healer.borderSize", "Healer border width", nil, min = 1, max = 6, step = 1 },
+			{ "healer.borderColor", "Healer border colour" },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
 			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd." },
 			{ "healer.glowColor", "Glow colour" },
@@ -893,7 +896,7 @@ local function DrawIcon(p, sample, tabKey)
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		icon = p.roleIcon
 		local framed = ns.Icons.SetHealerCross(icon, db.healer.style)
-		if framed == "disc" then p.iconDisc = true end
+		p.iconHealer = framed == "disc" and "disc" or "plain"
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
 		healGlow = db.healer.glow
 	else
@@ -915,9 +918,17 @@ local function DrawIcon(p, sample, tabKey)
 		p.iconBorderMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		p.iconBorderMask:SetAllPoints(p.iconBorder)
 	end
+	if not p.iconDisc then
+		p.iconDisc = p:CreateTexture(nil, "BACKGROUND", nil, 2)
+		p.iconDiscMask = p:CreateMaskTexture()
+		p.iconDiscMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		p.iconDiscMask:SetAllPoints(p.iconDisc)
+		p.iconDisc:AddMaskTexture(p.iconDiscMask)
+	end
+	p.iconDisc:Hide()
 	local framed = p.iconFramed
-	local disc = p.iconDisc
-	p.iconFramed, p.iconDisc = nil, nil
+	local healer = p.iconHealer
+	p.iconFramed, p.iconHealer = nil, nil
 	local edge = (framed and s.border) and (s.borderSize or 2) or 0
 	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
 	p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
@@ -928,12 +939,21 @@ local function DrawIcon(p, sample, tabKey)
 	p.iconBorder:SetShown(edge > 0)
 	icon:ClearAllPoints()
 	icon:SetSize(size - edge * 2, size - edge * 2)
-	if disc then -- healer cross on a dark disc, as Plates.lua draws it
-		p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 0.85)
+	if healer then -- the healer cross with its own border, as Plates.lua draws it
+		local hedge, inner, cross = ns.Icons.HealerLayout(size, healer)
+		local hc = db.healer.borderColor or { r = 1, g = 1, b = 1 }
+		p.iconBorder:SetColorTexture(hc.r, hc.g, hc.b, 1)
 		p.iconBorder:AddMaskTexture(p.iconBorderMask)
-		p.iconBorder:Show()
-		icon:SetSize(size * 0.72, size * 0.72)
-		edge = (size - size * 0.72) / 2
+		p.iconBorder:SetShown(hedge > 0)
+		icon:SetSize(cross, cross)
+		edge = (size - cross) / 2
+		if healer == "disc" then
+			p.iconDisc:SetColorTexture(0, 0, 0, 0.85)
+			p.iconDisc:ClearAllPoints()
+			p.iconDisc:SetPoint("CENTER", icon, "CENTER")
+			p.iconDisc:SetSize(inner, inner)
+			p.iconDisc:Show()
+		end
 	end
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
