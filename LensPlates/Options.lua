@@ -14,6 +14,14 @@ local ARENA_MODES = { { "replace", "Replace the name" }, { "prefix", "Next to th
 local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
 local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class where known" }, { "white", "White" } }
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
+local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
+local CAST_ALIGN = { { "blizzard", "Blizzard's" }, { "CENTER", "Centred" }, { "LEFT", "Left" } }
+local PLATE_STYLES = { { "mine", "Your setting" }, { "0", "Modern" }, { "1", "Thin" }, { "2", "Block" }, { "3", "Health focus" },
+	{ "4", "Cast focus" }, { "5", "Legacy (pre-Midnight)" }, { "6", "Classic" } }
+local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
+local function PresetText(key)
+	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
+end
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
 local function Textures()
@@ -47,6 +55,13 @@ Options.TABS = {
 			{ header = "Profile" },
 			{ profile = true },
 			{ note = "Every character starts on Default. Pick another profile here to give this character its own settings. New copies the current profile." },
+			{ header = "Presets" },
+			{ note = "Each preset makes a new profile and switches to it. Your current profile is kept: pick it above to go back." },
+			{ button = "Starter", tooltip = PresetText("starter"), click = function() ns.Profiles.FromPreset("starter") end },
+			{ button = "Battlegrounds", tooltip = PresetText("bgs"), click = function() ns.Profiles.FromPreset("bgs") end },
+			{ button = "Arena", tooltip = PresetText("arena"), click = function() ns.Profiles.FromPreset("arena") end },
+			{ button = "Pre-Midnight look", tooltip = PresetText("legacy"), click = function() ns.Profiles.FromPreset("legacy") end },
+
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Your own setting comes back when it's off." },
 			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
@@ -67,7 +82,8 @@ Options.TABS = {
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
 			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
-			"style.border", "style.borderSize", "style.borderColor" },
+			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
+			"style.plateStyle", "absorb" },
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
@@ -79,6 +95,14 @@ Options.TABS = {
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red. Uses Blizzard's own class colouring." },
 			{ "style.friendlyClassBars", "Class colour friendly player bars", "Off: plain green. Uses Blizzard's own class colouring." },
 			{ "style.healthText", "Health text", "Blizzard's health text on the bar. Midnight hides health from addons, so this switches Blizzard's own text.", choices = HEALTH_TEXT },
+			{ "style.healthTextPos", "Health text position", "Left of the bar shows e.g. \"69k\" beside it. Turn Health text on (value or percent) to see a number.", choices = HEALTH_POS },
+			{ "style.healthTextSize", "Health text size (0 = Blizzard's)", nil, min = 0, max = 24, step = 1 },
+			{ "style.plateStyle", "Plate style", "Blizzard's own nameplate looks. Legacy is the look from before Midnight. Your setting comes back with \"Your setting\".", choices = PLATE_STYLES },
+			{ header = "Shields" },
+			{ "absorb.enabled", "Shield bar", "A unit's absorb shields drawn on its health bar, as a share of its maximum health." },
+			{ "absorb.side", "Shield bar grows", nil, choices = SIDES },
+			{ "absorb.color", "Shield colour" },
+			{ "absorb.alpha", "Shield opacity", nil, min = 10, max = 100, step = 5 },
 			{ header = "Border" },
 			{ "style.border", "Own border on every bar", "A border around the health bar, on plates that show one. Your target and focus can have their own (Target page)." },
 			{ "style.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
@@ -127,6 +151,8 @@ Options.TABS = {
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
 			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
+			{ "cast.iconOutside", "Icon outside the bar, on the left" },
+			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
 			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
@@ -134,7 +160,7 @@ Options.TABS = {
 			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },
 			{ "cast.highlightOnMe", "Highlight casts at you", "Blizzard's marker when you are the spell's target." },
 			{ header = "Colours" },
-			{ "cast.colors", "Own colours", "Off keeps Blizzard's colours. With a texture chosen above, colours close to Blizzard's are used." },
+			{ "cast.colors", "Own colours", "Green when you can kick it, grey when you can't, by default. Off keeps Blizzard's colours." },
 			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
 			{ "cast.uninterruptible", "Can't be interrupted", "When the game hides this from addons, the colour is still set by Blizzard's own flag." },
 			{ "cast.channel", "Channel" },
@@ -830,6 +856,7 @@ function DrawCast(p, sample, tabKey)
 	bar:SetPoint("TOPRIGHT", p.bar, "BOTTOMRIGHT", 0, -3)
 	bar:SetHeight(height)
 	local path = c.texture ~= "blizzard" and ns.Style.TexturePath(c.texture) or nil
+	if not path and c.colors then path = "Interface\\TargetingFrame\\UI-StatusBar" end
 	if path then bar:SetStatusBarTexture(path) else bar:SetStatusBarTexture(cs.atlas) end
 	if path or c.colors then
 		local col = (c.colors and c or ns.Cast.DEFAULT_COLORS)[cs.kind]
@@ -841,13 +868,15 @@ function DrawCast(p, sample, tabKey)
 	bar.icon:SetTexture(cs.icon)
 	bar.icon:SetSize(iconSize, iconSize)
 	bar.icon:ClearAllPoints()
-	bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	if c.iconOutside then bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	else bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0) end
 	bar.icon:SetShown(c.showIcon)
 	local font = ns.Style.FontPath(ns.db.style.font) or STANDARD_TEXT_FONT
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
 	bar.text:SetFont(font, textSize, "OUTLINE")
 	bar.text:ClearAllPoints()
-	bar.text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+	if c.textAlign == "CENTER" then bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconOutside or not c.showIcon) and 3 or iconSize + 3, 0) end
 	bar.text:SetText(cs.spell)
 	bar.text:SetShown(c.showName)
 	bar.timer:SetFont(font, c.timerSize or 10, "OUTLINE")
@@ -936,9 +965,27 @@ local function DrawPlate(p, sample, tabKey)
 		p.htext = p.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		p.htext:SetPoint("RIGHT", p.bar, "RIGHT", -3, 0)
 	end
-	local ht = ({ percent = "72%", value = "432 K", both = "432 K  72%" })[s.healthText]
+	local ht = ({ percent = "72%", value = "69k", both = "72%  69k" })[s.healthText]
 	p.htext:SetText(ht or "")
 	p.htext:SetShown(ht ~= nil)
+	p.htext:ClearAllPoints()
+	if s.healthTextPos == "left" then p.htext:SetPoint("RIGHT", p.bar, "LEFT", -4, 0)
+	elseif s.healthTextPos == "right" then p.htext:SetPoint("LEFT", p.bar, "RIGHT", 4, 0)
+	else p.htext:SetPoint("RIGHT", p.bar, "RIGHT", -3, 0) end
+	local hfont = ns.Style.FontPath(s.font) or STANDARD_TEXT_FONT
+	p.htext:SetFont(hfont, (s.healthTextSize or 0) > 0 and s.healthTextSize or 10, "OUTLINE")
+	-- Shield bar sample: a fifth of maximum health.
+	if not p.shield then
+		p.shield = CreateFrame("StatusBar", nil, p.bar)
+		p.shield:SetAllPoints(p.bar)
+		p.shield:SetStatusBarTexture("Interface\\RaidFrame\\Shield-Fill")
+		p.shield:SetMinMaxValues(0, 100)
+		p.shield:SetValue(20)
+	end
+	local ab = db.absorb
+	p.shield:SetShown(ab.enabled and tabKey == "bars" and p.bar:IsShown())
+	p.shield:SetReverseFill(ab.side == "right")
+	p.shield:SetStatusBarColor(ab.color.r, ab.color.g, ab.color.b, (ab.alpha or 60) / 100)
 
 	-- Name
 	local font = ns.Style.FontPath(s.font) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT

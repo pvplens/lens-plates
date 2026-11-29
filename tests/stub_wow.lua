@@ -74,6 +74,9 @@ local function Region(kind)
   function m:SetStatusBarTexture(t) self.barTexture = t end
   function m:GetStatusBarTexture() self.fill = self.fill or Region("Texture") return self.fill end
   function m:SetStatusBarColor() end
+  function m:SetValue(v) self.value = v end
+  function m:GetValue() return self.value or 0 end
+  function m:SetMinMaxValues(a, b) self.min, self.max = a, b end
   function m:SetEditModePreviewEnabled() end
   function m:AddAuraSlot(name, filter, opts) self.slots = (self.slots or 0) + 1 end
   function m:SetUnit(u) self.unit = u end

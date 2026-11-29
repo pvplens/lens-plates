@@ -277,6 +277,40 @@ ns.db.style.enemyClassBars = true; ns.UpdateCVars()
 check(CVARS.nameplateShowClassColor == "1", "enemy class colour on")
 ns.db.style.enemyClassBars = false; ns.UpdateCVars()
 
+-- Health number beside the bar, compact cast layout, shield bar, presets.
+do
+  WORLD.units.nameplate18 = { player = true, name = "Shamage", class = "SHAMAN" }
+  UnitHealthMax = function() return 500 end
+  UnitGetTotalAbsorbs = function() return 120 end
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate18")
+  local hb = p.UnitFrame.healthBar
+  hb.RightText = hb:CreateFontString(); hb.LeftText = hb:CreateFontString()
+  p.UnitFrame.CastBarsContainer = CreateFrame("Frame")
+  local cb = CreateFrame("StatusBar")
+  p.UnitFrame.CastBarsContainer.castBar = cb
+  cb.Icon = cb:CreateTexture(); cb.Text = cb:CreateFontString()
+  cb.HookScript = function() end
+  ns.db.style.healthTextPos = "left"
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
+  local pt = hb.RightText.points[1]
+  check(pt and pt[1] == "RIGHT" and pt[2] == hb and pt[3] == "LEFT", "health number sits left of the bar")
+  hb.RightText:SetPoint("CENTER", hb, "CENTER")
+  check(hb.RightText.points[1][3] == "LEFT", "Blizzard re-anchoring the health number is undone")
+  check(cb.Icon.points[1][1] == "RIGHT" and cb.Icon.points[1][3] == "LEFT", "cast icon outside the bar on the left")
+  check(cb.Text.points[1][1] == "CENTER", "spell name centred on the cast bar")
+  local sb = p.lensAbsorb
+  check(sb and sb.shown ~= false and sb.value == 120, "shield bar shows the absorb amount: " .. tostring(sb and sb.value))
+  ns.db.style.healthTextPos = "inside"; ns.RefreshAll()
+  check(hb.LeftText.points[1][3] == "RIGHT", "health number back on the bar")
+  local before = ns.Profiles.Current()
+  local name = ns.Profiles.FromPreset("arena")
+  check(name == "Arena" and ns.Profiles.Current() == "Arena" and ns.db.icons.enemyKind == "spec" and ns.db.style.healthTextPos == "left",
+    "Arena preset makes and switches to its own profile")
+  ns.Profiles.Use(before); ns.Profiles.Delete("Arena")
+  check(ns.Profiles.Current() == before, "previous profile kept")
+  WORLD.units.nameplate18 = nil
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true

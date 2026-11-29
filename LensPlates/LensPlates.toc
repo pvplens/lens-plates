@@ -2,7 +2,7 @@
 ## Title: Lens Plates
 ## Notes: Focused PvP nameplates: class, spec and role icons, healer icons, arena numbers, flag and orb carriers, totems. /lens
 ## Author: PVP Lens
-## Version: 0.3.3
+## Version: 0.3.4
 ## X-Website: https://pvplens.com
 ## SavedVariables: LensPlatesDB
 
@@ -12,5 +12,6 @@ Plates.lua
 Totems.lua
 Cast.lua
 Target.lua
+Absorb.lua
 Style.lua
 Options.lua

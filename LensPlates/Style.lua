@@ -276,6 +276,63 @@ HookNameText = function()
 	end)
 end
 
+-------------------------------------------------------------------------------
+-- Health number beside the bar. Midnight hides health from addons, so this moves
+-- Blizzard's own health text (value and percent, see Health text) outside the bar.
+
+local function PlaceHealthTexts(bar)
+	local place = bar.lensHealthPlace
+	if not place or bar.lensHealthPlacing then return end
+	local value, percent = bar.RightText, bar.LeftText
+	if not (value and percent) then return end
+	bar.lensHealthPlacing = true
+	value:ClearAllPoints()
+	percent:ClearAllPoints()
+	if place == "left" then
+		value:SetPoint("RIGHT", bar, "LEFT", -4, 0)
+		percent:SetPoint("RIGHT", value, "LEFT", -3, 0)
+	elseif place == "right" then
+		value:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+		percent:SetPoint("LEFT", value, "RIGHT", 3, 0)
+	else -- back inside, as Blizzard draws it
+		percent:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+		value:SetPoint("RIGHT", percent, "LEFT", -2, 0)
+	end
+	bar.lensHealthPlacing = nil
+end
+
+local function SetHealthTexts(bar, place, size)
+	if not (bar and bar.RightText and bar.LeftText) then return end
+	local was = bar.lensHealthPlace
+	bar.lensHealthPlace = (place == "left" or place == "right") and place or nil
+	if bar.lensHealthPlace and not bar.lensHealthHooked then
+		bar.lensHealthHooked = true
+		local function Again() PlaceHealthTexts(bar) end
+		hooksecurefunc(bar.RightText, "SetPoint", Again)
+		hooksecurefunc(bar.LeftText, "SetPoint", Again)
+	end
+	if bar.lensHealthPlace then
+		PlaceHealthTexts(bar)
+	elseif was then
+		bar.lensHealthPlace = "inside"
+		PlaceHealthTexts(bar)
+		bar.lensHealthPlace = nil
+	end
+	for _, text in ipairs({ bar.RightText, bar.LeftText }) do
+		if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
+		local o = text.lensOriginalFont
+		if size and size > 0 then
+			local face = Style.FontPath(ns.db.style.font) or ns.Readable(o[1]) or STANDARD_TEXT_FONT
+			text:SetFont(face, size, "OUTLINE")
+			text.lensFont = true
+		elseif text.lensFont and o[1] then
+			text:SetFont(o[1], o[2], o[3] or "")
+			text.lensFont = nil
+		end
+	end
+end
+Style.SetHealthTexts = SetHealthTexts
+
 local function ColorName(name)
 	local color = name.lensColor
 	if color then
@@ -341,6 +398,11 @@ function Style.Apply(plate, unit, info)
 			bar:SetStatusBarColor(testColor[1], testColor[2], testColor[3])
 			bar.lensTinting = nil
 		end
+	end
+
+	do
+		local ok, err = pcall(SetHealthTexts, bar, s.healthTextPos, s.healthTextSize)
+		if not ok then ns.LogError("Style health text", err) end
 	end
 
 	local f = ns.db.friends
@@ -434,6 +496,7 @@ function Style.Clear(plate)
 		SetNamePlace(uf, nil)
 	end
 	local bar = HealthBar(uf)
+	pcall(SetHealthTexts, bar, nil, 0)
 	if bar and plate.lensTextured and type(bar.lensOriginalTexture) ~= "boolean" and bar.lensOriginalTexture then
 		bar:SetStatusBarTexture(bar.lensOriginalTexture)
 	end
@@ -472,6 +535,8 @@ function Style.UpdateCVars()
 		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
 		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's
 		-- default is class colours, so only setting "1" left "off" doing nothing.
+		-- Blizzard's own plate look (Modern, Block, Legacy...). "mine" leaves the player's.
+		if s.plateStyle and s.plateStyle ~= "mine" then want.nameplateStyle = tostring(s.plateStyle) end
 		want.nameplateShowClassColor = s.enemyClassBars and "1" or "0"
 		want.nameplateShowFriendlyClassColor = s.friendlyClassBars and "1" or "0"
 		if not next(want) then want = nil end

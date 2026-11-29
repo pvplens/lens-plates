@@ -15,9 +15,9 @@ ns.Cast = Cast
 
 -- Used with a custom texture when "Own colours" is off: close to Blizzard's art.
 Cast.DEFAULT_COLORS = {
-	interruptible = { r = 1, g = 0.7, b = 0.1 },
-	uninterruptible = { r = 0.6, g = 0.6, b = 0.6 },
-	channel = { r = 0.25, g = 0.8, b = 0.3 },
+	interruptible = { r = 0.2, g = 0.75, b = 0.25 },
+	uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
+	channel = { r = 0.2, g = 0.75, b = 0.25 },
 	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
 }
 
@@ -45,6 +45,8 @@ local function Paint(bar)
 	local s = ns.db.cast
 	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or nil
 	if not path and not s.colors then return end
+	-- Blizzard's cast art is already coloured; own colours need a plain texture under them.
+	path = path or "Interface\\TargetingFrame\\UI-StatusBar"
 	local colors = Colors()
 	local raw = bar.barType
 	local hidden = issecretvalue and issecretvalue(raw)
@@ -126,6 +128,61 @@ local function SetTextSize(text, size)
 end
 
 -------------------------------------------------------------------------------
+-- Layout: spell icon outside the bar on the left, spell name centred on the bar.
+-- Blizzard places both on every layout pass; ours is put back after.
+
+local function PlaceIcon(icon)
+	local bar = icon.lensBar
+	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
+	icon.lensPlacing = true
+	icon:ClearAllPoints()
+	icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	icon.lensPlacing = nil
+end
+
+local function PlaceText(text)
+	local bar = text.lensBar
+	if not bar or not bar.lensTextAlign or text.lensPlacing then return end
+	text.lensPlacing = true
+	text:ClearAllPoints()
+	local align = bar.lensTextAlign
+	if align == "LEFT" then
+		text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+	else
+		text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+	end
+	if text.SetJustifyH then text:SetJustifyH(align) end
+	text.lensPlacing = nil
+end
+
+local function SetLayout(bar, iconOutside, align)
+	local icon, text = bar.Icon, bar.Text
+	local had = bar.lensIconOutside or bar.lensTextAlign
+	bar.lensIconOutside = iconOutside or nil
+	bar.lensTextAlign = (align == "LEFT" or align == "CENTER") and align or nil
+	if icon then
+		icon.lensBar = bar
+		if not icon.lensPlaceHooked then
+			icon.lensPlaceHooked = true
+			hooksecurefunc(icon, "SetPoint", PlaceIcon)
+		end
+		PlaceIcon(icon)
+	end
+	if text then
+		text.lensBar = bar
+		if not text.lensPlaceHooked then
+			text.lensPlaceHooked = true
+			hooksecurefunc(text, "SetPoint", PlaceText)
+		end
+		PlaceText(text)
+	end
+	-- Back to Blizzard's layout on its next pass (style change or /reload).
+	if had and not (bar.lensIconOutside or bar.lensTextAlign) and bar.ApplyStyleAndAnchoring and NamePlateSetupOptions then
+		pcall(bar.ApplyStyleAndAnchoring, bar, NamePlateSetupOptions)
+	end
+end
+
+-------------------------------------------------------------------------------
 -- Time left. Blizzard keeps the cast's elapsed time and length as plain numbers on the bar.
 
 local function UpdateTimer(bar)
@@ -184,6 +241,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
+	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
 
 	bar.lensOn = true
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
@@ -205,6 +263,7 @@ function Cast.Clear(plate)
 	pcall(KeepHeight, bar, 0)
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
+	pcall(SetLayout, bar, false, nil)
 	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont

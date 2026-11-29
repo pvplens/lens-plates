@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.3"
+ns.version = "0.3.4"
 
 local issecret = issecretvalue or function() return false end
 
@@ -109,10 +109,11 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true,
-		colors = false,
-		interruptible = { r = 1, g = 0.7, b = 0.1 },
-		uninterruptible = { r = 0.6, g = 0.6, b = 0.6 },
-		channel = { r = 0.25, g = 0.8, b = 0.3 },
+		iconOutside = true, textAlign = "CENTER",
+		colors = true,
+		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
+		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
+		channel = { r = 0.2, g = 0.75, b = 0.25 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
 	},
 	target = {
@@ -122,6 +123,9 @@ ns.defaults = {
 	focus = {
 		enabled = true, border = true, borderSize = 2, borderColor = { r = 0.75, g = 0.35, b = 1 },
 		hideBlizzard = true, arrows = false, arrowSize = 14, arrowColor = { r = 0.75, g = 0.35, b = 1 },
+	},
+	absorb = {
+		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
 	},
 	healer = {
 		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false,
@@ -142,7 +146,8 @@ ns.defaults = {
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
-		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
+		healthText = "blizzard", healthTextPos = "inside", healthTextSize = 0, plateStyle = "mine",
+		enemyClassBars = false, friendlyClassBars = false,
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
@@ -208,7 +213,50 @@ local function Copy(value)
 	return out
 end
 
+-- One-click starting points. Each makes a new profile from the defaults plus these
+-- settings and switches to it; the old profile is kept, so it can be picked again.
+ns.PRESETS = {
+	{ key = "starter", name = "Starter", text = "Lens Plates' defaults.", set = {} },
+	{ key = "bgs", name = "Battlegrounds", text = "Small class icons, healer crosses, health number left of the bar, arrows on your target.", set = {
+		["icons.bgSize"] = 24, ["icons.enemyKind"] = "class", ["style.healthText"] = "value", ["style.healthTextPos"] = "left",
+		["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true, ["target.arrows"] = true, ["target.height"] = 0,
+		["cast.timer"] = false, ["style.nameAbove"] = true,
+	} },
+	{ key = "arena", name = "Arena", text = "Spec icons, arena numbers, health percent left of the bar, a taller target and arrows on your focus.", set = {
+		["icons.enemyKind"] = "spec", ["arena.enabled"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
+		["target.height"] = 0, ["focus.arrows"] = true, ["cast.timer"] = true, ["style.nameAbove"] = true,
+	} },
+	{ key = "legacy", name = "Pre-Midnight look", text = "Blizzard's Legacy plate style with Lens Plates' icons on top.", set = {
+		["style.plateStyle"] = "5", ["style.nameAbove"] = false, ["cast.iconOutside"] = false, ["cast.textAlign"] = "blizzard",
+		["cast.colors"] = false,
+	} },
+}
+
+local function SetPath(root, path, value)
+	local t = root
+	local parts = {}
+	for part in path:gmatch("[^%.]+") do parts[#parts + 1] = part end
+	for i = 1, #parts - 1 do
+		t[parts[i]] = type(t[parts[i]]) == "table" and t[parts[i]] or {}
+		t = t[parts[i]]
+	end
+	t[parts[#parts]] = value
+end
+
 -- New profile, copied from the current one.
+function Profiles.FromPreset(key)
+	local preset
+	for _, p in ipairs(ns.PRESETS) do if p.key == key then preset = p end end
+	if not preset then return false end
+	local name, n = preset.name, 1
+	while ns.state.profiles[name] do n = n + 1 name = preset.name .. " " .. n end
+	local profile = Copy(ns.defaults)
+	for path, value in pairs(preset.set) do SetPath(profile, path, value) end
+	ns.state.profiles[name] = profile
+	Profiles.Use(name)
+	return name
+end
+
 function Profiles.New(name)
 	if not name or name == "" or ns.state.profiles[name] then return false end
 	ns.state.profiles[name] = Copy(ns.db)
@@ -571,6 +619,18 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated030 = true
+		end
+		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
+		if not LensPlatesDB.migrated034 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local c = type(profile) == "table" and profile.cast
+				if type(c) == "table" and c.colors == false and type(c.interruptible) == "table"
+					and c.interruptible.r == 1 and c.interruptible.g == 0.7 then
+					c.colors = nil
+					c.interruptible, c.uninterruptible, c.channel = nil, nil, nil
+				end
+			end
+			LensPlatesDB.migrated034 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
