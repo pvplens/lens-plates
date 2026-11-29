@@ -42,7 +42,7 @@ Options.TABS = {
 	{
 		key = "general", name = "General",
 		owns = { "style.alwaysShow", "style.fullAlpha", "style.fullScale", "friends.enabled", "friends.where",
-			"style.targetScale", "style.nonTargetAlpha", "style.hideFriendlyNpcs", "style.hideGhosts" },
+			"style.hideFriendlyNpcs", "style.hideGhosts" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
@@ -55,8 +55,6 @@ Options.TABS = {
 			{ "style.fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls." },
 			{ "style.fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance." },
 			{ header = "Target" },
-			{ "style.targetScale", "Target plate size (0 = Blizzard's)", "Your target's plate grows to this percent.", min = 0, max = 200, step = 5 },
-			{ "style.nonTargetAlpha", "Other plates' opacity (0 = Blizzard's)", "Opacity of plates that aren't your target, in percent.", min = 0, max = 100, step = 5 },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Your setting comes back when it's off." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ header = "Test" },
@@ -68,7 +66,8 @@ Options.TABS = {
 	{
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
-			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText" },
+			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
+			"style.border", "style.borderSize", "style.borderColor" },
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
@@ -80,6 +79,37 @@ Options.TABS = {
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
 			{ "style.friendlyClassBars", "Class colour friendly player bars", "Blizzard's own class colouring. Your setting comes back when it's off." },
 			{ "style.healthText", "Health text", "Blizzard's health text on the bar. Midnight hides health from addons, so this switches Blizzard's own text.", choices = HEALTH_TEXT },
+			{ header = "Border" },
+			{ "style.border", "Own border on every bar", "A border around the health bar, on plates that show one. Your target and focus can have their own (Target page)." },
+			{ "style.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "style.borderColor", "Border colour" },
+		},
+	},
+	{
+		key = "target", name = "Target and focus",
+		owns = { "target", "focus", "style.targetScale", "style.nonTargetAlpha" },
+		rows = {
+			{ header = "Your target" },
+			{ "target.enabled", "Mark your target", "Border, arrows and bar height below. Off leaves your target as Blizzard draws it." },
+			{ "style.targetScale", "Target plate size (0 = Blizzard's)", "Your target's plate grows to this percent.", min = 0, max = 200, step = 5 },
+			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
+			{ "style.nonTargetAlpha", "Other plates' opacity (0 = Blizzard's)", "Opacity of plates that aren't your target, in percent.", min = 0, max = 100, step = 5 },
+			{ "target.border", "Border on your target" },
+			{ "target.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "target.borderColor", "Border colour" },
+			{ "target.hideBlizzard", "Hide Blizzard's target outline", "With the border on, Blizzard's own outline is hidden so only yours shows." },
+			{ "target.arrows", "Arrows either side", "Arrows pointing at your target's bar." },
+			{ "target.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
+			{ "target.arrowColor", "Arrow colour" },
+			{ header = "Your focus" },
+			{ "focus.enabled", "Mark your focus" },
+			{ "focus.border", "Border on your focus" },
+			{ "focus.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "focus.borderColor", "Border colour" },
+			{ "focus.hideBlizzard", "Hide Blizzard's focus outline" },
+			{ "focus.arrows", "Arrows either side" },
+			{ "focus.arrowSize", "Arrow size", nil, min = 8, max = 40, step = 1 },
+			{ "focus.arrowColor", "Arrow colour" },
 		},
 	},
 	{
@@ -152,7 +182,9 @@ Options.TABS = {
 			{ "icons.roles.DAMAGER", "Role icon: damage", "With Role selected." },
 			{ "icons.roleFallback", "Class icon when role unknown", "With Role selected: players whose role the game doesn't give show their class icon, or nothing." },
 			{ "icons.shape", "Shape", nil, choices = SHAPES },
-			{ "icons.border", "Border", "Thin dark border around class and spec icons." },
+			{ "icons.border", "Border on class and spec icons", "Role icons and healer crosses have their own ring, so the border only shows on class and spec icons." },
+			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "icons.borderColor", "Border colour" },
 			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1 },
 			{ "icons.bgSize", "Size in battlegrounds", "Battlegrounds crowd many plates together; a smaller size stops icons covering each other. 0 = same as Size.", min = 0, max = 64, step = 1 },
 			{ "icons.x", "Horizontal offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -100, max = 100, step = 1 },
@@ -670,7 +702,7 @@ function Options.Page(key) return pages[key] end
 -------------------------------------------------------------------------------
 -- Live preview: an ally and an enemy plate drawn with the current settings.
 
-local DrawCast
+local DrawCast, DrawFrame
 local SAMPLE = {
 	ally = { name = "Healbot", class = "PRIEST", role = "HEALER", friendly = true },
 	enemy = { name = "Bladefury", class = "WARRIOR", role = "DAMAGER" },
@@ -712,6 +744,8 @@ local function DrawIcon(p, sample, tabKey)
 	local db = ns.db
 	local s, icon = db.icons, p.icon
 	icon:Hide()
+	if p.iconBorder then p.iconBorder:Hide() end
+	p.iconFramed = nil
 	icon:RemoveMaskTexture(p.mask)
 	icon:SetTexCoord(0, 1, 0, 1)
 	local size, x, y = s.size, s.x, s.y
@@ -735,8 +769,25 @@ local function DrawIcon(p, sample, tabKey)
 		else
 			ns.Icons.SetClassIcon(icon, sample.class)
 			if s.shape == "circle" then icon:AddMaskTexture(p.mask) end
+			p.iconFramed = true
 		end
 	end
+	if not p.iconBorder then
+		p.iconBorder = p:CreateTexture(nil, "BACKGROUND", nil, 1)
+		p.iconBorderMask = p:CreateMaskTexture()
+		p.iconBorderMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		p.iconBorderMask:SetAllPoints(p.iconBorder)
+	end
+	local framed = p.iconFramed
+	p.iconFramed = nil
+	local edge = (framed and s.border) and (s.borderSize or 2) or 0
+	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
+	p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
+	p.iconBorder:ClearAllPoints()
+	p.iconBorder:SetPoint("CENTER", icon, "CENTER")
+	p.iconBorder:SetSize(size + edge * 2, size + edge * 2)
+	if s.shape == "circle" then p.iconBorder:AddMaskTexture(p.iconBorderMask) else p.iconBorder:RemoveMaskTexture(p.iconBorderMask) end
+	p.iconBorder:SetShown(edge > 0)
 	icon:ClearAllPoints()
 	icon:SetSize(size, size)
 	local anchor = p.bar:IsShown() and p.bar or p.name
@@ -814,6 +865,52 @@ function DrawCast(p, sample, tabKey)
 	bar.target:SetShown(c.showTarget and cs.target ~= "")
 end
 
+local ARROW = "Interface\\AddOns\\LensPlates\\Media\\Arrow"
+
+-- Border and arrows around the sample bar, as Target.lua draws them in game.
+function DrawFrame(p, asTarget, asFocus)
+	local db = ns.db
+	if not p.edges then
+		p.edges = {}
+		for i = 1, 4 do p.edges[i] = p:CreateTexture(nil, "OVERLAY", nil, 7) end
+		p.arrowL = p:CreateTexture(nil, "OVERLAY")
+		p.arrowL:SetTexture(ARROW)
+		p.arrowR = p:CreateTexture(nil, "OVERLAY")
+		p.arrowR:SetTexture(ARROW)
+		p.arrowR:SetTexCoord(1, 0, 0, 1)
+	end
+	local s, t, f = db.style, db.target, db.focus
+	local size, color
+	if s.border then size, color = s.borderSize, s.borderColor end
+	if asTarget and t.border then size, color = t.borderSize, t.borderColor
+	elseif asFocus and f.border then size, color = f.borderSize, f.borderColor end
+	local bar, e = p.bar, p.edges
+	local shown = bar:IsShown() and size and color
+	if shown then
+		e[1]:ClearAllPoints() e[1]:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0) e[1]:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", size, 0) e[1]:SetHeight(size)
+		e[2]:ClearAllPoints() e[2]:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0) e[2]:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", size, 0) e[2]:SetHeight(size)
+		e[3]:ClearAllPoints() e[3]:SetPoint("TOPRIGHT", bar, "TOPLEFT") e[3]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT") e[3]:SetWidth(size)
+		e[4]:ClearAllPoints() e[4]:SetPoint("TOPLEFT", bar, "TOPRIGHT") e[4]:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT") e[4]:SetWidth(size)
+		for i = 1, 4 do e[i]:SetColorTexture(color.r, color.g, color.b, 1) end
+	end
+	for i = 1, 4 do e[i]:SetShown(shown and true or false) end
+	local arrows, asize, acolor
+	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
+	elseif asFocus and f.arrows then arrows, asize, acolor = true, f.arrowSize, f.arrowColor end
+	arrows = arrows and bar:IsShown()
+	if arrows then
+		local gap = (shown and size or 0) + 2
+		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap, 0)
+		p.arrowR:ClearAllPoints() p.arrowR:SetPoint("LEFT", bar, "RIGHT", gap, 0)
+		for _, a in ipairs({ p.arrowL, p.arrowR }) do
+			a:SetSize(asize, asize)
+			a:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)
+		end
+	end
+	p.arrowL:SetShown(arrows and true or false)
+	p.arrowR:SetShown(arrows and true or false)
+end
+
 local function DrawPlate(p, sample, tabKey)
 	local db, s, f = ns.db, ns.db.style, ns.db.friends
 	local asName = sample.friendly and f.enabled
@@ -823,6 +920,10 @@ local function DrawPlate(p, sample, tabKey)
 	local width = (s.plateWidth or 0) > 0 and s.plateWidth or 150
 	local height = sample.friendly and s.friendlyHeight or s.enemyHeight
 	height = (height or 0) > 0 and height or 10
+	-- On the Target page the enemy sample is your target, the ally your focus.
+	local asTarget = tabKey == "target" and not sample.friendly and db.target.enabled
+	local asFocus = tabKey == "target" and sample.friendly and db.focus.enabled
+	if asTarget and (db.target.height or 0) > 0 then height = db.target.height end
 	p.bar:ClearAllPoints()
 	p.bar:SetPoint("CENTER", p, "CENTER", 0, -14)
 	p.bar:SetSize(math.min(width, 260), height)
@@ -842,7 +943,7 @@ local function DrawPlate(p, sample, tabKey)
 
 	-- Name
 	local font = ns.Style.FontPath(s.font) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
-	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 12)
+	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 14)
 	p.name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 	ns.Style.SetShadow(p.name, s.shadow)
 	p.name:SetText(isTotem and "Totem" or sample.name)
@@ -886,9 +987,11 @@ local function DrawPlate(p, sample, tabKey)
 		p.number:Show()
 	end
 
+	DrawFrame(p, asTarget, asFocus)
 	DrawIcon(p, sample, tabKey)
 	DrawCast(p, sample, tabKey)
-	p.caption:SetText(sample.friendly and "Ally" or (isTotem and "Enemy totem" or "Enemy"))
+	p.caption:SetText((asTarget and "Enemy, your target") or (asFocus and "Ally, your focus")
+		or (sample.friendly and "Ally" or (isTotem and "Enemy totem" or "Enemy")))
 end
 
 function Options.UpdatePreview()

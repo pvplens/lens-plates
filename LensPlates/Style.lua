@@ -184,7 +184,17 @@ end
 local function SetBarHeight(uf, height)
 	local container = uf.HealthBarsContainer
 	if not container then return end
+	local had = container.lensHeight
 	container.lensHeight = (height and height > 0) and height or nil
+	-- Back to Blizzard's height without a /reload.
+	if had and not container.lensHeight then
+		local blizz = NamePlateSetupOptions and ns.Readable(NamePlateSetupOptions.healthBarHeight, "number")
+		if blizz then
+			container.lensSizing = true
+			container:SetHeight(blizz)
+			container.lensSizing = nil
+		end
+	end
 	if not container.lensHeightHooked then
 		container.lensHeightHooked = true
 		-- Blizzard sets the height on every layout pass; keep ours.
@@ -299,6 +309,9 @@ function Style.Apply(plate, unit, info)
 
 	if uf.HealthBarsContainer then
 		local height = info.isEnemy and s.enemyHeight or s.friendlyHeight
+		-- A taller bar on your target, so it stands out in a crowd.
+		local t = ns.db.target
+		if t.enabled and (t.height or 0) > 0 and ns.Target and ns.Target.Is(unit, "target") then height = t.height end
 		local ok, err = pcall(SetBarHeight, uf, height)
 		if not ok then ns.LogError("Style bar height", err) end
 	end

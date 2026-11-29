@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.1"
+ns.version = "0.3.2"
 
 local issecret = issecretvalue or function() return false end
 
@@ -102,6 +102,7 @@ ns.defaults = {
 		friendly = true, friendlyKind = "class",
 		enemy = true, enemyKind = "class",
 		size = 26, bgSize = 28, x = 0, y = 4, shape = "circle", border = true,
+		borderSize = 2, borderColor = { r = 0, g = 0, b = 0 },
 		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
 	cast = {
@@ -113,6 +114,14 @@ ns.defaults = {
 		uninterruptible = { r = 0.6, g = 0.6, b = 0.6 },
 		channel = { r = 0.25, g = 0.8, b = 0.3 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+	},
+	target = {
+		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
+		hideBlizzard = true, arrows = true, arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
+	},
+	focus = {
+		enabled = true, border = true, borderSize = 2, borderColor = { r = 0.75, g = 0.35, b = 1 },
+		hideBlizzard = true, arrows = false, arrowSize = 14, arrowColor = { r = 0.75, g = 0.35, b = 1 },
 	},
 	healer = {
 		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false,
@@ -135,6 +144,7 @@ ns.defaults = {
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
 		hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
+		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -569,7 +579,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
 			"GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_UPDATE_RESTING",
-			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "UNIT_FLAGS" }) do
+			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_FLAGS" }) do
 			self:RegisterEvent(e)
 		end
 		if ns.Options then ns.Options.Build() end

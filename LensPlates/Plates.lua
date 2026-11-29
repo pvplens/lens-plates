@@ -146,7 +146,9 @@ local function LayoutIcon(icon, plate, size, x, y, framed)
 		icon.tex:RemoveMaskTexture(icon.mask)
 		icon.border:RemoveMaskTexture(icon.borderMask)
 	end
-	local edge = (framed and s.border) and 2 or 0
+	local edge = (framed and s.border) and (s.borderSize or 2) or 0
+	local bc = s.borderColor
+	if bc then icon.border:SetColorTexture(bc.r, bc.g, bc.b, 1) end
 	icon.border:ClearAllPoints()
 	icon.border:SetPoint("CENTER")
 	icon.border:SetSize(size + edge * 2, size + edge * 2)

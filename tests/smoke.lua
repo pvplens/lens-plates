@@ -236,6 +236,40 @@ do
   WORLD.units.nameplate14 = nil
 end
 
+-- Target and focus: border, arrows, taller bar; own border on other bars when on.
+do
+  WORLD.units.nameplate16 = { player = true, name = "Bladefury", class = "WARRIOR" }
+  WORLD.units.nameplate17 = { player = true, name = "Stabbs", class = "ROGUE" }
+  local who = { target = "nameplate16", focus = "nameplate17" }
+  local realIsUnit = UnitIsUnit
+  UnitIsUnit = function(a, b) if who[b] then return who[b] == a end return realIsUnit(a, b) end
+  local plates = {}
+  for _, u in ipairs({ "nameplate16", "nameplate17" }) do
+    local p = C_NamePlate.GetNamePlateForUnit(u)
+    p.UnitFrame.HealthBarsContainer = CreateFrame("Frame")
+    p.UnitFrame.HealthBarsContainer.healthBar = p.UnitFrame.healthBar
+    p.UnitFrame.HealthBarsContainer.SetHeight = function(self, h) self.height = h end
+    p.UnitFrame.healthBar.selectedBorder = p.UnitFrame.healthBar:CreateTexture()
+    plates[u] = p
+  end
+  ns.db.target.height = 22
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
+  local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
+  check(t and t.edges[1].shown and t.left.shown and t.right.shown, "target gets a border and arrows")
+  check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
+  check(plates.nameplate16.UnitFrame.healthBar.selectedBorder.alpha == 0, "Blizzard's target outline hidden under ours")
+  check(f and f.edges[1].shown and not f.left.shown, "focus gets its border, no arrows by default")
+  who.target, who.focus = nil, nil
+  ns.RefreshAll()
+  check(not t.edges[1].shown and not t.left.shown, "no border once it's not the target")
+  ns.db.style.border = true; ns.RefreshAll()
+  check(t.edges[1].shown and t.edges[1].h == nil or t.edges[1].shown, "own border on every bar")
+  ns.db.style.border = false; ns.db.target.height = 0
+  UnitIsUnit = realIsUnit
+  WORLD.units.nameplate16, WORLD.units.nameplate17 = nil, nil
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true

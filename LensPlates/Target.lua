@@ -1,0 +1,129 @@
+-- Lens Plates borders, target and focus.
+-- An own border around the health bar (width, colour), and for your target and focus:
+-- a border colour, arrows either side of the bar, and (target) a taller bar.
+-- Size on screen for the target is Blizzard's own setting (General: target plate size).
+
+local _, ns = ...
+local readable, call = ns.Readable, ns.Call
+
+local Target = { name = "Target" }
+ns.Target = Target
+
+local ARROW = "Interface\\AddOns\\LensPlates\\Media\\Arrow"
+
+local function Parts(plate)
+	local uf = plate.UnitFrame
+	local container = uf and uf.HealthBarsContainer
+	if not container then return end
+	local p = plate.lensTarget
+	if p then return p, container end
+	p = CreateFrame("Frame", nil, container)
+	p:SetAllPoints(container)
+	p:SetFrameLevel((container:GetFrameLevel() or 0) + 5)
+	p.edges = {}
+	for i = 1, 4 do
+		local t = p:CreateTexture(nil, "OVERLAY", nil, 7)
+		t:SetColorTexture(1, 1, 1, 1)
+		p.edges[i] = t
+	end
+	p.left = p:CreateTexture(nil, "OVERLAY")
+	p.left:SetTexture(ARROW)
+	p.right = p:CreateTexture(nil, "OVERLAY")
+	p.right:SetTexture(ARROW)
+	p.right:SetTexCoord(1, 0, 0, 1) -- points left, at the bar
+	plate.lensTarget = p
+	return p, container
+end
+
+local function SetBorder(p, size, color)
+	local e = p.edges
+	if not size or size <= 0 or not color then
+		for i = 1, 4 do e[i]:Hide() end
+		return
+	end
+	-- Outside the bar: top, bottom, left, right.
+	e[1]:ClearAllPoints()
+	e[1]:SetPoint("BOTTOMLEFT", p, "TOPLEFT", -size, 0)
+	e[1]:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", size, 0)
+	e[1]:SetHeight(size)
+	e[2]:ClearAllPoints()
+	e[2]:SetPoint("TOPLEFT", p, "BOTTOMLEFT", -size, 0)
+	e[2]:SetPoint("TOPRIGHT", p, "BOTTOMRIGHT", size, 0)
+	e[2]:SetHeight(size)
+	e[3]:ClearAllPoints()
+	e[3]:SetPoint("TOPRIGHT", p, "TOPLEFT", 0, 0)
+	e[3]:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", 0, 0)
+	e[3]:SetWidth(size)
+	e[4]:ClearAllPoints()
+	e[4]:SetPoint("TOPLEFT", p, "TOPRIGHT", 0, 0)
+	e[4]:SetPoint("BOTTOMLEFT", p, "BOTTOMRIGHT", 0, 0)
+	e[4]:SetWidth(size)
+	for i = 1, 4 do
+		e[i]:SetVertexColor(color.r, color.g, color.b, 1)
+		e[i]:Show()
+	end
+end
+
+local function SetArrows(p, size, color, gap)
+	if not size or not color then
+		p.left:Hide()
+		p.right:Hide()
+		return
+	end
+	p.left:ClearAllPoints()
+	p.left:SetPoint("RIGHT", p, "LEFT", -(gap or 2), 0)
+	p.right:ClearAllPoints()
+	p.right:SetPoint("LEFT", p, "RIGHT", gap or 2, 0)
+	for _, t in ipairs({ p.left, p.right }) do
+		t:SetSize(size, size)
+		t:SetVertexColor(color.r, color.g, color.b, 1)
+		t:Show()
+	end
+end
+
+-- Is this plate your target / focus? Used by Style for the target's bar height too.
+function Target.Is(unit, which)
+	return readable(call(UnitIsUnit, unit, which), "boolean") == true
+end
+
+function Target.Apply(plate, unit, info)
+	local p = Parts(plate)
+	if not p then return end
+	local s, t, f = ns.db.style, ns.db.target, ns.db.focus
+	local bar = ns.HealthBar(plate)
+	-- Nothing on plates without a visible bar (name-only allies, hidden bars).
+	local barShown = bar and bar:IsShown() and not plate.lensBarHidden
+	if not barShown then
+		p:Hide()
+		return
+	end
+	p:Show()
+	local isTarget = t.enabled and Target.Is(unit, "target")
+	local isFocus = f.enabled and not isTarget and Target.Is(unit, "focus")
+
+	local size, color
+	if s.border then size, color = s.borderSize, s.borderColor end
+	if isTarget and t.border then size, color = t.borderSize, t.borderColor
+	elseif isFocus and f.border then size, color = f.borderSize, f.borderColor end
+	SetBorder(p, size, color)
+
+	local gap = (size or 0) + 2
+	if isTarget and t.arrows then SetArrows(p, t.arrowSize, t.arrowColor, gap)
+	elseif isFocus and f.arrows then SetArrows(p, f.arrowSize, f.arrowColor, gap)
+	else SetArrows(p) end
+
+	-- Blizzard's own target/focus outline, which our border replaces when wanted.
+	if bar.selectedBorder then
+		local hide = (isTarget and t.border and t.hideBlizzard) or (isFocus and f.border and f.hideBlizzard)
+		bar.selectedBorder:SetAlpha(hide and 0 or 1)
+	end
+end
+
+function Target.Clear(plate)
+	local p = plate.lensTarget
+	if p then p:Hide() end
+	local bar = ns.HealthBar(plate)
+	if bar and bar.selectedBorder then bar.selectedBorder:SetAlpha(1) end
+end
+
+ns.RegisterModule(Target)
