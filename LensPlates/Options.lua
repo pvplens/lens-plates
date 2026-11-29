@@ -230,7 +230,7 @@ Options.TABS = {
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS },
 			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW },
 			{ "icons.shape", "Shape", nil, choices = SHAPES },
-			{ "icons.border", "Border on class and spec icons", "Role icons are shown as drawn, and healer crosses have their own border below. The border is drawn inside the icon size, so every icon type is the same size." },
+			{ "icons.border", "Icon border", "A border on every icon above the plates: class and spec icons in the shape above, role icons and healer crosses as a ring. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size." },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "icons.borderColor", "Border colour" },
 			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1 },
@@ -242,9 +242,6 @@ Options.TABS = {
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
 			{ "healer.style", "Cross style", "Cross on a dark disc, the cross alone, or Blizzard's icon with its gold ring.", choices = HEALER_STYLES },
-			{ "healer.border", "Border on healer crosses", "A round ring around the cross, separate from the class and spec icon border above." },
-			{ "healer.borderSize", "Healer border width", nil, min = 1, max = 6, step = 1 },
-			{ "healer.borderColor", "Healer border colour" },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
 			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd." },
 			{ "healer.glowColor", "Glow colour" },
@@ -457,8 +454,46 @@ local function Dropdown(parent, row, y)
 	return control
 end
 
+-- WoW gives addons no way to read colours off the screen, so there is no eyedropper.
+-- Right-click on a colour instead: copy and paste between colour settings, or pick
+-- white, black or a class colour in one click.
+local colorClipboard
+function Options.ColorMenu(owner, path, refresh)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+	local function Set(c)
+		Options.SetValue(path, { r = c.r, g = c.g, b = c.b })
+		refresh()
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle("Colour")
+		root:CreateButton("Copy this colour", function()
+			local c = Get(ns.db, path) or Get(ns.defaults, path)
+			colorClipboard = { r = c.r, g = c.g, b = c.b }
+		end)
+		local paste = root:CreateButton("Paste colour", function() if colorClipboard then Set(colorClipboard) end end)
+		if not colorClipboard and paste.SetEnabled then paste:SetEnabled(false) end
+		root:CreateButton("Reset to default", function() Set(Get(ns.defaults, path)) end)
+		root:CreateDivider()
+		root:CreateButton("White", function() Set({ r = 1, g = 1, b = 1 }) end)
+		root:CreateButton("Black", function() Set({ r = 0, g = 0, b = 0 }) end)
+		local classes = root:CreateButton("Class colour")
+		local list = {}
+		for token, c in pairs(RAID_CLASS_COLORS or {}) do
+			local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]) or token
+			list[#list + 1] = { name = name, c = c }
+		end
+		table.sort(list, function(a, b) return a.name < b.name end)
+		for _, entry in ipairs(list) do
+			local c = entry.c
+			local hex = string.format("ff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255)
+			classes:CreateButton("|c" .. hex .. entry.name .. "|r", function() Set(c) end)
+		end
+	end)
+end
+
 local function Color(parent, row, y)
 	local path, label, tip = row[1], row[2], row[3]
+	tip = (tip and (tip .. "\n\n") or "") .. "Click to pick a colour. Right-click to copy, paste, or choose white, black or a class colour."
 	local b = CreateFrame("Button", nil, parent)
 	b:SetPoint("TOPLEFT", CONTROL_X, y - 4)
 	b:SetSize(40, 20)
@@ -474,7 +509,9 @@ local function Color(parent, row, y)
 		local c = Get(ns.db, path) or Get(ns.defaults, path)
 		b.swatch:SetColorTexture(c.r, c.g, c.b, 1)
 	end
-	b:SetScript("OnClick", function()
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then Options.ColorMenu(self, path, Refresh) return end
 		if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
 		local old = Copy(Get(ns.db, path))
 		local function Picked()
@@ -906,6 +943,7 @@ local function DrawIcon(p, sample, tabKey)
 			if not ns.Icons.RoleShown(sample.role) then return end
 			icon = p.roleIcon
 			ns.Icons.SetRoleIcon(icon, sample.role)
+			p.iconFramed = "role"
 		else
 			ns.Icons.SetClassIcon(icon, sample.class)
 			if s.shape == "circle" then icon:AddMaskTexture(p.mask) end
@@ -935,14 +973,13 @@ local function DrawIcon(p, sample, tabKey)
 	p.iconBorder:ClearAllPoints()
 	p.iconBorder:SetPoint("CENTER", icon, "CENTER")
 	p.iconBorder:SetSize(size, size)
-	if s.shape == "circle" then p.iconBorder:AddMaskTexture(p.iconBorderMask) else p.iconBorder:RemoveMaskTexture(p.iconBorderMask) end
+	if s.shape == "circle" or framed == "role" then p.iconBorder:AddMaskTexture(p.iconBorderMask) else p.iconBorder:RemoveMaskTexture(p.iconBorderMask) end
 	p.iconBorder:SetShown(edge > 0)
 	icon:ClearAllPoints()
 	icon:SetSize(size - edge * 2, size - edge * 2)
 	if healer then -- the healer cross with its own border, as Plates.lua draws it
 		local hedge, inner, cross = ns.Icons.HealerLayout(size, healer)
-		local hc = db.healer.borderColor or { r = 1, g = 1, b = 1 }
-		p.iconBorder:SetColorTexture(hc.r, hc.g, hc.b, 1)
+		p.iconBorder:SetColorTexture(bc.r, bc.g, bc.b, 1)
 		p.iconBorder:AddMaskTexture(p.iconBorderMask)
 		p.iconBorder:SetShown(hedge > 0)
 		icon:SetSize(cross, cross)

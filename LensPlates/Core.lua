@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.38"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.39"
 
 local issecret = issecretvalue or function() return false end
 
@@ -130,7 +130,7 @@ ns.defaults = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, style = "disc", border = false, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, style = "disc", glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
@@ -830,6 +830,15 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
 				local ic = type(profile) == "table" and profile.icons
 				if type(ic) == "table" then ic.bgSize = nil end
+				-- 0.3.39: one icon border for every icon in the slot; the separate healer border
+				-- (0.3.35) folds into it.
+				local hl = type(profile) == "table" and profile.healer
+				if type(hl) == "table" then
+					if hl.border and type(ic) == "table" and not ic.border then
+						ic.border, ic.borderSize, ic.borderColor = true, hl.borderSize or ic.borderSize, hl.borderColor or ic.borderColor
+					end
+					hl.border, hl.borderSize, hl.borderColor = nil, nil, nil
+				end
 				-- 0.3.36: the arrow above the bar covered the name; it now sits on the bar.
 				local tg = type(profile) == "table" and profile.target
 				if type(tg) == "table" and tg.arrowPlace == "above" then tg.arrowPlace = "center" end

@@ -633,18 +633,19 @@ do
   check(ns.Options.ApplyPreset and ns.Options.Confirm, "preset and delete ask before replacing a profile")
 end
 
--- 0.3.35: the healer cross has its own border, not the class icon one.
+-- 0.3.39: one icon border for everything in the slot, the healer cross included.
 do
-  local h = ns.db.healer
-  local was = { h.border, h.borderSize }
-  h.border, h.borderSize = false, 3
+  local ic = ns.db.icons
+  local was = { ic.border, ic.borderSize }
+  ic.border, ic.borderSize = false, 3
   local e0, i0, c0 = ns.Icons.HealerLayout(30, "disc")
-  h.border = true
+  ic.border = true
   local e1, i1, c1 = ns.Icons.HealerLayout(30, "disc")
-  check(e0 == 0 and e1 == 3 and i1 == 24 and c1 < c0, "healer border makes a ring and shrinks the cross inside it")
+  check(e0 == 0 and e1 == 3 and i1 == 24 and c1 < c0, "icon border makes a ring round the healer cross")
   local _, _, cp = ns.Icons.HealerLayout(30, "plain")
-  check(cp == 24, "healer border applies to the plain cross too")
-  h.border, h.borderSize = was[1], was[2]
+  check(cp == 24, "icon border applies to the plain cross too")
+  check(ns.defaults.healer.border == nil, "no separate healer border setting")
+  ic.border, ic.borderSize = was[1], was[2]
 end
 
 -- 0.3.36: role icon sets; the target arrow sits in the middle of the bar.

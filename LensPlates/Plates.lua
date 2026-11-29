@@ -176,18 +176,18 @@ local function IconSize()
 end
 Icons.Size = IconSize
 
--- The healer cross has its own border (healer.border*): a round ring of that colour behind
+-- The icon border (icons.border*) on a healer cross: a round ring of that colour behind
 -- the cross, around the dark disc when the style has one. Works the same for every style.
 function Icons.HealerLayout(size, style)
-	local h = ns.db.healer
-	local edge = h.border and (h.borderSize or 2) or 0
+	local s = ns.db.icons
+	local edge = s.border and (s.borderSize or 2) or 0
 	local inner = size - edge * 2
 	local cross = style == "disc" and inner * 0.72 or inner
 	return edge, inner, cross
 end
 
 local function LayoutHealer(icon, plate, size, x, y, disc)
-	local h = ns.db.healer
+	local h = ns.db.icons
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
@@ -208,20 +208,20 @@ local function LayoutHealer(icon, plate, size, x, y, disc)
 	icon.disc:SetShown(disc and true or false)
 end
 
--- Shape and border (icons.border*) apply to class/spec icons only; role and carrier icons
--- are shown as drawn, and the healer cross has its own border (LayoutHealer).
+-- The border (icons.border*) goes on everything in the icon slot except flag and orb
+-- carriers: class and spec icons (in the chosen shape), role icons and healer crosses
+-- (always round, as they are drawn round). framed: true class/spec, "role", false none.
 local function LayoutIcon(icon, plate, size, x, y, framed)
 	local s = ns.db.icons
 	icon.disc:Hide()
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
-	local circle = framed and s.shape == "circle"
-	if circle then
-		icon.tex:AddMaskTexture(icon.mask)
+	local circle = framed == true and s.shape == "circle"
+	if circle then icon.tex:AddMaskTexture(icon.mask) else icon.tex:RemoveMaskTexture(icon.mask) end
+	if circle or framed == "role" then
 		icon.border:AddMaskTexture(icon.borderMask)
 	else
-		icon.tex:RemoveMaskTexture(icon.mask)
 		icon.border:RemoveMaskTexture(icon.borderMask)
 	end
 	-- The border goes inside the icon's size, so class, spec and role icons all take up the
@@ -295,7 +295,7 @@ local function DrawIdentity(icon, plate, info)
 			-- Roles switched off show nothing, so "healers only" really means only healers.
 			if not Icons.RoleShown(info.role) then return false end
 			drawn = SetRoleIcon(icon.tex, info.role)
-			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, false) return true end
+			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, "role") return true end
 		elseif not Icons.RoleShown(nil) then
 			return false
 		end
