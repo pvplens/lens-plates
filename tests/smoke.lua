@@ -343,10 +343,24 @@ WORLD.units.nameplate9 = nil
 
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
+CVARS.nameplateShowFriendlyNpcs = "0"
 SlashCmdList.LENSPLATES("test")
 check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "0", "test mode lets a targeted ally show a bar")
+check(CVARS.nameplateShowFriendlyNpcs == "1", "test mode gives friendly NPCs (healing dummies) plates")
+do
+  WORLD.units.nameplate16 = { friend = true, name = "PvP Training Dummy" }
+  local realIsUnit = UnitIsUnit
+  UnitIsUnit = function(a, b) if b == "target" then return a == "nameplate16" end return realIsUnit(a, b) end
+  local tinted
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate16")
+  p.UnitFrame.healthBar.SetStatusBarColor = function(self, r, g, b) tinted = { r, g, b } end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
+  check(tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: a targeted friendly dummy is drawn as an enemy")
+  UnitIsUnit = realIsUnit
+  WORLD.units.nameplate16 = nil
+end
 do
   WORLD.units.nameplate15 = { player = true, friend = true, name = "Gronckowski", class = "DEATHKNIGHT" }
   local realIsUnit = UnitIsUnit
@@ -362,6 +376,8 @@ do
 end
 SlashCmdList.LENSPLATES("test")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: allies back to names only")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates back to the player's setting")
+CVARS.nameplateShowFriendlyNpcs = nil
 
 -- New options: NPC name size, NPC names only on target, CVar-backed options, health text bits.
 local bits = {}

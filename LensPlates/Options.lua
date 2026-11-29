@@ -650,7 +650,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and the player you target is drawn as an enemy, so you can tune enemy settings anywhere (a city, say).")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy. Friendly NPCs get plates while it is on, so you can tune enemy settings anywhere (a city, say).")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)

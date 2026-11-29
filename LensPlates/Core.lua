@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.9"
+ns.version = "0.3.10"
 
 local issecret = issecretvalue or function() return false end
 
@@ -420,9 +420,13 @@ function ns.ApplyCVars()
 	local db = ns.state
 	db.savedCVars = db.savedCVars or {}
 	local wanted = {}
-	for _, values in pairs(cvarWants) do
-		for name, value in pairs(values) do wanted[name] = value end
+	for owner, values in pairs(cvarWants) do
+		if owner ~= "test" then
+			for name, value in pairs(values) do wanted[name] = value end
+		end
 	end
+	-- Test mode wins over every other feature while it is on.
+	for name, value in pairs(cvarWants.test or {}) do wanted[name] = value end
 	for name, value in pairs(wanted) do
 		local current = GetCVarValue(name)
 		if current ~= nil then
@@ -528,9 +532,9 @@ local function ApplyPlate(unit)
 		return
 	end
 	local info = ns.UnitInfo(unit)
-	-- Test mode: the player you target is drawn as an enemy, so enemy settings can be
-	-- tuned anywhere (a city, a friendly zone).
-	if ns.testMode and info.isPlayer and not info.isEnemy and readable(call(UnitIsUnit, unit, "target"), "boolean") then
+	-- Test mode: whatever you target (a player or a training dummy) is drawn as an enemy,
+	-- so enemy settings can be tuned anywhere (a city, a friendly zone).
+	if ns.testMode and not info.isEnemy and readable(call(UnitIsUnit, unit, "target"), "boolean") then
 		info.isEnemy, info.isFriend, info.testEnemy = true, false, true
 	end
 	ns.Data.Enrich(unit, info)
@@ -717,7 +721,7 @@ SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
-		ns.Print("test mode " .. (ns.testMode and "on: every visible plate shows sample icons, and the player you target is shown as an enemy." or "off."))
+		ns.Print("test mode " .. (ns.testMode and "on: every plate shows sample icons, and whatever you target is shown as an enemy (friendly NPCs get plates too, so a dummy works)." or "off."))
 		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then
