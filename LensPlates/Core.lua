@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.0"
+ns.version = "0.1.1"
 
 local issecret = issecretvalue or function() return false end
 
@@ -120,6 +120,10 @@ ns.defaults = {
 		enabled = true, texture = "blizzard", nameSize = 0, outline = "OUTLINE",
 		friendlyClassNames = true,
 	},
+	friends = {
+		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
+		enabled = true, where = "always", nameSize = 16,
+	},
 }
 
 local function Merge(target, defaults)
@@ -145,6 +149,49 @@ function ns.Print(msg)
 end
 
 -------------------------------------------------------------------------------
+-- Game nameplate settings (CVars). Features ask for values while they're active; the player's
+-- own values are saved the first time and put back when no feature wants them any more.
+-- Changes wait until out of combat.
+
+local cvarWants = {} -- owner -> { cvar = value }
+
+local function GetCVarValue(name)
+	return readable(call(C_CVar and C_CVar.GetCVar or GetCVar, name), "string")
+end
+
+local function SetCVarValue(name, value)
+	if GetCVarValue(name) ~= value then call(C_CVar and C_CVar.SetCVar or SetCVar, name, value) end
+end
+
+function ns.ApplyCVars()
+	if InCombatLockdown() or not ns.db then return end
+	local db = ns.db
+	db.savedCVars = db.savedCVars or {}
+	local wanted = {}
+	for _, values in pairs(cvarWants) do
+		for name, value in pairs(values) do wanted[name] = value end
+	end
+	for name, value in pairs(wanted) do
+		local current = GetCVarValue(name)
+		if current ~= nil then
+			if db.savedCVars[name] == nil then db.savedCVars[name] = current end
+			SetCVarValue(name, value)
+		end
+	end
+	for name, original in pairs(db.savedCVars) do
+		if wanted[name] == nil then
+			SetCVarValue(name, original)
+			db.savedCVars[name] = nil
+		end
+	end
+end
+
+-- values = { cvar = "value" } while the feature is active, nil when it isn't.
+function ns.WantCVars(owner, values)
+	cvarWants[owner] = values
+end
+
+-------------------------------------------------------------------------------
 -- Plate registry. Modules register Apply(plate, unit, info) and Clear(plate).
 
 ns.modules = {}
@@ -160,6 +207,22 @@ function ns.GetPlate(unit)
 	if not plate or not plate.UnitFrame then return end
 	if plate.IsForbidden and plate:IsForbidden() then return end
 	return plate
+end
+
+-- What our widgets hang from. Blizzard draws the plate through its UnitFrame (the base plate
+-- frame can be hidden on name-only plates), so parent to the UnitFrame and anchor to the
+-- health bar when it is showing, otherwise to the name.
+function ns.HealthBar(plate)
+	local uf = plate.UnitFrame
+	return uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+end
+
+function ns.Anchor(plate)
+	local uf = plate.UnitFrame
+	local bar = ns.HealthBar(plate)
+	if bar and bar:IsVisible() and (bar:GetAlpha() or 1) > 0 then return bar end
+	if uf and uf.name and uf.name:IsVisible() then return uf.name end
+	return uf or plate
 end
 
 -- Facts about a unit that every module needs, read once per update.
@@ -203,6 +266,14 @@ local function ClearPlate(unit)
 	end
 end
 
+-- Each module may have an UpdateCVars() that calls ns.WantCVars for the current context.
+function ns.UpdateCVars()
+	for _, module in ipairs(ns.modules) do
+		if module.UpdateCVars then pcall(module.UpdateCVars) end
+	end
+	ns.ApplyCVars()
+end
+
 function ns.RefreshUnit(unit)
 	if ns.plates[unit] then ApplyPlate(unit) end
 end
@@ -241,7 +312,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
 			"GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_UPDATE_RESTING",
-			"PLAYER_REGEN_ENABLED" }) do
+			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED" }) do
 			self:RegisterEvent(e)
 		end
 		if ns.Options then ns.Options.Build() end
@@ -254,10 +325,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_UPDATE_RESTING" then
 		ns.context = ns.Context()
 		ns.Data.OnZone()
-		if ns.Totems then ns.Totems.OnZone() end
+		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif event == "PLAYER_REGEN_ENABLED" then
-		if ns.Totems then ns.Totems.OnZone() end
+		ns.UpdateCVars()
 	else
 		ns.RefreshAll()
 	end

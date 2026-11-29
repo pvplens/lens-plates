@@ -107,9 +107,7 @@ end
 
 -- Health bar tint that survives Blizzard's own colour updates.
 local function BarTexture(plate)
-	local uf = plate.UnitFrame
-	local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
-	return bar
+	return ns.HealthBar(plate)
 end
 
 local function TintBar(plate, color)
@@ -151,7 +149,7 @@ function Totems.Apply(plate, unit, info)
 	end
 	local k = KINDS[kind]
 	t:ClearAllPoints()
-	t:SetPoint("BOTTOM", plate.UnitFrame or plate, "TOP", s.x, s.y)
+	t:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
 	t:SetSize(s.size, s.size)
 	t.tex:SetTexture(k.icon)
 	local important = kind ~= "generic"
@@ -189,31 +187,11 @@ local CVARS = {
 	nameplateShowEnemyMinus = "0",
 }
 
-local function GetCVarValue(name)
-	return readable(call(C_CVar and C_CVar.GetCVar or GetCVar, name), "string")
-end
-
-function Totems.OnZone()
-	if InCombatLockdown() then return end -- PLAYER_REGEN_ENABLED calls again
-	local db = ns.db
-	local s = db.totems
+function Totems.UpdateCVars()
+	local s = ns.db.totems
 	local where = ns.context
 	local inPvP = where == "arena" or where == "bg" or where == "blitz"
-	if s.enabled and s.manageCVars and inPvP and ns.ShowsHere(s.where) then
-		db.savedCVars = db.savedCVars or {}
-		for name, value in pairs(CVARS) do
-			local current = GetCVarValue(name)
-			if current ~= nil then
-				if db.savedCVars[name] == nil then db.savedCVars[name] = current end
-				if current ~= value then call(C_CVar and C_CVar.SetCVar or SetCVar, name, value) end
-			end
-		end
-	elseif db.savedCVars then
-		for name, value in pairs(db.savedCVars) do
-			call(C_CVar and C_CVar.SetCVar or SetCVar, name, value)
-		end
-		db.savedCVars = nil
-	end
+	ns.WantCVars("totems", (s.enabled and s.manageCVars and inPvP and ns.ShowsHere(s.where)) and CVARS or nil)
 end
 
 local events = CreateFrame("Frame")

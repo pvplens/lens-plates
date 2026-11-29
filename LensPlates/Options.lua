@@ -61,6 +61,11 @@ local CONTROLS = {
 	{ "totems", "x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
 	{ "totems", "y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
 
+	{ section = "Friendly players" },
+	{ "friends", "enabled", "Show allies as names", "Turns friendly player nameplates on as big class-coloured names without a health bar. Your own nameplate settings come back when it's off." },
+	{ "friends", "where", "Show in", nil, choices = ns.WHERE },
+	{ "friends", "nameSize", "Name size", nil, min = 8, max = 30, step = 1 },
+
 	{ section = "Plate style" },
 	{ "style", "enabled", "Style nameplates", "Texture and name font below. Nameplate size follows Blizzard's Nameplate Size setting." },
 	{ "style", "texture", "Health bar texture", nil, choices = function()
@@ -85,7 +90,7 @@ local function AddControl(control)
 		function() return ns.db[group][key] end,
 		function(value)
 			ns.db[group][key] = value
-			if group == "totems" and ns.Totems then ns.Totems.OnZone() end
+			if group == "totems" or group == "friends" then ns.UpdateCVars() end
 			ns.RefreshAll()
 		end)
 	if type(default) == "boolean" then

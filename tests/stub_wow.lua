@@ -37,6 +37,7 @@ local function Region(kind)
   function m:Hide() self.shown = false end
   function m:SetShown(v) self.shown = v and true or false end
   function m:IsShown() return self.shown end
+  function m:IsVisible() return self.shown end
   function m:SetAlpha(a) self.alpha = a end
   function m:GetAlpha() return self.alpha end
   function m:SetTexture(t) self.texture = t end

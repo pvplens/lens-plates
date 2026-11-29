@@ -76,9 +76,10 @@ local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local function Holder(plate)
 	local h = plate.lensHolder
 	if h then return h end
-	h = CreateFrame("Frame", nil, plate)
-	h:SetAllPoints(plate)
-	h:SetFrameLevel((plate:GetFrameLevel() or 0) + 20)
+	local parent = plate.UnitFrame or plate
+	h = CreateFrame("Frame", nil, parent)
+	h:SetAllPoints(parent)
+	h:SetFrameLevel((parent:GetFrameLevel() or 0) + 20)
 	plate.lensHolder = h
 
 	local icon = CreateFrame("Frame", nil, h)
@@ -112,7 +113,7 @@ end
 local function LayoutIcon(icon, plate, size, x, y, framed)
 	local s = ns.db.icons
 	icon:ClearAllPoints()
-	icon:SetPoint("BOTTOM", plate.UnitFrame or plate, "TOP", x or 0, y or 0)
+	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
 	icon:SetSize(size, size)
 	icon.tex:SetSize(size, size)
 	local circle = framed and s.shape == "circle"
@@ -221,7 +222,7 @@ local function ShowArenaNumber(h, plate, info)
 		if name then
 			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
 		else
-			h.number:SetPoint("BOTTOM", plate, "TOP", s.x, s.y)
+			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
 		end
 	end
 	h.number:Show()
@@ -231,13 +232,14 @@ end
 -- Test mode: sample data on every plate so settings can be tuned anywhere.
 
 local SAMPLE_CLASSES = { "WARRIOR", "PRIEST", "MAGE", "DRUID", "SHAMAN", "ROGUE", "PALADIN", "WARLOCK" }
+-- Real data wins; samples only fill what the game doesn't give us, so each plate looks different.
 local function ApplyTestData(unit, info)
 	local n = tonumber(unit:match("(%d+)$")) or 1
 	info.isPlayer = true
-	info.class = SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
-	info.role = (n % 3 == 0) and "HEALER" or "DAMAGER"
-	info.arenaIndex = (n - 1) % 3 + 1
-	if n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 else info.carrier = nil end
+	info.class = info.class or SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
+	if not info.role then info.role = (n % 3 == 0) and "HEALER" or "DAMAGER" end
+	info.arenaIndex = info.arenaIndex or ((n - 1) % 3 + 1)
+	if info.carrier == nil and n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 end
 end
 
 -------------------------------------------------------------------------------

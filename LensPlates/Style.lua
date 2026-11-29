@@ -58,14 +58,18 @@ function Style.Apply(plate, unit, info)
 	end
 
 	if name then
-		if s.nameSize and s.nameSize > 0 or s.outline ~= "OUTLINE" then
+		local f = ns.db.friends
+		-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
+		local ally = info.isPlayer and not info.isEnemy
+		local friendSize = f.enabled and ally and ns.ShowsHere(f.where) and f.nameSize
+		if friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
 			font = ns.Readable(font) or STANDARD_TEXT_FONT
-			size = (s.nameSize and s.nameSize > 0) and s.nameSize or ns.Readable(size) or 10
+			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
 			name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 		end
-		local color = s.friendlyClassNames and info.isFriend and info.isPlayer and info.class
+		local color = s.friendlyClassNames and ally and info.class
 			and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 		name.lensColor = color or nil
 		if color then
@@ -93,6 +97,21 @@ function Style.Clear(plate)
 		bar:SetStatusBarTexture(bar.lensOriginalTexture)
 	end
 	plate.lensTextured = nil
+end
+
+-- Friendly players as names only: Blizzard's own name-only mode does the hiding, so it works
+-- wherever the game allows friendly plates.
+function Style.UpdateCVars()
+	local f = ns.db.friends
+	if f.enabled and ns.ShowsHere(f.where) then
+		ns.WantCVars("friends", {
+			nameplateShowFriends = "1",
+			nameplateShowFriendlyPlayers = "1",
+			nameplateShowOnlyNameForFriendlyPlayerUnits = "1",
+		})
+	else
+		ns.WantCVars("friends", nil)
+	end
 end
 
 ns.RegisterModule(Style)

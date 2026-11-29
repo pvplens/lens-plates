@@ -33,6 +33,8 @@ check(p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena spec drawn
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):find("Healer"), "friendly healer icon")
 check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
 check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
+check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly players shown as names")
+check(p2.UnitFrame.name.font and p2.UnitFrame.name.font[2] == 16, "friendly name enlarged")
 check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
 check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
@@ -66,11 +68,14 @@ check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
 WORLD.instance, WORLD.resting = "none", true
 fire("PLAYER_ENTERING_WORLD")
 check(not PLATES.nameplate2.lensHolder.icon.shown, "icons hidden in city by default")
+check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly names stay on in city (Show in: everywhere)")
 check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
 
 -- Test mode shows samples anywhere.
+WORLD.units.nameplate3.carrier = nil
 SlashCmdList.LENSPLATES("test")
 check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
+check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 SlashCmdList.LENSPLATES("test")
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
