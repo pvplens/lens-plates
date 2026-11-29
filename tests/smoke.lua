@@ -148,24 +148,24 @@ check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city"
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 SlashCmdList.LENSPLATES("test")
 
--- Options panel: every control registers, nested keys read and write the right table.
-local registered, setters = 0, {}
-local function obj() return setmetatable({}, { __index = function() return function() return obj() end end }) end
-Settings = setmetatable({
-  RegisterVerticalLayoutCategory = function() return obj(), obj() end,
-  RegisterProxySetting = function(_, var, _, _, _, get, set) registered = registered + 1 setters[var] = { get, set } return obj() end,
-  CreateControlTextContainer = function() return obj() end,
-}, { __index = function() return function() return obj() end end })
-CreateSettingsButtonInitializer = function() return obj() end
-CreateSettingsListSectionHeaderInitializer = function() return obj() end
-MinimalSliderWithSteppersMixin = { Label = {} }
-ns.debug = true
+-- Options window: builds, every row becomes a control, settings write by path, tabs reset.
+MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChanged = 1 } }
+UISpecialFrames = {}
 ns.Options.Build()
-local healerRole = setters["LensPlates_icons_roles_HEALER"]
-check(registered > 40 and healerRole and healerRole[1]() == true, "options register, nested role key reads")
-healerRole[2](false)
-check(LensPlatesDB.icons.roles.HEALER == false, "nested role key writes")
-healerRole[2](true)
+check(ns.Options.Open() == true, "options window opens")
+local rows = 0
+for _, tab in ipairs(ns.Options.TABS) do
+  for _, row in ipairs(tab.rows) do if row[1] then rows = rows + 1 end end
+end
+check(#ns.Options.controls == rows and rows > 50, "every option row has a working control (" .. rows .. ")")
+ns.Options.SetValue("icons.roles.TANK", false)
+check(LensPlatesDB.icons.roles.TANK == false, "nested setting writes")
+ns.Options.SetValue("style.nameSize", 18)
+for _, tab in ipairs(ns.Options.TABS) do if tab.key == "names" then ns.Options.ResetTab(tab) end end
+check(LensPlatesDB.style.nameSize == 0 and LensPlatesDB.icons.roles.TANK == false, "reset only touches its own tab")
+for _, tab in ipairs(ns.Options.TABS) do ns.Options.SelectTab(tab.key) end
+check(#(LensPlatesDB.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((LensPlatesDB.errors or {})[1]))
+ns.Options.SetValue("icons.roles.TANK", true)
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

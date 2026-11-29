@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.9"
+ns.version = "0.2.0"
 
 local issecret = issecretvalue or function() return false end
 
@@ -337,6 +337,13 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		local h = LensPlatesDB.healer
 		if h and h.size == 30 and not LensPlatesDB.migrated016 then h.size = 0 end
 		LensPlatesDB.migrated016 = true
+		-- 0.2.0: the "Style nameplates" master switch and the healer role toggle are gone;
+		-- each tab has its own switches, and healers always show their cross in role mode.
+		if not LensPlatesDB.migrated020 then
+			if LensPlatesDB.style then LensPlatesDB.style.enabled = true end
+			if LensPlatesDB.icons and LensPlatesDB.icons.roles then LensPlatesDB.icons.roles.HEALER = true end
+			LensPlatesDB.migrated020 = true
+		end
 		Merge(LensPlatesDB, ns.defaults)
 		ns.db = LensPlatesDB
 		self:UnregisterEvent("ADDON_LOADED")

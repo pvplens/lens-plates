@@ -102,6 +102,8 @@ local function Holder(plate)
 	return h
 end
 Icons.Holder = Holder
+Icons.SetClassIcon = SetClassIcon
+Icons.SetRoleIcon = SetRoleIcon
 
 local function ResetTexture(tex)
 	tex:SetTexture(nil)
@@ -174,7 +176,7 @@ local function DrawIdentity(icon, plate, info)
 	if kind == "role" then
 		if info.role then
 			-- Roles switched off show nothing, so "healers only" really means only healers.
-			if not s.roles[info.role] then return false end
+			if info.role ~= "HEALER" and not s.roles[info.role] then return false end
 			drawn = SetRoleIcon(icon.tex, info.role)
 			if drawn then LayoutIcon(icon, plate, s.size, s.x, s.y, false) return true end
 		elseif not s.roleFallback then

@@ -13,7 +13,7 @@ Style.TEXTURES = {
 	{ "raid", "Raid", "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
 }
 
-local function TexturePath(key)
+function Style.TexturePath(key)
 	for _, entry in ipairs(Style.TEXTURES) do
 		if entry[1] == key then return entry[3] end
 	end
@@ -243,7 +243,7 @@ function Style.Apply(plate, unit, info)
 		return
 	end
 
-	local path = TexturePath(s.texture)
+	local path = Style.TexturePath(s.texture)
 	if bar and path then
 		if not bar.lensOriginalTexture then
 			local tex = bar:GetStatusBarTexture()

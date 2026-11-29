@@ -1,3 +1,4 @@
+tinsert = table.insert
 -- Minimal fake WoW API for smoke tests. Secret values are a sentinel that errors on any use.
 SECRET = setmetatable({}, {
   __tostring = function() error("touched a secret value") end,
@@ -77,7 +78,10 @@ local function Region(kind)
   function m:AddAuraSlot(name, filter, opts) self.slots = (self.slots or 0) + 1 end
   function m:SetUnit(u) self.unit = u end
   function m:SetEnabled(v) self.enabled = v end
-  return setmetatable(r, { __index = m })
+  -- Anything else a widget is asked to do is accepted and ignored.
+  return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end if type(k) == "string" and (k:match("^Set%u") or k:match("^Get%u") or k:match("^Enable") or k:match("^Register")
+    or k:match("^Start") or k:match("^Stop") or k:match("^Init") or k:match("^Generate") or k:match("^Setup")
+    or k:match("^Add") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
 end
 FRAMES = {}
 CreateFrame = function(kind, name, parent, template)
