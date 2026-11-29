@@ -62,8 +62,9 @@ local CONTROLS = {
 	{ "totems", "y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
 
 	{ section = "Friendly players" },
-	{ "friends", "enabled", "Show allies as names", "Turns friendly player nameplates on as big class-coloured names without a health bar. Your own nameplate settings come back when it's off." },
+	{ "friends", "enabled", "Show allies as names", "Turns friendly and other-faction player nameplates on as big class-coloured names without a health bar. Your own nameplate settings come back when it's off." },
 	{ "friends", "where", "Show in", nil, choices = ns.WHERE },
+	{ "friends", "hideBars", "Hide their health bars", "Also hides health bars on other-faction players you can't attack, who otherwise keep them." },
 	{ "friends", "nameSize", "Name size", nil, min = 8, max = 30, step = 1 },
 
 	{ section = "Plate style" },

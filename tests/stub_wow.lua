@@ -93,7 +93,7 @@ local function U(unit) return WORLD.units[unit] or WORLD.arena[unit] or {} end
 UnitExists = function(u) return WORLD.units[u] ~= nil or WORLD.arena[u] ~= nil end
 UnitIsPlayer = function(u) return U(u).player or false end
 UnitIsFriend = function(_, u) return U(u).friend or false end
-UnitCanAttack = function(_, u) return not U(u).friend end
+UnitCanAttack = function(_, u) return not (U(u).friend or U(u).peaceful) end
 UnitIsMinion = function(u) return U(u).minion or false end
 UnitIsOtherPlayersPet = function(u) return U(u).pet or false end
 UnitName = function(u) return U(u).name, nil end
@@ -107,7 +107,7 @@ GetSpecializationInfoByID = function(id) return id, "Spec", "", 12345, "HEALER" 
 UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i) elements.specPortrait:SetTexture("secret-spec-" .. i) end }
 AuraUtil = { AuraFilters = { Helpful = "HELPFUL", Important = "IMPORTANT" },
   CreateFilterString = function(...) return table.concat({ ... }, "|") end }
-C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or "1" end,
+C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or (n == "nameplateShowEnemies" and "0") or "1" end,
   SetCVar = function(n, v) CVARS = CVARS or {} CVARS[n] = v end }
 Settings = nil -- options panel not exercised here
 print = function(...) local t = {} for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end io.write(table.concat(t, " "), "\n") end

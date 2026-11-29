@@ -26,6 +26,26 @@ local function HealthBar(uf)
 	return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar)
 end
 
+-- The bar's frame: Blizzard's container when there is one, so the border goes too.
+local function BarFrame(uf)
+	return uf.HealthBarsContainer or uf.healthBar
+end
+
+-- Other-faction players you can't attack use enemy-type plates, which Blizzard's name-only
+-- mode doesn't cover. Their health bar is hidden here so they look like your own allies.
+local function SetBarHidden(plate, hide)
+	local uf = plate.UnitFrame
+	local frame = uf and BarFrame(uf)
+	if not frame then return end
+	if hide then
+		frame:SetAlpha(0)
+		plate.lensBarHidden = true
+	elseif plate.lensBarHidden then
+		frame:SetAlpha(1)
+		plate.lensBarHidden = nil
+	end
+end
+
 local function ColorName(name)
 	local color = name.lensColor
 	if color then
@@ -57,11 +77,14 @@ function Style.Apply(plate, unit, info)
 		plate.lensTextured = true
 	end
 
+	local f = ns.db.friends
+	-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
+	local ally = info.isPlayer and not info.isEnemy
+	local asName = f.enabled and ally and ns.ShowsHere(f.where)
+	SetBarHidden(plate, asName and f.hideBars and not ns.testMode)
+
 	if name then
-		local f = ns.db.friends
-		-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
-		local ally = info.isPlayer and not info.isEnemy
-		local friendSize = f.enabled and ally and ns.ShowsHere(f.where) and f.nameSize
+		local friendSize = asName and f.nameSize
 		if friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
@@ -87,6 +110,7 @@ end
 function Style.Clear(plate)
 	local uf = plate.UnitFrame
 	if not uf then return end
+	SetBarHidden(plate, false)
 	if uf.name then
 		uf.name.lensColor = nil
 		local original = uf.name.lensOriginalFont
@@ -99,13 +123,14 @@ function Style.Clear(plate)
 	plate.lensTextured = nil
 end
 
--- Friendly players as names only: Blizzard's own name-only mode does the hiding, so it works
--- wherever the game allows friendly plates.
+-- Friendly players as names only: Blizzard's own name-only mode hides bars on your own faction.
+-- The other faction in cities counts as "enemy" to the plate toggles even when you can't attack
+-- them, so enemy plates must be on as well or most of a city has no plate at all.
 function Style.UpdateCVars()
 	local f = ns.db.friends
 	if f.enabled and ns.ShowsHere(f.where) then
 		ns.WantCVars("friends", {
-			nameplateShowFriends = "1",
+			nameplateShowEnemies = "1",
 			nameplateShowFriendlyPlayers = "1",
 			nameplateShowOnlyNameForFriendlyPlayerUnits = "1",
 		})

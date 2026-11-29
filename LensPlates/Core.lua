@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.1"
+ns.version = "0.1.2"
 
 local issecret = issecretvalue or function() return false end
 
@@ -122,7 +122,7 @@ ns.defaults = {
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
-		enabled = true, where = "always", nameSize = 16,
+		enabled = true, where = "always", nameSize = 20, hideBars = true,
 	},
 }
 
@@ -306,6 +306,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 ~= ADDON then return end
 		LensPlatesDB = LensPlatesDB or {}
+		-- 0.1.2: friendly names were too small at 16; move untouched settings to the new default.
+		local f = LensPlatesDB.friends
+		if f and f.nameSize == 16 and not LensPlatesDB.migrated012 then f.nameSize = 20 end
+		LensPlatesDB.migrated012 = true
 		Merge(LensPlatesDB, ns.defaults)
 		ns.db = LensPlatesDB
 		self:UnregisterEvent("ADDON_LOADED")
@@ -348,11 +352,19 @@ SlashCmdList.LENSPLATES = function(msg)
 	elseif msg == "debug" then
 		ns.debug = not ns.debug
 		ns.Print("debug " .. (ns.debug and "on" or "off"))
+	elseif msg == "cvars" then
+		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriends",
+			"nameplateShowFriendlyPlayers", "nameplateShowOnlyNameForFriendlyPlayerUnits",
+			"nameplateShowFriendlyNpcs", "nameplateMaxDistance", "nameplateShowEnemyTotems",
+			"nameplateShowEnemyMinions", "nameplateShowEnemyGuardians", "nameplateShowEnemyMinus" }) do
+			local value = GetCVarValue(name)
+			ns.Print(name .. " = " .. (value or "(not a setting)"))
+		end
 	elseif msg == "reset" then
 		ns.ResetSettings()
 		ns.Print("settings reset to defaults.")
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens test, /lens reset, /lens debug")
+		ns.Print("/lens test, /lens cvars, /lens reset, /lens debug")
 	end
 end

@@ -34,7 +34,7 @@ check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):find("He
 check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
 check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly players shown as names")
-check(p2.UnitFrame.name.font and p2.UnitFrame.name.font[2] == 16, "friendly name enlarged")
+check(p2.UnitFrame.name.font and p2.UnitFrame.name.font[2] == 20, "friendly name enlarged")
 check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
 check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
@@ -70,6 +70,19 @@ fire("PLAYER_ENTERING_WORLD")
 check(not PLATES.nameplate2.lensHolder.icon.shown, "icons hidden in city by default")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly names stay on in city (Show in: everywhere)")
 check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
+check(C_CVar.GetCVar("nameplateShowEnemies") == "1", "enemy-type plates on so the other faction gets plates")
+
+-- Other faction in a city: enemy-type plate, not attackable -> name only, bar hidden.
+WORLD.units.nameplate4 = { player = true, peaceful = true, name = "Alliguy", class = "PALADIN" }
+fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+local p4c = PLATES.nameplate4
+check(p4c.UnitFrame.healthBar.alpha == 0, "other-faction player's health bar hidden")
+check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
+LensPlatesDB.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
+check(p4c.UnitFrame.healthBar.alpha == 1, "friends off brings the bar back")
+check(C_CVar.GetCVar("nameplateShowEnemies") == "0", "friends off restores the enemy plate setting")
+LensPlatesDB.friends.enabled = true; ns.UpdateCVars(); ns.RefreshAll()
+WORLD.units.nameplate4 = nil
 
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
