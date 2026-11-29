@@ -48,6 +48,51 @@ function Style.FontPath(key)
 	return LSM and LSM:Fetch("font", key, true) or nil
 end
 
+-------------------------------------------------------------------------------
+-- Match BG Lens: use the bar texture and font of the BG Lens profile in use. Read each time
+-- they are used, so a change in BG Lens shows here on the next plate update.
+
+-- BG Lens font names that Lens Plates ships itself (same files), so they work without SharedMedia.
+local BGLENS_FONTS = {
+	["Lens Bold"] = "lens", ["PT Sans Narrow Bold"] = "ptsans", ["Inter SemiBold"] = "inter",
+	["Friz Quadrata"] = "friz", ["Blizzard"] = "blizzard", [""] = "blizzard",
+}
+
+function Style.BGLensLook()
+	local db = rawget(_G, "LensBattlegroundsDB")
+	local profile = type(db) == "table" and type(db.profiles) == "table" and db.profiles[db.active]
+	local look = type(profile) == "table" and profile.appearance
+	if type(look) ~= "table" then return end
+	return look.barTexture, look.font
+end
+
+function Style.HasBGLens()
+	return Style.BGLensLook() ~= nil or (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("LensBattlegrounds")) == true
+end
+
+-- The health bar texture and font in use: the profile's own, or BG Lens's when matching it.
+function Style.BarTextureKey()
+	local s = ns.db.style
+	if s.matchBGLens then
+		local texture = Style.BGLensLook()
+		if type(texture) == "string" and texture ~= "" and Style.TexturePath(texture) then return texture end
+	end
+	return s.texture
+end
+
+function Style.FontKey()
+	local s = ns.db.style
+	if s.matchBGLens then
+		local _, font = Style.BGLensLook()
+		if type(font) == "string" then
+			local own = BGLENS_FONTS[font]
+			if own then return own end
+			if Style.FontPath(font) then return font end
+		end
+	end
+	return s.font
+end
+
 local function SetShadow(text, on)
 	if not text.SetShadowOffset then return end
 	if text.lensOriginalShadow == nil and text.GetShadowOffset then
@@ -347,7 +392,7 @@ local function SetHealthTexts(bar, place, size)
 		if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
 		local o = text.lensOriginalFont
 		if size and size > 0 then
-			local face = Style.FontPath(ns.db.style.font) or ns.Readable(o[1]) or STANDARD_TEXT_FONT
+			local face = Style.FontPath(Style.FontKey()) or ns.Readable(o[1]) or STANDARD_TEXT_FONT
 			text:SetFont(face, size, "OUTLINE")
 			ns.KeepTextHeight(text, size)
 			text.lensFont = true
@@ -381,7 +426,7 @@ function Style.Apply(plate, unit, info)
 		return
 	end
 
-	local path = Style.TexturePath(s.texture)
+	local path = Style.TexturePath(Style.BarTextureKey())
 	if bar and path then
 		if not bar.lensOriginalTexture then
 			local tex = bar:GetStatusBarTexture()
@@ -442,7 +487,7 @@ function Style.Apply(plate, unit, info)
 		local friendSize = asName and f.nameSize
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
-		local face = Style.FontPath(s.font)
+		local face = Style.FontPath(Style.FontKey())
 		if face or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end

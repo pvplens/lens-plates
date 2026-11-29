@@ -310,6 +310,17 @@ do
   check(#ns.Profiles.List() == 2, "clicking a preset again reuses its one profile")
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena")
   check(ns.Profiles.Current() == before, "previous profile kept")
+  local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)
+  check(bname == "Blitz" and blitz.healer.glow == true and blitz.carriers.enabled == true, "new installs start on the Blitz preset")
+  -- Match BG Lens: its active profile's bar texture and font are used, and followed live.
+  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "flat", font = "PT Sans Narrow Bold" } } } }
+  ns.db.style.matchBGLens = true
+  check(ns.Style.BarTextureKey() == "flat" and ns.Style.FontKey() == "ptsans", "match BG Lens uses its bar and font")
+  LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
+  check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
+  ns.db.style.matchBGLens = false
+  check(ns.Style.FontKey() == ns.db.style.font, "match off uses the profile's own font")
+  LensBattlegroundsDB = nil
   WORLD.units.nameplate18 = nil
 end
 

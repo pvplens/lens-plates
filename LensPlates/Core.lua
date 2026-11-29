@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.17"
+ns.version = "0.3.18"
 
 local issecret = issecretvalue or function() return false end
 
@@ -141,7 +141,7 @@ ns.defaults = {
 		important = true, otherBuffs = true, manageCVars = true,
 	},
 	style = {
-		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 14, outline = "OUTLINE", shadow = false,
+		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, nameSize = 14, outline = "OUTLINE", shadow = false,
 		nameAbove = true, nameAlign = "CENTER", nameY = 2, nameWidth = 0,
 		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		npcNameSize = 13, enemyNameColor = "blizzard", hideNpcNames = false,
@@ -187,8 +187,15 @@ function Profiles.List()
 	return list
 end
 
+-- The profile characters use until they pick one: Blitz on new installs, Default before that.
+function Profiles.Fallback()
+	local name = ns.state.defaultProfile
+	if name and ns.state.profiles[name] then return name end
+	return "Default"
+end
+
 function Profiles.Current()
-	return ns.state.chars[CharKey()] or "Default"
+	return ns.state.chars[CharKey()] or Profiles.Fallback()
 end
 
 local function Activate(name)
@@ -216,35 +223,39 @@ end
 -- One-click starting points. Each makes a new profile from the defaults plus these
 -- settings and switches to it; the old profile is kept, so it can be picked again.
 ns.PRESETS = {
-	{ key = "starter", name = "Clean", text = "Class icons on everyone, healer crosses, class-coloured enemy bars, health number left of the bar, thin black borders, compact green/grey cast bars, white border and arrows on your target. Shown everywhere, cities included.", set = {
-		["icons.where"] = "always", ["icons.friendlyKind"] = "class", ["icons.enemyKind"] = "class", ["icons.size"] = 26,
-		["healer.where"] = "always", ["style.enemyClassBars"] = true, ["style.healthText"] = "value", ["style.healthTextPos"] = "left",
-		["style.healthTextSize"] = 11, ["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth",
-		["style.font"] = "lens", ["style.nameSize"] = 14, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
-		["target.arrows"] = true, ["target.border"] = true, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["cast.textAlign"] = "CENTER",
-		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
+	{ key = "minimal", name = "Minimal", text = "Just the plates: class-coloured bars with a thin border, names above, health percent beside the bar, compact cast bars and your target marked. No icons.", set = {
+		["icons.enabled"] = false, ["healer.enabled"] = false, ["carriers.enabled"] = false, ["arena.enabled"] = false,
+		["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
+		["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth", ["style.font"] = "lens", ["style.nameSize"] = 14,
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+		["target.border"] = true, ["target.arrows"] = true, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["cast.textAlign"] = "CENTER",
+		["cast.timer"] = false, ["absorb.enabled"] = false,
 	} },
-	{ key = "bgs", name = "Battlegrounds", text = "Health bars on allies and enemies with names centred above, healer crosses (with a glow) on allied healers, class icons on enemies, class-coloured bars; flag and orb carriers; small icons so crowds stay readable; NPC names hidden; no cast timer.", set = {
-		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
-		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
-		["icons.size"] = 24, ["icons.bgSize"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
-		["carriers.enabled"] = true, ["carriers.size"] = 30, ["style.enemyClassBars"] = true, ["style.hideNpcNames"] = true,
-		["style.healthText"] = "value", ["style.healthTextPos"] = "left", ["style.border"] = true, ["style.texture"] = "smooth",
-		["style.font"] = "lens", ["friends.nameSize"] = 16, ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
-		["target.arrows"] = true, ["cast.timer"] = false, ["cast.colors"] = true,
-		-- Allies get a health bar too, with every name centred above its bar.
+	{ key = "arena", name = "Arena", text = "Bars on your team too, spec icons on both teams, class-coloured arena numbers next to names, big totem icons, a taller target bar with arrows, purple arrows on your focus, absorbs and a cast timer.", set = {
 		["friends.enabled"] = false, ["style.friendlyClassBars"] = true,
-		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
-	} },
-	{ key = "arena", name = "Arena", text = "Spec icons on both teams, class-coloured arena numbers next to names, big totem icons, health percent left of the bar, a taller target bar with arrows, purple arrows on your focus, cast timer on.", set = {
 		["icons.where"] = "always", ["icons.friendlyKind"] = "spec", ["icons.enemyKind"] = "spec", ["icons.size"] = 30,
 		["healer.where"] = "always", ["arena.enabled"] = true, ["arena.mode"] = "prefix", ["arena.colorByClass"] = true, ["arena.size"] = 22,
 		["totems.size"] = 34, ["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
 		["style.healthTextSize"] = 12, ["style.border"] = true, ["style.borderSize"] = 2, ["style.texture"] = "smooth", ["style.font"] = "lens",
-		["target.height"] = 18, ["target.arrows"] = true, ["focus.arrows"] = true, ["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true,
-		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER",
+		["style.nameSize"] = 15, ["target.height"] = 18, ["target.arrows"] = true, ["focus.arrows"] = true,
+		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+	} },
+	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: bars on both teams, healer crosses with a glow, class icons on enemies, big flag and orb icons on carriers, smaller icons so crowds stay readable, NPC names hidden.", set = {
+		["friends.enabled"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
+		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
+		["icons.roles.TANK"] = false, ["icons.roles.DAMAGER"] = false, ["icons.roleFallback"] = false,
+		["icons.size"] = 24, ["icons.bgSize"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
+		["carriers.enabled"] = true, ["carriers.size"] = 34, ["style.hideNpcNames"] = true,
+		["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
+		["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth", ["style.font"] = "lens", ["style.nameSize"] = 14,
+		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
+		["target.border"] = true, ["target.arrows"] = true, ["target.height"] = 14,
+		["cast.timer"] = false, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["absorb.enabled"] = true,
 	} },
 }
+-- What new installs start on.
+ns.DEFAULT_PRESET = "blitz"
 
 local function SetPath(root, path, value)
 	local t = root
@@ -258,14 +269,20 @@ local function SetPath(root, path, value)
 end
 
 -- New profile, copied from the current one.
-function Profiles.FromPreset(key)
+local function PresetProfile(key)
 	local preset
 	for _, p in ipairs(ns.PRESETS) do if p.key == key then preset = p end end
-	if not preset then return false end
-	-- One profile per preset: clicking again starts that profile over, never a copy.
-	local name = preset.name
+	if not preset then return end
 	local profile = Copy(ns.defaults)
 	for path, value in pairs(preset.set) do SetPath(profile, path, value) end
+	return preset.name, profile
+end
+Profiles.PresetProfile = PresetProfile
+
+function Profiles.FromPreset(key)
+	-- One profile per preset: clicking again starts that profile over, never a copy.
+	local name, profile = PresetProfile(key)
+	if not name then return false end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
 	return name
@@ -279,10 +296,10 @@ function Profiles.New(name)
 end
 
 function Profiles.Delete(name)
-	if name == "Default" or not ns.state.profiles[name] then return false end
+	if name == Profiles.Fallback() or not ns.state.profiles[name] then return false end
 	ns.state.profiles[name] = nil
 	for char, used in pairs(ns.state.chars) do
-		if used == name then ns.state.chars[char] = "Default" end
+		if used == name then ns.state.chars[char] = Profiles.Fallback() end
 	end
 	Profiles.Use(Profiles.Current())
 	return true
@@ -635,12 +652,34 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			LensPlatesDB.migrated020 = true
 		end
 		-- 0.2.1: settings move into profiles; what was there becomes "Default".
+		local fresh = false
 		if not LensPlatesDB.profiles then
 			local default = {}
 			for key in pairs(ns.defaults) do
 				if LensPlatesDB[key] ~= nil then default[key] = LensPlatesDB[key] LensPlatesDB[key] = nil end
 			end
+			fresh = next(default) == nil
 			LensPlatesDB.profiles = { Default = default }
+		end
+		-- 0.3.18: new installs start on the Blitz preset.
+		if fresh then
+			local name, profile = Profiles.PresetProfile(ns.DEFAULT_PRESET)
+			if name then
+				LensPlatesDB.profiles = { [name] = profile }
+				LensPlatesDB.defaultProfile = name
+			end
+		end
+		-- 0.3.18: the Battlegrounds preset became Blitz; Clean is no longer a preset but stays
+		-- as an ordinary profile for anyone using it.
+		if not LensPlatesDB.migrated318 then
+			local profiles = LensPlatesDB.profiles
+			if profiles.Battlegrounds and not profiles.Blitz then
+				profiles.Blitz, profiles.Battlegrounds = profiles.Battlegrounds, nil
+				for char, used in pairs(LensPlatesDB.chars or {}) do
+					if used == "Battlegrounds" then LensPlatesDB.chars[char] = "Blitz" end
+				end
+			end
+			LensPlatesDB.migrated318 = true
 		end
 		-- 0.2.3: "hide dead players" was shipped on as a fix for floating names, which it
 		-- wasn't (that was the name anchor); it is an opt-in option now.

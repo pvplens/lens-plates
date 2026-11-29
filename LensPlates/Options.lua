@@ -52,15 +52,15 @@ Options.TABS = {
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
-			{ note = "Every character starts on Default. Pick another profile here to give this character its own settings. New copies the current profile." },
+			{ note = "New characters start on the default profile (Blitz on new installs). Pick another here to give this character its own settings. New copies the current profile." },
 			{ header = "Presets" },
 			{ note = "Each preset has one profile of its own; clicking it switches to that profile and starts it over. Your current profile is kept: pick it above to go back." },
-			{ button = "Clean", tooltip = PresetText("starter"), click = function() ns.Profiles.FromPreset("starter") end },
-			{ note = PresetText("starter") },
-			{ button = "Battlegrounds", tooltip = PresetText("bgs"), click = function() ns.Profiles.FromPreset("bgs") end },
-			{ note = PresetText("bgs") },
+			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() ns.Profiles.FromPreset("minimal") end },
+			{ note = PresetText("minimal") },
 			{ button = "Arena", tooltip = PresetText("arena"), click = function() ns.Profiles.FromPreset("arena") end },
 			{ note = PresetText("arena") },
+			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() ns.Profiles.FromPreset("blitz") end },
+			{ note = PresetText("blitz") },
 
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
@@ -78,7 +78,7 @@ Options.TABS = {
 	},
 	{
 		key = "bars", name = "Bars",
-		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.texture", "friends.hideBars",
+		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.matchBGLens", "style.texture", "friends.hideBars",
 			"style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
 			"absorb" },
@@ -88,6 +88,7 @@ Options.TABS = {
 			{ "style.enemyHeight", "Enemy bar height (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
 			{ header = "Look" },
+			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
 			{ "friends.hideBars", "Hide health bars on allies", "With Show allies as names on, also hides bars on other-faction players you can't attack." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars." },
@@ -171,7 +172,7 @@ Options.TABS = {
 			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm", "style.hideEnemyRealm" },
 		rows = {
 			{ header = "Font" },
-			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers.", choices = Fonts },
+			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Match BG Lens (Bars page) overrides this.", choices = Fonts },
 			{ "style.outline", "Outline", nil, choices = OUTLINES },
 			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
 			{ header = "Size and colour" },
@@ -909,7 +910,7 @@ function DrawCast(p, sample, tabKey)
 	if c.iconOutside then bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
 	else bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0) end
 	bar.icon:SetShown(c.showIcon)
-	local font = ns.Style.FontPath(ns.db.style.font) or STANDARD_TEXT_FONT
+	local font = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
 	bar.text:SetFont(font, textSize, "OUTLINE")
 	bar.text:ClearAllPoints()
@@ -993,7 +994,7 @@ local function DrawPlate(p, sample, tabKey)
 	p.bar:ClearAllPoints()
 	p.bar:SetPoint("CENTER", p, "CENTER", 0, -14)
 	p.bar:SetSize(math.min(width, 260), height)
-	p.bar:SetStatusBarTexture(ns.Style.TexturePath(s.texture) or "Interface\\TargetingFrame\\UI-StatusBar")
+	p.bar:SetStatusBarTexture(ns.Style.TexturePath(ns.Style.BarTextureKey()) or "Interface\\TargetingFrame\\UI-StatusBar")
 	local r, g, b = 0.8, 0.12, 0.1
 	if sample.friendly then r, g, b = 0.1, 0.75, 0.2 end
 	if isTotem and db.totems.colorBar then r, g, b = 0.55, 0.75, 0.55 end
@@ -1010,7 +1011,7 @@ local function DrawPlate(p, sample, tabKey)
 	if s.healthTextPos == "left" then p.htext:SetPoint("RIGHT", p.bar, "LEFT", -4, 0)
 	elseif s.healthTextPos == "right" then p.htext:SetPoint("LEFT", p.bar, "RIGHT", 4, 0)
 	else p.htext:SetPoint("RIGHT", p.bar, "RIGHT", -3, 0) end
-	local hfont = ns.Style.FontPath(s.font) or STANDARD_TEXT_FONT
+	local hfont = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
 	p.htext:SetFont(hfont, (s.healthTextSize or 0) > 0 and s.healthTextSize or 10, "OUTLINE")
 	-- Shield bar sample: a fifth of maximum health.
 	if not p.shield then
@@ -1026,7 +1027,7 @@ local function DrawPlate(p, sample, tabKey)
 	p.shield:SetStatusBarColor(ab.color.r, ab.color.g, ab.color.b, (ab.alpha or 60) / 100)
 
 	-- Name
-	local font = ns.Style.FontPath(s.font) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+	local font = ns.Style.FontPath(ns.Style.FontKey()) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 14)
 	p.name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 	ns.Style.SetShadow(p.name, s.shadow)
