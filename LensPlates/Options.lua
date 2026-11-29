@@ -219,7 +219,9 @@ Options.TABS = {
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
-			{ "healer.glow", "Glow behind healer crosses", "A soft green ring behind the cross, so healers stand out in a crowd." },
+			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd." },
+			{ "healer.glowColor", "Glow colour" },
+			{ "healer.glowPulse", "Pulse the glow", "The glow slowly brightens and dims." },
 		},
 	},
 	{
@@ -789,7 +791,6 @@ local function DrawIcon(p, sample, tabKey)
 	local s, icon = db.icons, p.icon
 	icon:Hide()
 	if p.iconBorder then p.iconBorder:Hide() end
-	if p.healGlow then p.healGlow:Hide() end
 	local healGlow
 	p.iconFramed = nil
 	icon:RemoveMaskTexture(p.mask)
@@ -841,20 +842,8 @@ local function DrawIcon(p, sample, tabKey)
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()
 	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
-	if healGlow then
-		if not p.healGlow then
-			p.healGlow = p:CreateTexture(nil, "BACKGROUND", nil, -2)
-			p.healGlow:SetColorTexture(0.25, 1, 0.45, 0.55)
-			p.healGlowMask = p:CreateMaskTexture()
-			p.healGlowMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			p.healGlowMask:SetAllPoints(p.healGlow)
-			p.healGlow:AddMaskTexture(p.healGlowMask)
-		end
-		p.healGlow:ClearAllPoints()
-		p.healGlow:SetPoint("CENTER", icon, "CENTER")
-		p.healGlow:SetSize(size + 12, size + 12)
-		p.healGlow:Show()
-	end
+	if not p.healGlow then p.healGlow = ns.Icons.MakeGlow(p) end
+	ns.Icons.ShowGlow(p.healGlow, icon, size, healGlow and true or false)
 end
 
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,

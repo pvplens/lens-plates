@@ -82,7 +82,10 @@ local function Region(kind)
   function m:SetUnit(u) self.unit = u end
   function m:SetEnabled(v) self.enabled = v end
   -- Anything else a widget is asked to do is accepted and ignored.
-  return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end if type(k) == "string" and (k:match("^Set%u") or k:match("^Get%u") or k:match("^Enable") or k:match("^Register")
+  return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end
+    if k == "CreateAnimationGroup" or k == "CreateAnimation" then return function() return Region("Animation") end end
+    if k == "Play" or k == "IsPlaying" then return function() end end
+    if type(k) == "string" and (k:match("^Set%u") or k:match("^Get%u") or k:match("^Enable") or k:match("^Register")
     or k:match("^Start") or k:match("^Stop") or k:match("^Init") or k:match("^Generate") or k:match("^Setup")
     or k:match("^Add") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
 end
