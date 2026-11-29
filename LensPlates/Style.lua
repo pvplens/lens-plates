@@ -220,19 +220,34 @@ local function SetBarHeight(uf, height)
 	end
 end
 
+-- Narrowest plate we set: the slider passes through tiny widths on its way down to 0.
+local MIN_WIDTH = 60
+local widthSet -- we changed the game's plate size this session
+
+local function BlizzardSize()
+	local driver = NamePlateDriverFrame
+	if not (driver and driver.GetNamePlateHeight and driver.GetNamePlateScale and CVarCallbackRegistry) then return end
+	local style = ns.Call(CVarCallbackRegistry.GetCVarNumberOrDefault, CVarCallbackRegistry, "nameplateStyle")
+	local scale = style and ns.Call(driver.GetNamePlateScale, driver, style)
+	return driver, style, scale
+end
+
 function Style.ApplyWidth()
 	local s = ns.db.style
 	local width = s.enabled and s.plateWidth or 0
-	if width <= 0 or InCombatLockdown() then return end
-	if not (C_NamePlate and C_NamePlate.SetNamePlateSize) then return end
-	local driver = NamePlateDriverFrame
-	local height
-	if driver and driver.GetNamePlateHeight and CVarCallbackRegistry then
-		local style = ns.Call(CVarCallbackRegistry.GetCVarNumberOrDefault, CVarCallbackRegistry, "nameplateStyle")
-		local scale = style and ns.Call(driver.GetNamePlateScale, driver, style)
-		height = scale and ns.Readable(ns.Call(driver.GetNamePlateHeight, driver, style, scale), "number")
+	if InCombatLockdown() or not (C_NamePlate and C_NamePlate.SetNamePlateSize) then return end
+	local driver, style, scale = BlizzardSize()
+	if width <= 0 then
+		-- Back to Blizzard's size: let Blizzard work it out again, as it does when its options change.
+		if widthSet and driver and scale and driver.UpdateNamePlateSize then
+			widthSet = nil
+			pcall(driver.UpdateNamePlateSize, driver, style, scale)
+		end
+		return
 	end
-	pcall(C_NamePlate.SetNamePlateSize, width, height or 45)
+	local height = scale and ns.Readable(ns.Call(driver.GetNamePlateHeight, driver, style, scale), "number")
+	widthSet = true
+	pcall(C_NamePlate.SetNamePlateSize, math.max(width, MIN_WIDTH), height or 45)
 end
 
 if NamePlateDriverFrame and NamePlateDriverFrame.UpdateNamePlateSize then

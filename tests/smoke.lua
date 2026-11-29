@@ -381,6 +381,23 @@ check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: 
 check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates back to the player's setting")
 CVARS.nameplateShowFriendlyNpcs = nil
 do
+  -- Plate width back to 0 lets Blizzard size the plates again; tiny widths are clamped.
+  local sizes, restored = {}, 0
+  local realSize, realDriver, realReg = C_NamePlate.SetNamePlateSize, NamePlateDriverFrame, CVarCallbackRegistry
+  C_NamePlate.SetNamePlateSize = function(w, h) sizes[#sizes + 1] = w end
+  CVarCallbackRegistry = { GetCVarNumberOrDefault = function() return 2 end }
+  NamePlateDriverFrame = { GetNamePlateScale = function() return { horizontal = 1, vertical = 1 } end,
+    GetNamePlateHeight = function() return 40 end, UpdateNamePlateSize = function() restored = restored + 1 end }
+  local ns = LensPlates
+  ns.db.style.plateWidth = 5
+  ns.Style.ApplyWidth()
+  check(sizes[#sizes] == 60, "plate width never set below 60")
+  ns.db.style.plateWidth = 0
+  ns.Style.ApplyWidth()
+  check(restored == 1, "plate width 0 puts Blizzard's size back")
+  C_NamePlate.SetNamePlateSize, NamePlateDriverFrame, CVarCallbackRegistry = realSize, realDriver, realReg
+end
+do
   -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
   local t = CreateFrame("Frame"):CreateFontString()
   local heights = {}

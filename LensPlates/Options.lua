@@ -83,7 +83,7 @@ Options.TABS = {
 			"absorb" },
 		rows = {
 			{ header = "Size" },
-			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
+			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat. 60 is the narrowest; 0 puts Blizzard's width back.", min = 0, max = 300, step = 5 },
 			{ "style.enemyHeight", "Enemy bar height (0 = Blizzard's)", "Going back to 0 needs a /reload.", min = 0, max = 40, step = 1 },
 			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar. Going back to 0 needs a /reload.", min = 0, max = 40, step = 1 },
 			{ header = "Look" },
