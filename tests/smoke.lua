@@ -533,6 +533,22 @@ ns.db.cast.texture = "flat"; ns.db.cast.colors = true
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("icons.roles.TANK", true)
+-- Edit on screen: the same settings in a small window; changes reach the real plates.
+do
+  local before = #ns.Options.controls
+  check(ns.Options.OpenLive("icons") == true, "on-screen editor opens: " .. tostring((ns.state.errors or {})[1]))
+  local live = ns.Options.Live()
+  check(live and live.shown and live.tab.key == "icons", "on-screen editor shows the icons page")
+  check(#ns.Options.controls > before, "on-screen editor has working controls")
+  ns.Options.OpenLive("names")
+  check(live.tab.key == "names", "on-screen editor switches page")
+  ns.Options.SetValue("style.nameSize", 20)
+  check(ns.db.style.nameSize == 20, "on-screen edit writes the setting")
+  ns.Options.SetValue("style.nameSize", 14)
+  SlashCmdList.LENSPLATES("edit")
+  check(not live.shown, "/lens edit toggles the on-screen editor")
+  check(#(ns.state.errors or {}) == 0, "no errors in the on-screen editor: " .. tostring((ns.state.errors or {})[1]))
+end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

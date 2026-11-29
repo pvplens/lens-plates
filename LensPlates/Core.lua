@@ -846,11 +846,13 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 		if #ns.cvarLog == 0 then ns.Print("no game settings changed this session.") end
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
+	elseif msg == "edit" then
+		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lens errors says why.") end
 	elseif msg == "reset" then
 		ns.ResetSettings()
 		ns.Print("profile " .. ns.Profiles.Current() .. " reset to defaults.")
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")
+		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")
 	end
 end

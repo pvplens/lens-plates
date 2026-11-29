@@ -86,7 +86,7 @@ Options.TABS = {
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
+			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens edit opens them in a small window you can drag aside to watch the real plates. /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},
 	},
 	{
@@ -671,6 +671,14 @@ local function BuildCanvas(tab, isMain)
 	end)
 	f.test = test
 
+	-- The same settings in a small window that can be dragged aside, to watch the real plates.
+	local onScreen = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	onScreen:SetSize(120, 22)
+	onScreen:SetPoint("RIGHT", test, "LEFT", -16, 0)
+	onScreen:SetText("Edit on screen")
+	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lens edit.")
+	onScreen:SetScript("OnClick", function() Options.OpenLive(tab.key) end)
+
 	local preview = CreateFrame("Frame", nil, f)
 	preview:SetPoint("TOPLEFT", 4, -44)
 	preview:SetPoint("TOPRIGHT", -24, -44)
@@ -1098,3 +1106,133 @@ function Options.UpdatePreview()
 end
 
 -------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------
+-- Edit on screen: the same settings in a small window you can drag aside, so the real
+-- plates around you stay in view while you change them. Every change applies at once.
+
+local live
+local LIVE_W, LIVE_H = 640, 440
+
+local function LiveShowTab(key)
+	local tab
+	for _, t in ipairs(Options.TABS) do if t.key == key then tab = t end end
+	tab = tab or Options.TABS[1]
+	live.pages = live.pages or {}
+	if not live.pages[tab.key] then
+		local page = BuildPage(tab, live.scroll)
+		page:Hide()
+		live.pages[tab.key] = page
+	end
+	for k, page in pairs(live.pages) do page:SetShown(k == tab.key) end
+	live.scroll:SetScrollChild(live.pages[tab.key])
+	live.scroll:SetVerticalScroll(0)
+	live.tab = tab
+	if live.pick.GenerateMenu then live.pick:GenerateMenu() end
+	pcall(function() ns.state.optionsTab = tab.key end)
+	Options.RefreshControls()
+end
+
+local function SavePosition(f)
+	local point, _, relPoint, x, y = f:GetPoint(1)
+	if point then pcall(function() ns.state.liveEditPos = { point, relPoint, x, y } end) end
+end
+
+local function BuildLive()
+	local ok, template = pcall(CreateFrame, "Frame", "LensPlatesLiveEdit", UIParent, "BasicFrameTemplateWithInset")
+	local f = ok and template or CreateFrame("Frame", "LensPlatesLiveEdit", UIParent)
+	if not ok then Fill(f, C.bg) end
+	f:SetSize(LIVE_W, LIVE_H)
+	f:SetFrameStrata("HIGH")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePosition(self) end)
+	local pos = ns.state and ns.state.liveEditPos
+	if type(pos) == "table" and pos[1] then
+		f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+	else
+		f:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0)
+	end
+	-- Escape closes it, like Blizzard's own windows.
+	if UISpecialFrames then table.insert(UISpecialFrames, "LensPlatesLiveEdit") end
+
+	local title = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	if not f.TitleText then title:SetPoint("TOP", 0, -6) end
+	title:SetText("Lens Plates")
+
+	-- Which settings page: the same pages as Options > AddOns > Lens Plates.
+	local pick = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
+	pick:SetPoint("TOPLEFT", 14, -30)
+	pick:SetWidth(200)
+	if pick.SetupMenu then
+		pick:SetupMenu(function(_, root)
+			for _, tab in ipairs(Options.TABS) do
+				root:CreateRadio(tab.name, function() return live.tab == tab end, function() LiveShowTab(tab.key) end, tab.key)
+			end
+		end)
+	end
+	f.pick = pick
+
+	local test = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	test:SetSize(26, 26)
+	test:SetPoint("LEFT", pick, "RIGHT", 16, 0)
+	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
+	testLabel:SetText("Test mode")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on the plates around you, and whatever you target is drawn as an enemy.")
+	test:SetScript("OnClick", function(self)
+		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
+		self:SetChecked(ns.testMode and true or false)
+	end)
+	f.test = test
+
+	-- Back to the full options panel, on the same page.
+	local full = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	full:SetSize(110, 22)
+	full:SetPoint("TOPRIGHT", -14, -30)
+	full:SetText("Full options")
+	Tooltip(full, "Full options", "Close this window and open Options > AddOns > Lens Plates, with the preview.")
+	full:SetScript("OnClick", function()
+		local key = live.tab and live.tab.key
+		f:Hide()
+		Options.Open(key)
+	end)
+
+	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 8, -64)
+	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+	f.scroll = scroll
+
+	f:SetScript("OnShow", function(self)
+		self.test:SetChecked(ns.testMode and true or false)
+		Options.RefreshControls()
+	end)
+	f:Hide()
+	live = f
+	return f
+end
+
+-- Opens the on-screen editor on the given page (or the last one used), closing the
+-- big options panel so the plates behind it can be seen.
+function Options.OpenLive(key)
+	if not live then
+		local ok, err = pcall(BuildLive)
+		if not ok then ns.LogError("edit on screen", err) return false end
+	end
+	if SettingsPanel and SettingsPanel:IsShown() then
+		if HideUIPanel then HideUIPanel(SettingsPanel) else SettingsPanel:Hide() end
+	end
+	LiveShowTab(key or (ns.state and ns.state.optionsTab) or "general")
+	live:Show()
+	return true
+end
+
+function Options.ToggleLive()
+	if live and live:IsShown() then live:Hide() return end
+	Options.OpenLive()
+end
+
+function Options.Live() return live end
