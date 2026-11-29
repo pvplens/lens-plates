@@ -135,6 +135,12 @@ check(dn.points[1] == nil or dn.points[1][1] ~= "BOTTOMLEFT", "name above off gi
 LensPlatesDB.style.nameAbove = true; LensPlatesDB.style.nameAlign = "CENTER"
 WORLD.units.nameplate5 = nil
 
+-- Personal resource display: never touched.
+WORLD.units.nameplate9 = { player = true, friend = true, self = true, name = "Davethemage", class = "MAGE" }
+fire("NAME_PLATE_UNIT_ADDED", "nameplate9")
+check(PLATES.nameplate9.UnitFrame.healthBar.alpha == 1 and not PLATES.nameplate9.UnitFrame.name.font, "own plate left alone (bar shown, font untouched)")
+WORLD.units.nameplate9 = nil
+
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
 SlashCmdList.LENSPLATES("test")

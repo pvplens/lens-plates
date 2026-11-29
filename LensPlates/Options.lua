@@ -70,13 +70,16 @@ local CONTROLS = {
 	{ "friends", "enabled", "Show allies as names", "Turns friendly and other-faction player nameplates on as big class-coloured names without a health bar. Your own nameplate settings come back when it's off." },
 	{ "friends", "where", "Show in", nil, choices = ns.WHERE },
 	{ "friends", "hideBars", "Hide their health bars", "Also hides health bars on other-faction players you can't attack, who otherwise keep them." },
-	{ "friends", "nameSize", "Name size", nil, min = 8, max = 30, step = 1 },
+	{ "friends", "nameSize", "Ally name size", "Size of ally names. Enemy and NPC names use the size under Plate style.", min = 8, max = 30, step = 1 },
 
 	{ section = "Plate style" },
 	{ "style", "enabled", "Style nameplates", "Texture and name font below. Nameplate size follows Blizzard's Nameplate Size setting." },
 	{ "style", "alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat (Blizzard's Always Show Nameplates). Your setting comes back when it's off." },
 	{ "style", "fullAlpha", "Keep distant plates bright", "Stops Blizzard fading plates with distance and behind walls. Your setting comes back when it's off." },
 	{ "style", "fullScale", "Keep distant plates full size", "Stops Blizzard shrinking plates with distance. Your setting comes back when it's off." },
+	{ "style", "plateWidth", "Plate width (0 = Blizzard's)", "Width of every nameplate. The game uses one width for all plates. Changes apply out of combat; going back to 0 needs a /reload.", min = 0, max = 300, step = 5 },
+	{ "style", "enemyHeight", "Enemy bar height (0 = Blizzard's)", "Health bar height on enemy plates. Going back to 0 needs a /reload.", min = 0, max = 40, step = 1 },
+	{ "style", "friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Health bar height on friendly plates that show a bar. Going back to 0 needs a /reload.", min = 0, max = 40, step = 1 },
 	{ "style", "texture", "Health bar texture", nil, choices = function()
 		local list = {}
 		for _, entry in ipairs(ns.Style.TEXTURES) do list[#list + 1] = { entry[1], entry[2] } end
@@ -95,7 +98,7 @@ local CONTROLS = {
 		end
 		return list
 	end },
-	{ "style", "nameSize", "Name size (0 = Blizzard's)", "Enemy and NPC names. Ally names use the size under Friendly players.", min = 0, max = 30, step = 1 },
+	{ "style", "nameSize", "Enemy and NPC name size (0 = Blizzard's)", "Ally names use Ally name size under Friendly players.", min = 0, max = 30, step = 1 },
 	{ "style", "outline", "Name outline", nil, choices = OUTLINES },
 	{ "style", "shadow", "Name shadow", "Drop shadow behind names and arena numbers." },
 	{ "style", "nameAbove", "Name above the health bar", "Moves names off the bar to sit above it. Name-only plates keep their own place." },
@@ -117,6 +120,7 @@ local function AddControl(control)
 		function(value)
 			Table(ns.db)[leaf] = value
 			if group == "totems" or group == "friends" or group == "style" then ns.UpdateCVars() end
+				if group == "style" and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 			ns.RefreshAll()
 		end)
 	if type(default) == "boolean" then

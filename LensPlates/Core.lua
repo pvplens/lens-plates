@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.1.7"
+ns.version = "0.1.8"
 
 local issecret = issecretvalue or function() return false end
 
@@ -120,6 +120,7 @@ ns.defaults = {
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", nameSize = 0, outline = "OUTLINE", shadow = false,
 		nameAbove = true, nameAlign = "CENTER", nameY = 2,
+		plateWidth = 0, enemyHeight = 0, friendlyHeight = 0,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -245,16 +246,36 @@ function ns.UnitInfo(unit)
 	return info
 end
 
+-- Module errors are caught so one feature can't break the others. The last few are kept in
+-- the saved variables (written on /reload or logout) so they can be read afterwards.
+function ns.LogError(where, err)
+	err = (where or "?") .. ": " .. tostring(err)
+	if ns.debug then ns.Print("error in " .. err) end
+	local db = ns.db
+	if not db then return end
+	db.errors = db.errors or {}
+	for _, seen in ipairs(db.errors) do if seen == err then return end end
+	table.insert(db.errors, 1, err)
+	db.errors[11] = nil
+end
+
 local function ApplyPlate(unit)
 	local plate = ns.GetPlate(unit)
 	if not plate then return end
 	ns.plates[unit] = plate
 	plate.lensUnit = unit
+	-- Your own plate (the personal resource display) is left entirely to Blizzard.
+	if readable(call(UnitIsUnit, unit, "player"), "boolean") then
+		for _, module in ipairs(ns.modules) do
+			if module.Clear then pcall(module.Clear, plate) end
+		end
+		return
+	end
 	local info = ns.UnitInfo(unit)
 	ns.Data.Enrich(unit, info)
 	for _, module in ipairs(ns.modules) do
 		local ok, err = pcall(module.Apply, plate, unit, info)
-		if not ok and ns.debug then ns.Print("error in " .. (module.name or "?") .. ": " .. tostring(err)) end
+		if not ok then ns.LogError(module.name, err) end
 	end
 end
 
@@ -339,6 +360,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		ns.RefreshAll()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		ns.UpdateCVars()
+		if ns.Style and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	else
 		ns.RefreshAll()
 	end
@@ -358,6 +380,12 @@ SlashCmdList.LENSPLATES = function(msg)
 	elseif msg == "debug" then
 		ns.debug = not ns.debug
 		ns.Print("debug " .. (ns.debug and "on" or "off"))
+	elseif msg == "name" then
+		if ns.Style and ns.Style.Diagnose then ns.Style.Diagnose() end
+	elseif msg == "errors" then
+		local list = ns.db.errors or {}
+		if #list == 0 then ns.Print("no errors recorded.") end
+		for i, e in ipairs(list) do ns.Print(i .. ". " .. e) end
 	elseif msg == "cvars" then
 		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriends",
 			"nameplateShowFriendlyPlayers", "nameplateShowOnlyNameForFriendlyPlayerUnits",
@@ -371,6 +399,6 @@ SlashCmdList.LENSPLATES = function(msg)
 		ns.Print("settings reset to defaults.")
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens test, /lens cvars, /lens reset, /lens debug")
+		ns.Print("/lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")
 	end
 end
