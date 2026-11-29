@@ -47,7 +47,14 @@ function Style.FontPath(key)
 		if entry[1] == key then return entry[3] end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
-	return LSM and LSM:Fetch("font", key, true) or nil
+	local path = LSM and LSM:Fetch("font", key, true)
+	if path then return path end
+	-- A font we ship, named the way other addons name it ("PT Sans Narrow Bold"), works
+	-- without the addon that registered it.
+	for _, entry in ipairs(Style.FONTS) do
+		if entry[2] == key then return entry[3] end
+	end
+	return nil
 end
 
 -------------------------------------------------------------------------------
