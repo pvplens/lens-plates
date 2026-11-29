@@ -699,8 +699,14 @@ function Style.UpdateCVars()
 		-- Blizzard fades plates to 60% with distance and 40% behind walls, and shrinks them to 80%.
 		if s.fullAlpha then want.nameplateMinAlpha = "1" want.nameplateOccludedAlphaMult = "1" end
 		if s.fullScale then want.nameplateMinScale = "1" end
-		if (s.targetScale or 0) > 0 then want.nameplateSelectedScale = string.format("%.2f", s.targetScale / 100) end
-		if (s.nonTargetAlpha or 0) > 0 then want.nameplateNotSelectedAlpha = string.format("%.2f", s.nonTargetAlpha / 100) end
+		-- Sliders pass through tiny values on their way down to 0 ("Blizzard's"); a plate at 5%
+		-- size or opacity is as good as gone, so neither ever goes that low.
+		if (s.targetScale or 0) > 0 then
+			want.nameplateSelectedScale = string.format("%.2f", math.max(s.targetScale, 80) / 100)
+		end
+		if (s.nonTargetAlpha or 0) > 0 then
+			want.nameplateNotSelectedAlpha = string.format("%.2f", math.max(s.nonTargetAlpha, 30) / 100)
+		end
 		if s.hideFriendlyNpcs then want.nameplateShowFriendlyNpcs = "0" end
 		if s.hideAllyRealm then want.nameplateShowFriendlyRealmName = "0" end
 		-- Both ways: off means plain reaction colours (red enemies, green allies). The game's

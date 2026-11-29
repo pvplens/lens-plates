@@ -423,6 +423,20 @@ do
   check(set == "UI-HUD-CoolDownManager-Bar", "Blizzard's bar art back when the texture is Blizzard default")
 end
 do
+  -- Dragging a slider down to 0 passes through tiny values: plates must never vanish, and 0
+  -- gives the player's own setting back.
+  local ns = LensPlates
+  CVARS.nameplateNotSelectedAlpha = "0.5"
+  ns.db.style.nonTargetAlpha = 5; ns.UpdateCVars()
+  check(CVARS.nameplateNotSelectedAlpha == "0.30", "other plates' opacity never below 30%")
+  ns.db.style.nonTargetAlpha = 0; ns.UpdateCVars()
+  check(CVARS.nameplateNotSelectedAlpha == "0.5", "opacity 0 gives your own setting back")
+  ns.db.style.targetScale = 5; ns.UpdateCVars()
+  check(CVARS.nameplateSelectedScale == "0.80", "target size never below 80%")
+  ns.db.style.targetScale = 0; ns.UpdateCVars()
+  check(#ns.cvarLog > 0, "game setting changes are logged for /lens cvars")
+end
+do
   -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
   local t = CreateFrame("Frame"):CreateFontString()
   local heights = {}

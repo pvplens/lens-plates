@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.21"
+ns.version = "0.3.22"
 
 local issecret = issecretvalue or function() return false end
 
@@ -428,9 +428,17 @@ local function GetCVarValue(name)
 	return readable(call(C_CVar and C_CVar.GetCVar or GetCVar, name), "string")
 end
 
-local function SetCVarValue(name, value)
-	if GetCVarValue(name) ~= value then call(C_CVar and C_CVar.SetCVar or SetCVar, name, value) end
+-- Every game setting Lens Plates changes, newest last, for /lens cvars.
+ns.cvarLog = {}
+local function SetCVarValue(name, value, why)
+	local old = GetCVarValue(name)
+	if old == value then return end
+	call(C_CVar and C_CVar.SetCVar or SetCVar, name, value)
+	local log = ns.cvarLog
+	log[#log + 1] = string.format("%s %s: %s -> %s (%s)", date and date("%H:%M:%S") or "", name, tostring(old), tostring(value), why or "")
+	if #log > 30 then table.remove(log, 1) end
 end
+ns.GetCVarValue = GetCVarValue
 
 function ns.ApplyCVars()
 	if InCombatLockdown() or not ns.db then return end
@@ -448,12 +456,12 @@ function ns.ApplyCVars()
 		local current = GetCVarValue(name)
 		if current ~= nil then
 			if db.savedCVars[name] == nil then db.savedCVars[name] = current end
-			SetCVarValue(name, value)
+			SetCVarValue(name, value, "wanted")
 		end
 	end
 	for name, original in pairs(db.savedCVars) do
 		if wanted[name] == nil then
-			SetCVarValue(name, original)
+			SetCVarValue(name, original, "your setting back")
 			db.savedCVars[name] = nil
 		end
 	end
@@ -822,13 +830,18 @@ SlashCmdList.LENSPLATES = function(msg)
 		if #list == 0 then ns.Print("no errors recorded.") end
 		for i, e in ipairs(list) do ns.Print(i .. ". " .. e) end
 	elseif msg == "cvars" then
-		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriends",
-			"nameplateShowFriendlyPlayers", "nameplateShowOnlyNameForFriendlyPlayerUnits",
-			"nameplateShowFriendlyNpcs", "nameplateMaxDistance", "nameplateShowEnemyTotems",
-			"nameplateShowEnemyMinions", "nameplateShowEnemyGuardians", "nameplateShowEnemyMinus" }) do
+		-- Every setting that decides whether plates show, then what Lens Plates changed and when.
+		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriendlyPlayers",
+			"nameplateShowFriendlyNpcs", "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateMaxDistance",
+			"nameplateMinAlpha", "nameplateMaxAlpha", "nameplateSelectedAlpha", "nameplateNotSelectedAlpha",
+			"nameplateOccludedAlphaMult", "nameplateMinScale", "nameplateSelectedScale", "nameplateGlobalScale",
+			"nameplateStyle" }) do
 			local value = GetCVarValue(name)
-			ns.Print(name .. " = " .. (value or "(not a setting)"))
+			local saved = ns.state.savedCVars and ns.state.savedCVars[name]
+			ns.Print(name .. " = " .. (value or "(not a setting)") .. (saved and ("  (yours: " .. saved .. ")") or ""))
 		end
+		if #ns.cvarLog == 0 then ns.Print("no game settings changed this session.") end
+		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
 	elseif msg == "reset" then
 		ns.ResetSettings()
 		ns.Print("profile " .. ns.Profiles.Current() .. " reset to defaults.")

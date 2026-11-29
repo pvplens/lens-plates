@@ -128,9 +128,9 @@ Options.TABS = {
 		rows = {
 			{ header = "Your target" },
 			{ "target.enabled", "Mark your target", "Border, arrows and bar height below. Off leaves your target as Blizzard draws it." },
-			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size.", min = 0, max = 200, step = 5 },
+			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5 },
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
-			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out.", min = 0, max = 100, step = 5 },
+			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
 			{ "target.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
 			{ "target.borderColor", "Border colour" },
@@ -676,6 +676,8 @@ local function BuildCanvas(tab, isMain)
 	preview:SetPoint("TOPLEFT", 4, -44)
 	preview:SetPoint("TOPRIGHT", -24, -44)
 	preview:SetHeight(PREVIEW_H)
+	-- Tall samples (big icons, raised names) stay inside the box instead of over the title.
+	if preview.SetClipsChildren then preview:SetClipsChildren(true) end
 	Fill(preview, C.panel)
 	Options.BuildPreview(preview)
 
