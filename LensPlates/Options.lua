@@ -130,7 +130,7 @@ Options.TABS = {
 			{ "absorb.alpha", "Absorb opacity", nil, min = 10, max = 100, step = 5 },
 			{ header = "Border" },
 			{ "style.border", "Own border on every bar", "A border around every health bar. Your target and focus can have their own on the Target and focus page." },
-			{ "style.borderSize", "Border width", nil, min = 1, max = 6, step = 1 },
+			{ "style.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size, so a thin border stays visible in a fight.", min = 1, max = 8, step = 1 },
 			{ "style.borderColor", "Border colour" },
 		},
 	},
@@ -144,7 +144,7 @@ Options.TABS = {
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
 			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
-			{ "target.borderSize", "Border width", "Also used for your focus.", min = 1, max = 6, step = 1 },
+			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size. Also used for your focus.", min = 1, max = 8, step = 1 },
 			{ "target.borderColor", "Border colour" },
 			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
 			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
@@ -1069,6 +1069,8 @@ function DrawFrame(p, asTarget, asFocus)
 	local bar, e = p.bar, p.edges
 	local shown = bar:IsShown() and size and color
 	if shown then
+		size = ns.PixelSize(bar, size)
+		for i = 1, 4 do ns.NoSnap(e[i]) end
 		e[1]:ClearAllPoints() e[1]:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0) e[1]:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", size, 0) e[1]:SetHeight(size)
 		e[2]:ClearAllPoints() e[2]:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0) e[2]:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", size, 0) e[2]:SetHeight(size)
 		e[3]:ClearAllPoints() e[3]:SetPoint("TOPRIGHT", bar, "TOPLEFT") e[3]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT") e[3]:SetWidth(size)

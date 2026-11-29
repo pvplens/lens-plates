@@ -44,6 +44,8 @@ local function SetBorder(p, size, color)
 		for i = 1, 4 do e[i]:Hide() end
 		return
 	end
+	size = ns.PixelSize(p, size)
+	for i = 1, 4 do ns.NoSnap(e[i]) end
 	-- Outside the bar: top, bottom, left, right.
 	e[1]:ClearAllPoints()
 	e[1]:SetPoint("BOTTOMLEFT", p, "TOPLEFT", -size, 0)

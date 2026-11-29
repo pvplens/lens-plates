@@ -661,5 +661,16 @@ do
   check(ns.defaults.target.arrowPlace == "center", "arrow defaults to the middle of the bar")
 end
 
+-- 0.3.38: border widths are exact screen pixels.
+do
+  local savedPS = GetPhysicalScreenSize
+  GetPhysicalScreenSize = function() return 1920, 1080 end
+  local f = { GetEffectiveScale = function() return 0.8 end }
+  local one = ns.PixelSize(f, 1)
+  check(math.abs(one * 1080 * 0.8 / 768 - 1) < 1e-6, "1 px border is one screen pixel at this scale")
+  check(math.abs(ns.PixelSize(f, 3) - 3 * one) < 1e-6, "3 px is three screen pixels")
+  GetPhysicalScreenSize = savedPS
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

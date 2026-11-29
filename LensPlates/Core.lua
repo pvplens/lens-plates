@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.37"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.38"
 
 local issecret = issecretvalue or function() return false end
 
@@ -598,6 +598,29 @@ function ns.KeepTextHeight(text, size)
 		pcall(text.SetTextHeight, text, h)
 		text.lensTextHeightSetting = nil
 	end
+end
+
+-- Border widths are set in screen pixels: n pixels in a frame's own units, from its scale
+-- and the screen height. Nameplates are scaled (target size, UI scale), so a width in UI
+-- units can land between pixels and vanish or double; this keeps 1 px exactly 1 px.
+function ns.PixelSize(frame, px)
+	if not px or px <= 0 then return 0 end
+	local scale
+	if frame and frame.GetEffectiveScale then
+		local ok, s = pcall(frame.GetEffectiveScale, frame)
+		scale = ok and readable(s, "number")
+	end
+	if not scale and UIParent and UIParent.GetEffectiveScale then scale = readable(UIParent:GetEffectiveScale(), "number") end
+	local h = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
+	h = readable(h, "number")
+	if not (scale and scale > 0 and h and h > 0) then return px end
+	return px * 768 / (h * scale)
+end
+
+-- No pixel snapping on border pieces: snapping is what rounds a thin edge down to nothing.
+function ns.NoSnap(tex)
+	if tex.SetSnapToPixelGrid then pcall(tex.SetSnapToPixelGrid, tex, false) end
+	if tex.SetTexelSnappingBias then pcall(tex.SetTexelSnappingBias, tex, 0) end
 end
 
 function ns.LogError(where, err)
