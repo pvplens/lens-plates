@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.15"
+ns.version = "0.3.16"
 
 local issecret = issecretvalue or function() return false end
 
@@ -692,6 +692,13 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated038 = true
+		end
+		-- 0.3.16: "Lens Bold, tighter" removed (hard to read); its users move to "tight".
+		if LensPlatesDB.profiles then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local st = type(profile) == "table" and profile.style
+				if type(st) == "table" and st.font == "lenstighter" then st.font = "lenstight" end
+			end
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
 		if not LensPlatesDB.migrated034 then

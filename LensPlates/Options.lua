@@ -172,7 +172,7 @@ Options.TABS = {
 			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm", "style.hideEnemyRealm" },
 		rows = {
 			{ header = "Font" },
-			{ "style.font", "Font", "Lens tight and tighter have narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers.", choices = Fonts },
+			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers.", choices = Fonts },
 			{ "style.outline", "Outline", nil, choices = OUTLINES },
 			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
 			{ header = "Size and colour" },
@@ -188,7 +188,7 @@ Options.TABS = {
 			{ "style.nameAbove", "Name above the health bar", "Off: Blizzard's own place. Name-only plates always keep their place." },
 			{ "style.nameAlign", "Alignment", nil, choices = ALIGNS },
 			{ "style.nameY", "Height above the bar", nil, min = -10, max = 20, step = 1 },
-			{ "style.nameWidth", "Max width (0 = no limit)", "Cuts long names with ... so they don't run into neighbouring plates.", min = 0, max = 300, step = 5 },
+			{ "style.nameWidth", "NPC name max width (0 = no limit)", "Cuts long NPC names with ... so they don't run into neighbouring plates. Player names are never cut.", min = 0, max = 300, step = 5 },
 		},
 	},
 	{
@@ -219,7 +219,7 @@ Options.TABS = {
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups." },
 			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena." },
 			{ "healer.size", "Size (0 = same as icons)", nil, min = 0, max = 64, step = 1 },
-			{ "healer.glow", "Glow behind healer crosses" },
+			{ "healer.glow", "Glow behind healer crosses", "A soft green ring behind the cross, so healers stand out in a crowd." },
 		},
 	},
 	{
@@ -789,6 +789,8 @@ local function DrawIcon(p, sample, tabKey)
 	local s, icon = db.icons, p.icon
 	icon:Hide()
 	if p.iconBorder then p.iconBorder:Hide() end
+	if p.healGlow then p.healGlow:Hide() end
+	local healGlow
 	p.iconFramed = nil
 	icon:RemoveMaskTexture(p.mask)
 	icon:SetTexCoord(0, 1, 0, 1)
@@ -804,6 +806,7 @@ local function DrawIcon(p, sample, tabKey)
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		ns.Icons.SetRoleIcon(icon, "HEALER")
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
+		healGlow = db.healer.glow
 	else
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
@@ -837,6 +840,21 @@ local function DrawIcon(p, sample, tabKey)
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()
+	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
+	if healGlow then
+		if not p.healGlow then
+			p.healGlow = p:CreateTexture(nil, "BACKGROUND", nil, -2)
+			p.healGlow:SetColorTexture(0.25, 1, 0.45, 0.55)
+			p.healGlowMask = p:CreateMaskTexture()
+			p.healGlowMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			p.healGlowMask:SetAllPoints(p.healGlow)
+			p.healGlow:AddMaskTexture(p.healGlowMask)
+		end
+		p.healGlow:ClearAllPoints()
+		p.healGlow:SetPoint("CENTER", icon, "CENTER")
+		p.healGlow:SetSize(size + 12, size + 12)
+		p.healGlow:Show()
+	end
 end
 
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,
@@ -1028,7 +1046,6 @@ local function DrawPlate(p, sample, tabKey)
 		local a = ({ LEFT = { "BOTTOMLEFT", "TOPLEFT" }, RIGHT = { "BOTTOMRIGHT", "TOPRIGHT" } })[s.nameAlign] or { "BOTTOM", "TOP" }
 		p.name:SetPoint(a[1], p.bar, a[2], 0, s.nameY or 2)
 		p.name:SetJustifyH(s.nameAlign or "CENTER")
-		if (s.nameWidth or 0) > 0 then p.name:SetWidth(s.nameWidth) end
 	else
 		p.name:SetPoint("LEFT", p.bar, "LEFT", 4, 0)
 		p.name:SetJustifyH("LEFT")

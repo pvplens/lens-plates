@@ -30,7 +30,6 @@ Style.FONTS = {
 	{ "blizzard", "Blizzard default" },
 	{ "lens", "Lens Bold", MEDIA .. "Montserrat-Bold.ttf" },
 	{ "lenstight", "Lens Bold, tight", MEDIA .. "LensTight-Bold.ttf" },
-	{ "lenstighter", "Lens Bold, tighter", MEDIA .. "LensTighter-Bold.ttf" },
 	{ "ptsans", "PT Sans Narrow Bold", MEDIA .. "PTSansNarrow-Bold.ttf" },
 	{ "inter", "Inter SemiBold", MEDIA .. "Inter-SemiBold.ttf" },
 	{ "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
@@ -83,10 +82,10 @@ local function PlaceName(name)
 	name.lensPlacing = true
 	-- The guard flag must always be cleared, or one failure would stop every later placement.
 	local ok, err = pcall(function()
-		local a = ALIGN[place.align] or ALIGN.CENTER
+		local a = place.point or ALIGN[place.align] or ALIGN.CENTER
 		name:ClearAllPoints()
-		name:SetPoint(a[1], place.bar, a[2], 0, place.y)
-		if name.SetJustifyH then name:SetJustifyH(place.align) end
+		name:SetPoint(a[1], place.bar, a[2], a[3] or 0, place.y)
+		if name.SetJustifyH then name:SetJustifyH(place.align or "CENTER") end
 		-- 0 = whole name; otherwise long names are cut to this width.
 		if name.SetWidth then name:SetWidth(place.width or 0) end
 	end)
@@ -132,10 +131,12 @@ local function RestoreName(uf, fallback)
 	if not ok then ns.LogError("name restore", err) end
 end
 
-local function SetNamePlace(uf, bar, s)
+-- place: { bar, align, y, width, point } or nil for Blizzard's own placement.
+local function SetNamePlace(uf, place)
 	local name = uf.name
+	local bar = place and place.bar
 	if bar then
-		name.lensPlace = { bar = bar, align = s.nameAlign, y = s.nameY, width = s.nameWidth }
+		name.lensPlace = place
 		if not name.lensPlaceHooked then
 			name.lensPlaceHooked = true
 			-- Blizzard re-anchors the name on its own updates; put it back each time.
@@ -463,7 +464,25 @@ function Style.Apply(plate, unit, info)
 		end
 		local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
 		local barShown = bar and not plate.lensBarHidden and not onlyName
-		ok, err = pcall(SetNamePlace, uf, (s.nameAbove and barShown) and (uf.HealthBarsContainer or bar) or nil, s)
+		-- Player names are never cut short. Blizzard pins a name between two points (the plate's
+		-- edges, or the health text), which cuts long or large names with "..."; player names get
+		-- a single anchor in the same place instead, so the whole name always shows.
+		local container = uf.HealthBarsContainer or bar
+		local place
+		if s.nameAbove and barShown then
+			place = { bar = container, align = s.nameAlign, y = s.nameY, width = (not info.isPlayer) and s.nameWidth or 0 }
+		elseif info.isPlayer and container then
+			local opts = NamePlateSetupOptions
+			local inside = (opts and opts.unitNameAnchorStyle or 1) == 1
+			if inside and barShown then
+				place = { bar = container, align = "LEFT", y = 0, point = { "LEFT", "LEFT", 4 } }
+			elseif inside then
+				place = { bar = container, align = "CENTER", y = 0, point = { "CENTER", "CENTER" } }
+			else
+				place = { bar = container, align = "CENTER", y = (opts and opts.healthBarToNameAboveSpacing) or 2 }
+			end
+		end
+		ok, err = pcall(SetNamePlace, uf, place)
 		if not ok then ns.LogError("Style name place", err) end
 		local color = s.friendlyClassNames and ally and info.class
 			and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
