@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.2.3"
+ns.version = "0.2.4"
 
 local issecret = issecretvalue or function() return false end
 
@@ -101,7 +101,7 @@ ns.defaults = {
 		enabled = true, where = "pvp",
 		friendly = true, friendlyKind = "class",
 		enemy = true, enemyKind = "class",
-		size = 26, x = 0, y = 4, shape = "circle", border = true,
+		size = 26, bgSize = 28, x = 0, y = 4, shape = "circle", border = true,
 		roles = { TANK = true, HEALER = true, DAMAGER = true }, roleFallback = true,
 	},
 	healer = {
@@ -124,7 +124,7 @@ ns.defaults = {
 		npcNameSize = 0, enemyNameColor = "blizzard", hideNpcNames = false,
 		targetScale = 0, nonTargetAlpha = 0, hideFriendlyNpcs = false,
 		healthText = "blizzard", enemyClassBars = false, friendlyClassBars = false,
-		castHeight = 0, hideCastIcon = false, hideGhosts = false, hideAllyRealm = true,
+		castHeight = 0, hideCastIcon = false, hideGhosts = false, hideAllyRealm = true, hideEnemyRealm = true,
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true, fullScale = true,
 	},
 	friends = {
@@ -392,6 +392,9 @@ function ns.Anchor(plate)
 	local bar = ns.HealthBar(plate)
 	-- The container, not the bar inside it: Blizzard hides the bar itself on name-only plates,
 	-- and anything anchored inside a hidden frame stops following the plate.
+	-- With the name moved above the bar, icons go above the name so they don't cover it.
+	local name = uf and uf.name
+	if name and name.lensPlace and name:IsVisible() and (name:GetAlpha() or 1) > 0 then return name end
 	if bar and bar:IsVisible() and (bar:GetAlpha() or 1) > 0 then return (uf and uf.HealthBarsContainer) or bar end
 	if uf and uf.name and uf.name:IsVisible() then return uf.name end
 	return uf or plate

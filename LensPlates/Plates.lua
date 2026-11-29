@@ -120,6 +120,17 @@ local function ResetTexture(tex)
 	tex:SetDesaturated(false)
 end
 
+-- Battlegrounds have many plates close together; they can use a smaller size (0 = same).
+local function IconSize()
+	local s = ns.db.icons
+	if (s.bgSize or 0) > 0 and not ns.testMode then
+		local context = ns.context or ns.Context()
+		if context == "bg" or context == "blitz" then return s.bgSize end
+	end
+	return s.size
+end
+Icons.Size = IconSize
+
 -- Shape and border apply to class/spec icons; role, healer and carrier icons are shown as drawn.
 local function LayoutIcon(icon, plate, size, x, y, framed)
 	local s = ns.db.icons
@@ -169,7 +180,7 @@ local function DrawHealer(icon, plate, info)
 	ResetTexture(icon.tex)
 	if not SetRoleIcon(icon.tex, "HEALER") then return false end
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
-	local size = (s.size and s.size > 0) and s.size or ns.db.icons.size
+	local size = (s.size and s.size > 0) and s.size or IconSize()
 	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
 	return true
 end
@@ -186,7 +197,7 @@ local function DrawIdentity(icon, plate, info)
 			-- Roles switched off show nothing, so "healers only" really means only healers.
 			if info.role ~= "HEALER" and not s.roles[info.role] then return false end
 			drawn = SetRoleIcon(icon.tex, info.role)
-			if drawn then LayoutIcon(icon, plate, s.size, s.x, s.y, false) return true end
+			if drawn then LayoutIcon(icon, plate, IconSize(), s.x, s.y, false) return true end
 		elseif not s.roleFallback then
 			return false
 		end
@@ -209,7 +220,7 @@ local function DrawIdentity(icon, plate, info)
 	-- Arena enemies' class is hidden too; their spec portrait still shows who they are.
 	if not drawn then drawn = BlizzardSpec() end
 	if not drawn then return false end
-	LayoutIcon(icon, plate, s.size, s.x, s.y, true)
+	LayoutIcon(icon, plate, IconSize(), s.x, s.y, true)
 	return true
 end
 

@@ -164,6 +164,36 @@ do
   WORLD.units.nameplate11 = nil
 end
 
+-- Enemy realms: the name is written again without the realm.
+WORLD.units.nameplate12 = { player = true, name = "Bust", class = "WARRIOR" }
+do
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate12")
+  p.UnitFrame.name:SetText("Bust-Blackmoore")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate12")
+  check(p.UnitFrame.name.text == "Bust", "enemy realm hidden")
+  ns.db.style.hideEnemyRealm = false; ns.RefreshAll()
+  check(not p.UnitFrame.lensShortName, "enemy realm option off stops rewriting")
+  ns.db.style.hideEnemyRealm = true
+  WORLD.units.nameplate12 = nil
+end
+
+-- Smaller icons in battlegrounds; icons sit above a name that was moved above the bar.
+do
+  local saved, savedCtx = WORLD.instance, ns.context
+  ns.db.icons.size = 46; ns.db.icons.bgSize = 28
+  WORLD.instance = "pvp"; ns.context = nil
+  local inBg = ns.Icons.Size()
+  WORLD.instance = "none"; ns.context = nil
+  check(inBg == 28 and ns.Icons.Size() == 46, "battleground icon size used only in battlegrounds")
+  ns.db.icons.size = 26
+  WORLD.instance, ns.context = saved, savedCtx
+  WORLD.units.nameplate13 = { name = "Training Dummy" }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate13")
+  local p = PLATES.nameplate13
+  check(ns.Anchor(p) == p.UnitFrame.name, "icons anchor above a name that sits above the bar")
+  WORLD.units.nameplate13 = nil
+end
+
 -- Ghosts: invisible teammates keep a plate; their name and icon are hidden.
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true

@@ -4,6 +4,7 @@
 local _, ns = ...
 
 local Style = { name = "Style" }
+local HookNameText
 ns.Style = Style
 
 Style.TEXTURES = {
@@ -281,6 +282,20 @@ end
 
 local WHITE = { r = 1, g = 1, b = 1 }
 
+-- Rewrites the name without the realm on plates marked lensShortName. UnitName's first
+-- value is the bare name; it may be a secret value, which SetText accepts as it is.
+local nameHooked
+HookNameText = function()
+	if nameHooked or not CompactUnitFrame_UpdateName then return end
+	nameHooked = true
+	hooksecurefunc("CompactUnitFrame_UpdateName", function(frame)
+		if not (frame and frame.lensShortName and frame.unit and frame.name) then return end
+		if frame.name.IsShown and not frame.name:IsShown() then return end
+		local name = ns.Call(UnitName, frame.unit)
+		if name ~= nil then frame.name:SetText(name) end
+	end)
+end
+
 local function ColorName(name)
 	local color = name.lensColor
 	if color then
@@ -358,6 +373,18 @@ function Style.Apply(plate, unit, info)
 			end
 		end
 		name.lensColor = color or nil
+		-- Enemy realms: Blizzard writes the name with the realm on every update; write it again
+		-- without. Allies are covered by Blizzard's own setting (see UpdateCVars).
+		local shortName = s.hideEnemyRealm and info.isPlayer and info.isEnemy and not ns.testMode
+		if shortName then
+			uf.lensShortName = true
+			HookNameText()
+			local bare = ns.Call(UnitName, unit)
+			if bare ~= nil and name:IsShown() then name:SetText(bare) end
+		elseif uf.lensShortName then
+			uf.lensShortName = nil
+			ns.Call(CompactUnitFrame_UpdateName, uf)
+		end
 		-- NPC names only on your target.
 		local hideName = (s.hideNpcNames and not info.isPlayer
 			and not ns.Readable(ns.Call(UnitIsUnit, unit, "target"), "boolean"))
@@ -390,6 +417,10 @@ function Style.Clear(plate)
 	if uf.name and uf.name.lensNpcHidden then
 		uf.name:SetAlpha(1)
 		uf.name.lensNpcHidden = nil
+	end
+	if uf.lensShortName then
+		uf.lensShortName = nil
+		ns.Call(CompactUnitFrame_UpdateName, uf)
 	end
 	if uf.name then
 		uf.name.lensColor = nil
