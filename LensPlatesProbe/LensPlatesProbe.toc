@@ -2,7 +2,7 @@
 ## Title: Lens Plates Probe
 ## Notes: Phase 0 test for Lens Plates. Records which nameplate data the game gives addons in each context. /lpp for a summary.
 ## Author: PVP Lens
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: LensPlatesProbeDB
 
 Probe.lua

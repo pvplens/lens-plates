@@ -4,7 +4,7 @@
 -- It never compares or does maths on a value until it has checked the value is not secret.
 
 local ADDON = ...
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 local MAX_SAMPLES = 1500
 local TICK_SECONDS = 2
 local MAX_PLATES_PER_TICK = 40
@@ -189,19 +189,55 @@ local function ProbeArenaSlots()
 	end
 end
 
+
+-- In battlegrounds the game exposes flag/orb carriers as arena1..5 units (BG Lens reads them
+-- this way). Check that, and whether each carrier can be matched to a visible nameplate by name.
+local function PlainName(unit)
+	local status, name = Probe(UnitName, unit)
+	if status == "ok" then return name end
+end
+
+local function ProbeBgCarriers(plates)
+	local ctx, where = GetContext()
+	if where ~= "bg" and where ~= "blitz" then return end
+	local mapName = GetInstanceInfo and select(1, GetInstanceInfo()) or "?"
+	for i = 1, 5 do
+		local token = "arena" .. i
+		if UnitExists(token) then
+			local status, kind = Probe(UnitPvpClassification, token)
+			Count(ctx, "Carrier:arenaN classification", status)
+			if status == "ok" and type(kind) == "number" then
+				local carrierName = PlainName(token)
+				local matched = false
+				if carrierName then
+					for _, unit in ipairs(plates) do
+						if PlainName(unit) == carrierName then matched = true break end
+					end
+				end
+				Count(ctx, "Carrier:name readable", carrierName and "ok" or "secret")
+				Count(ctx, "Carrier:matched to plate", matched and "ok" or "nil")
+				local key = mapName .. " | arena unit | " .. kind .. (matched and " | on a plate" or " | no plate")
+				db.carriers[key] = (db.carriers[key] or 0) + 1
+			end
+		end
+	end
+end
+
 local function ProbeVisiblePlates()
 	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
 	local ok, plates = pcall(C_NamePlate.GetNamePlates)
 	if not ok or type(plates) ~= "table" then return end
-	local n = 0
+	local n, units = 0, {}
 	for _, plate in ipairs(plates) do
 		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 		if unit and not issecret(unit) then
+			units[#units + 1] = unit
 			ProbeUnit(unit, "tick")
 			n = n + 1
 			if n >= MAX_PLATES_PER_TICK then break end
 		end
 	end
+	ProbeBgCarriers(units)
 end
 
 -------------------------------------------------------------------------------
@@ -213,6 +249,7 @@ local ORDER = {
 	"UnitIsOtherPlayersPet", "UnitCreatureType", "ImportantBuff", "Cast:name",
 	"Cast:notInterruptible", "Cast:byMinion", "UnitIsPlayer", "UnitIsFriend", "UnitCanAttack",
 	"UnitName", "UnitGUID", "UnitHealth", "UnitHealthPercent",
+	"Carrier:arenaN classification", "Carrier:name readable", "Carrier:matched to plate",
 }
 
 local function SummariseContext(ctx)
