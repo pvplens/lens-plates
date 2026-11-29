@@ -230,10 +230,13 @@ do
   bar.UpdateBarFillTexture = function(self) self:SetStatusBarTexture("atlas") self:SetStatusBarColor(1, 1, 1) end
   ns.db.cast.height = 14; ns.db.cast.texture = "flat"; ns.db.cast.colors = true
   ns.db.cast.showIcon = false
+  bar:Hide()
   ns.UpdateCVars()
   fire("NAME_PLATE_UNIT_ADDED", "nameplate14")
   check(bar.height == 14 and uf.CastBarsContainer.alpha == 1, "enemy cast bar shown at chosen height")
-  check(not bits["nameplateCastBarDisplay2"] and bits["nameplateCastBarDisplay1"] == true, "spell icon switched off through Blizzard's setting")
+  check(bits["nameplateCastBarDisplay2"] == true and bar.Icon.alpha == 0 and bar.Text.alpha == 1, "spell icon switched off on the bar, not through Blizzard's setting")
+  bar.Icon:SetAlpha(1) -- Blizzard showing it again
+  check(bar.Icon.alpha == 0, "spell icon stays hidden after Blizzard shows it")
   bar.barType = "uninterruptable"; bar.casting = true; bar.value = 0.6; bar.maxValue = 2
   bar:UpdateBarFillTexture()
   local u = ns.db.cast.uninterruptible
@@ -244,8 +247,11 @@ do
   check(bar.lensTimer.text == "1.4", "time left shown: " .. tostring(bar.lensTimer.text))
   ns.db.cast.enemy = false; ns.RefreshAll()
   check(uf.CastBarsContainer.alpha == 0, "cast bars off on enemies hides them")
-  ns.db.cast.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
-  check(uf.CastBarsContainer.alpha == 1 and bits["nameplateCastBarDisplay2"] == false and not bar.lensOn, "cast bars off gives Blizzard's back")
+  bar:Show()
+  ns.db.cast.enabled = false; ns.UpdateCVars()
+  check(bits["nameplateCastBarDisplay2"] == true, "Blizzard's setting not written while a plate is casting")
+  bar:Hide(); ns.UpdateCVars(); ns.RefreshAll()
+  check(uf.CastBarsContainer.alpha == 1 and bits["nameplateCastBarDisplay2"] == false and not bar.lensOn and bar.Icon.alpha == 1, "cast bars off gives Blizzard's back")
   for k, v in pairs(ns.defaults.cast) do ns.db.cast[k] = type(v) == "table" and { r = v.r, g = v.g, b = v.b } or v end
   ns.UpdateCVars()
   WORLD.units.nameplate14 = nil
@@ -691,6 +697,20 @@ do
   c.width, c.friendlyWidth, c.friendlyHeight = 0, 0, 0
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   check(not bar.lensWidth, "width off gives the bar back")
+end
+
+-- 0.3.42: hidden alpha on a plate never errors when placing icons.
+do
+  local p = PLATES.nameplate1
+  local bar = ns.HealthBar(p)
+  local name = p.UnitFrame.name
+  local oldA, oldN, oldP = bar.GetAlpha, name.GetAlpha, name.lensPlace
+  bar.GetAlpha = function() return SECRET end
+  name.GetAlpha = function() return SECRET end
+  name.lensPlace = "above"
+  local ok, anchor = pcall(ns.Anchor, p)
+  check(ok and anchor ~= nil, "icon anchor works when the bar's alpha is hidden")
+  bar.GetAlpha, name.GetAlpha, name.lensPlace = oldA, oldN, oldP
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

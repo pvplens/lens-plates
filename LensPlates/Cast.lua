@@ -154,6 +154,30 @@ local function KeepWidth(bar, width)
 	end
 end
 
+-- Spell name, icon, target and the two highlights, each switched on the bar itself. Blizzard
+-- shows and hides them as casts come and go, so a hidden piece is hidden again after.
+local function HideAgain(self) if self.lensHidden then self:SetAlpha(0) end end
+local function ShowPiece(region, on)
+	if not region then return end
+	region.lensHidden = not on or nil
+	if not region.lensHideHooked then
+		region.lensHideHooked = true
+		hooksecurefunc(region, "Show", HideAgain)
+		hooksecurefunc(region, "SetAlpha", function(self, a) if self.lensHidden and a ~= 0 then self:SetAlpha(0) end end)
+	end
+	region:SetAlpha(on and 1 or 0)
+end
+
+local function ShowPieces(bar, s)
+	local on = s or { showName = true, showIcon = true, showTarget = true, highlightImportant = true, highlightOnMe = true }
+	ShowPiece(bar.Text, on.showName)
+	ShowPiece(bar.Icon, on.showIcon)
+	ShowPiece(bar.CastTargetNameText, on.showTarget)
+	ShowPiece(bar.ImportantCastIndicator, on.highlightImportant)
+	ShowPiece(bar.CastTargetIndicator, on.highlightOnMe)
+end
+Cast.ShowPieces = ShowPieces
+
 local function KeepIconSize(icon, size)
 	icon.lensSize = (size and size > 0) and size or nil
 	if not icon.lensSizeHooked then
@@ -428,6 +452,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(KeepHeight, bar, height)
 	pcall(KeepWidth, bar, width)
 	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
+	pcall(ShowPieces, bar, s)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
@@ -457,6 +482,7 @@ function Cast.Clear(plate)
 	if plate.lensCastSample then plate.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.lensWidth then pcall(KeepWidth, bar, 0) end
+	pcall(ShowPieces, bar, nil)
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
 	pcall(SetLayout, bar, false, nil)
@@ -482,6 +508,21 @@ local BITS = {
 local FALLBACK_INDEX = { SpellName = 1, SpellIcon = 2, SpellTarget = 3, HighlightImportantCasts = 4, HighlightWhenCastTarget = 5 }
 local CVAR = "nameplateCastBarDisplay"
 
+-- Writing this setting makes Blizzard re-lay every cast bar from inside our code, and a bar
+-- that is casting then errors on its hidden cast data ("too many errors"). So the setting
+-- is only written to switch every piece on (once, usually at login) and only while no plate
+-- is casting; turning a piece off or on afterwards is done on the bar itself (ShowPieces).
+local function AnyCasting()
+	for _, plate in pairs(ns.plates) do
+		local bar = CastBar(plate)
+		if bar then
+			local shown = readable(call(bar.IsShown, bar), "boolean")
+			if shown ~= false then return true end
+		end
+	end
+	return false
+end
+
 function Cast.UpdateCVars()
 	if InCombatLockdown() or not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
 	local db, s = ns.state, ns.db.cast
@@ -494,12 +535,10 @@ function Cast.UpdateCVars()
 			if db.savedBits[saveKey] == nil then
 				db.savedBits[saveKey] = readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") or false
 			end
-			-- Only on a real change: every write makes Blizzard re-lay its cast bars from our code.
-			local want = s[key] == true
-			if readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") ~= want then
-				pcall(C_CVar.SetCVarBitfield, CVAR, index, want)
+			if readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") ~= true and not AnyCasting() then
+				pcall(C_CVar.SetCVarBitfield, CVAR, index, true)
 			end
-		elseif db.savedBits[saveKey] ~= nil then
+		elseif db.savedBits[saveKey] ~= nil and not AnyCasting() then
 			pcall(C_CVar.SetCVarBitfield, CVAR, index, db.savedBits[saveKey])
 			db.savedBits[saveKey] = nil
 		end

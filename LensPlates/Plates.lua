@@ -363,7 +363,7 @@ local function ShowArenaNumber(h, plate, info)
 		local bar = plate.UnitFrame and (plate.UnitFrame.HealthBarsContainer or ns.HealthBar(plate))
 		if name and name.lensPlace then
 			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
-		elseif bar and bar:IsVisible() then
+		elseif bar and ns.Readable(ns.Call(bar.IsVisible, bar), "boolean") ~= false then
 			h.number:SetPoint("RIGHT", bar, "LEFT", s.x - 4, s.y)
 		elseif name then
 			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)

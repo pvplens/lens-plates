@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.41"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.42"
 
 local issecret = issecretvalue or function() return false end
 
@@ -16,7 +16,7 @@ local issecret = issecretvalue or function() return false end
 
 -- Returns value when it is plain and (optionally) of the given type, otherwise nil.
 function ns.Readable(value, kind)
-	if value == nil or issecret(value) then return nil end
+	if issecret(value) or type(value) == "nil" then return nil end
 	if kind and type(value) ~= kind then return nil end
 	return value
 end
@@ -546,10 +546,18 @@ function ns.Anchor(plate)
 	-- The container, not the bar inside it: Blizzard hides the bar itself on name-only plates,
 	-- and anything anchored inside a hidden frame stops following the plate.
 	-- With the name moved above the bar, icons go above the name so they don't cover it.
+	-- Visibility and alpha can be hidden values on a plate (Midnight): a hidden one counts as
+	-- showing, never compared, so this can't error and leave icons where they were.
+	local function Showing(region)
+		if not region then return false end
+		if readable(call(region.IsVisible, region), "boolean") == false then return false end
+		local alpha = readable(call(region.GetAlpha, region), "number")
+		return alpha == nil or alpha > 0
+	end
 	local name = uf and uf.name
-	if name and name.lensPlace and name:IsVisible() and (name:GetAlpha() or 1) > 0 then return name end
-	if bar and bar:IsVisible() and (bar:GetAlpha() or 1) > 0 then return (uf and uf.HealthBarsContainer) or bar end
-	if uf and uf.name and uf.name:IsVisible() then return uf.name end
+	if name and name.lensPlace and Showing(name) then return name end
+	if bar and Showing(bar) then return (uf and uf.HealthBarsContainer) or bar end
+	if name and readable(call(name.IsVisible, name), "boolean") ~= false then return name end
 	return uf or plate
 end
 
