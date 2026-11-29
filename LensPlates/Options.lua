@@ -169,6 +169,9 @@ Options.TABS = {
 			{ "cast.friendly", "Cast bars on allies", "Only plates that show a bar: name-only allies have no cast bar." },
 			{ header = "Size and look" },
 			{ "cast.height", "Height (0 = Blizzard's)", nil, min = 0, max = 30, step = 1 },
+			{ "cast.width", "Width (0 = plate width)", "Centred under the health bar.", min = 0, max = 300, step = 5 },
+			{ "cast.friendlyHeight", "Ally cast bar height (0 = same as above)", "Allies' cast bars only. Allies shown as names only have no cast bar (the game hides it).", min = 0, max = 30, step = 1 },
+			{ "cast.friendlyWidth", "Ally cast bar width (0 = same as above)", "Allies' cast bars only.", min = 0, max = 300, step = 5 },
 			{ "cast.texture", "Texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
 			{ header = "Text and icon" },
 			{ "cast.showName", "Spell name" },
@@ -1034,10 +1037,18 @@ function DrawCast(p, sample, tabKey)
 	bar:SetShown(show and true or false)
 	if not show then return end
 	local cs = sample.friendly and CAST_SAMPLE.ally or CAST_SAMPLE.enemy
-	local height = (c.height or 0) > 0 and c.height or 10
+	local ally = sample.friendly
+	local h0 = (ally and (c.friendlyHeight or 0) > 0) and c.friendlyHeight or c.height
+	local w0 = (ally and (c.friendlyWidth or 0) > 0) and c.friendlyWidth or c.width
+	local height = (h0 or 0) > 0 and h0 or 10
 	bar:ClearAllPoints()
-	bar:SetPoint("TOPLEFT", p.bar, "BOTTOMLEFT", 0, -3)
-	bar:SetPoint("TOPRIGHT", p.bar, "BOTTOMRIGHT", 0, -3)
+	if (w0 or 0) > 0 then
+		bar:SetPoint("TOP", p.bar, "BOTTOM", 0, -3)
+		bar:SetWidth(w0)
+	else
+		bar:SetPoint("TOPLEFT", p.bar, "BOTTOMLEFT", 0, -3)
+		bar:SetPoint("TOPRIGHT", p.bar, "BOTTOMRIGHT", 0, -3)
+	end
 	bar:SetHeight(height)
 	local path = c.texture ~= "blizzard" and ns.Style.TexturePath(c.texture) or nil
 	if not path and c.colors then path = "Interface\\TargetingFrame\\UI-StatusBar" end

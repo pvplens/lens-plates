@@ -113,6 +113,47 @@ local function KeepHeight(bar, height)
 	end
 end
 
+-- Width: Blizzard stretches the cast bar across the whole plate. With a width set, the bar
+-- is centred on the plate at that width instead, re-applied after each Blizzard layout pass.
+-- It is anchored the way Blizzard anchors it (to the plate, or on top of the spell icon when
+-- the spell name sits under the bar), so no anchor points the other way.
+local function PlaceWidth(bar)
+	local w = bar.lensWidth
+	if not w or bar.lensWidthPlacing then return end
+	local parent = bar:GetParent()
+	if not parent then return end
+	bar.lensWidthPlacing = true
+	pcall(function()
+		local opts = NamePlateSetupOptions
+		local inside = not opts or readable(opts.spellNameInsideCastBar, "boolean") ~= false
+		bar:ClearAllPoints()
+		if inside or not bar.Icon then
+			bar:SetPoint("TOPLEFT", parent, "TOP", -w / 2, 0)
+			bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOM", w / 2, 0)
+		else
+			bar:SetPoint("BOTTOM", bar.Icon, "TOP", 0, 0)
+			bar:SetPoint("LEFT", parent, "BOTTOM", -w / 2, 0)
+			bar:SetPoint("RIGHT", parent, "BOTTOM", w / 2, 0)
+		end
+	end)
+	bar.lensWidthPlacing = nil
+end
+
+local function KeepWidth(bar, width)
+	local had = bar.lensWidth
+	bar.lensWidth = (width and width > 0) and width or nil
+	if bar.lensWidth and not bar.lensWidthHooked then
+		bar.lensWidthHooked = true
+		hooksecurefunc(bar, "SetPoint", PlaceWidth)
+	end
+	if bar.lensWidth then
+		PlaceWidth(bar)
+	elseif had and bar.ApplyStyleAndAnchoring and NamePlateSetupOptions then
+		-- Back to the full plate width.
+		pcall(bar.ApplyStyleAndAnchoring, bar, NamePlateSetupOptions)
+	end
+end
+
 local function KeepIconSize(icon, size)
 	icon.lensSize = (size and size > 0) and size or nil
 	if not icon.lensSizeHooked then
@@ -380,7 +421,12 @@ function Cast.Apply(plate, unit, info)
 	uf.CastBarsContainer:SetAlpha(show and 1 or 0)
 	plate.lensCastHidden = not show or nil
 
-	pcall(KeepHeight, bar, s.height)
+	-- Allies can have their own size; 0 follows the enemy setting.
+	local ally = not info.isEnemy
+	local height = (ally and (s.friendlyHeight or 0) > 0) and s.friendlyHeight or s.height
+	local width = (ally and (s.friendlyWidth or 0) > 0) and s.friendlyWidth or s.width
+	pcall(KeepHeight, bar, height)
+	pcall(KeepWidth, bar, width)
 	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
@@ -410,6 +456,7 @@ function Cast.Clear(plate)
 	bar.lensOn = nil
 	if plate.lensCastSample then plate.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
+	if bar.lensWidth then pcall(KeepWidth, bar, 0) end
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
 	pcall(SetLayout, bar, false, nil)

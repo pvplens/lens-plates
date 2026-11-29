@@ -673,5 +673,25 @@ do
   GetPhysicalScreenSize = savedPS
 end
 
+-- 0.3.41: cast bar width, and separate ally cast bar size.
+do
+  local c = ns.db.cast
+  check(c.width == 0 and c.friendlyHeight == 0 and c.friendlyWidth == 0, "cast bar size settings exist, off by default")
+  local plate = PLATES.nameplate1
+  local bar = plate.UnitFrame.CastBarsContainer.castBar
+  bar.parent = plate.UnitFrame.CastBarsContainer
+  c.width, c.friendlyWidth, c.friendlyHeight = 120, 80, 6
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  local pt = bar.points[1]
+  check(pt and pt[1] == "TOPLEFT" and pt[3] == "TOP" and pt[4] == -60, "enemy cast bar centred at its width")
+  bar:SetPoint("TOPLEFT", bar.parent, "TOPLEFT", 0, 0) -- Blizzard's layout pass
+  check(bar.points[1][4] == -60 and #bar.points == 2, "width survives Blizzard's layout")
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = false })
+  check(bar.points[1][4] == -40 and bar.lensHeight == 6, "ally cast bar uses its own width and height")
+  c.width, c.friendlyWidth, c.friendlyHeight = 0, 0, 0
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(not bar.lensWidth, "width off gives the bar back")
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.40"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.41"
 
 local issecret = issecretvalue or function() return false end
 
@@ -108,7 +108,7 @@ ns.defaults = {
 		roleShow = "all",
 	},
 	cast = {
-		enabled = true, enemy = true, friendly = true, height = 0, texture = "blizzard",
+		enabled = true, enemy = true, friendly = true, height = 0, width = 0, friendlyHeight = 0, friendlyWidth = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true,
 		iconOutside = true, textAlign = "CENTER", targetPlace = "right",
