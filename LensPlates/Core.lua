@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.44"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.45"
 
 local issecret = issecretvalue or function() return false end
 
@@ -140,7 +140,7 @@ ns.defaults = {
 	},
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
-		important = true, otherBuffs = true, manageCVars = true,
+		important = true, otherBuffs = true, manageCVars = true, glow = true, timer = true,
 	},
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, raise = 0, nameSize = 14, outline = "OUTLINE", shadow = false,

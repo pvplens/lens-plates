@@ -289,6 +289,8 @@ Options.TABS = {
 			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
 			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
 			{ "totems.colorBar", "Colour totem health bars" },
+			{ "totems.glow", "Glow on important totems", "A light around Psyfiend, Capacitor and totems with an important buff such as Grounding, in the totem's colour." },
+			{ "totems.timer", "Time left on Psyfiend", "A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can't be read in Midnight." },
 			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
 			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
 			{ "totems.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },

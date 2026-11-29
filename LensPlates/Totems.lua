@@ -15,10 +15,22 @@ ns.Totems = Totems
 local GENERIC_ICON = "Interface\\Icons\\Spell_Nature_StoneClawTotem"
 local KINDS = {
 	capacitor = { icon = "Interface\\Icons\\Spell_Nature_Brilliance", color = { 0.2, 0.6, 1 } },
-	psyfiend = { icon = "Interface\\Icons\\Spell_Priest_Psyfiend", color = { 0.75, 0.3, 1 } },
+	-- Psyfiend lives 12 seconds; its plate appears when it is summoned.
+	psyfiend = { icon = "Interface\\Icons\\Spell_Priest_Psyfiend", color = { 0.49, 0, 1 }, duration = 12 },
 	generic = { icon = GENERIC_ICON, color = { 0.55, 0.75, 0.55 } },
 }
 local IMPORTANT_COLOR = { 1, 0.35, 0.2 }
+-- A soft square light around important totem icons, in the totem's colour.
+local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
+
+local function MakeGlow(parent, anchor)
+	local g = parent:CreateTexture(nil, "BACKGROUND", nil, -1)
+	g:SetTexture(GLOW_TEXTURE)
+	g:SetBlendMode("ADD")
+	g:SetPoint("CENTER", anchor or parent, "CENTER")
+	g:Hide()
+	return g
+end
 
 -- Presence check only. Comparing a hidden value with nil is allowed; anything else is not.
 local function Has(fn, unit)
@@ -44,6 +56,15 @@ local function TotemFrame(plate)
 	t.tex = t:CreateTexture(nil, "ARTWORK")
 	t.tex:SetAllPoints()
 	t.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	t.glow = MakeGlow(t)
+	-- Time left, as a clock sweep over the icon, for totems whose length is known.
+	local ok, cd = pcall(CreateFrame, "Cooldown", nil, t, "CooldownFrameTemplate")
+	if ok and cd then
+		cd:SetAllPoints(t.tex)
+		if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(false) end
+		if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+		t.cd = cd
+	end
 	t:Hide()
 	h.totem = t
 	return t
@@ -61,7 +82,11 @@ local function InitAuraIcon(auraFrame, t, important)
 		border:SetPoint("TOPLEFT", -2, 2)
 		border:SetPoint("BOTTOMRIGHT", 2, -2)
 		border:SetColorTexture(unpack(IMPORTANT_COLOR))
+		-- Shown with the aura, so only totems with an important buff (Grounding) glow.
+		auraFrame.lensGlow = MakeGlow(auraFrame)
+		auraFrame.lensGlow:SetVertexColor(unpack(IMPORTANT_COLOR))
 	end
+	auraFrame.lensTotem = t
 	if auraFrame.SetCancelAuraButtons then auraFrame:SetCancelAuraButtons(nil) end
 	if auraFrame.SetHideTooltipInCombat then auraFrame:SetHideTooltipInCombat(true) end
 end
@@ -153,7 +178,32 @@ function Totems.Apply(plate, unit, info)
 	t:SetSize(s.size, s.size)
 	t.tex:SetTexture(k.icon)
 	local important = kind ~= "generic"
-	t.border:SetColorTexture(unpack(important and IMPORTANT_COLOR or { 0, 0, 0 }))
+	-- The border and glow take the totem's own colour (Psyfiend purple, Capacitor blue).
+	t.border:SetColorTexture(unpack(important and k.color or { 0, 0, 0 }))
+	local glowSize = s.size * 1.9
+	t.glow:SetSize(glowSize, glowSize)
+	t.glow:SetVertexColor(k.color[1], k.color[2], k.color[3], 1)
+	t.glow:SetShown(important and s.glow and true or false)
+	if t.auras then
+		for _, child in ipairs({ t.auras:GetChildren() }) do
+			if child.lensGlow then
+				child.lensGlow:SetSize(glowSize, glowSize)
+				child.lensGlow:SetShown(s.glow and true or false)
+			end
+		end
+	end
+	-- First seen = summoned: the plate appears with the totem.
+	if plate.lensTotemUnit ~= unit then
+		plate.lensTotemUnit, plate.lensTotemSince = unit, GetTime()
+	end
+	if t.cd then
+		if s.timer and k.duration then
+			t.cd:SetCooldown(plate.lensTotemSince, k.duration)
+			t.cd:Show()
+		else
+			t.cd:Hide()
+		end
+	end
 	t:Show()
 	SetAuras(t, kind == "generic" and unit or nil)
 	if s.colorBar then
@@ -165,6 +215,7 @@ end
 
 function Totems.Clear(plate)
 	local h = plate.lensHolder
+	plate.lensTotemUnit, plate.lensTotemSince = nil, nil
 	if h and h.totem then
 		h.totem:Hide()
 		SetAuras(h.totem, nil)
