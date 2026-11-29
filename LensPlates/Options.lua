@@ -60,7 +60,7 @@ Options.TABS = {
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Your setting comes back when it's off." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ header = "Test" },
-			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, so you can tune them anywhere.",
+			{ button = "Test mode", tooltip = "Sample icons, numbers and carriers on every visible plate, and the player you target is drawn as an enemy, so you can tune enemy settings anywhere (a city, say).",
 				click = function() SlashCmdList.LENSPLATES("test") end },
 			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},

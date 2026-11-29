@@ -304,6 +304,32 @@ function Style.Apply(plate, unit, info)
 	end
 
 
+	-- Test mode's stand-in enemy gets an enemy-coloured bar (class colour with that option on).
+	if bar then
+		local testColor
+		if info.testEnemy then
+			local cc = s.enemyClassBars and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+			testColor = cc and { cc.r, cc.g, cc.b } or { 0.9, 0.1, 0.1 }
+		end
+		bar.lensTestColor = testColor
+		if testColor and not bar.lensTestHooked then
+			bar.lensTestHooked = true
+			hooksecurefunc(bar, "SetStatusBarColor", function(self)
+				local c = self.lensTestColor
+				if c and not self.lensTinting then
+					self.lensTinting = true
+					self:SetStatusBarColor(c[1], c[2], c[3])
+					self.lensTinting = nil
+				end
+			end)
+		end
+		if testColor then
+			bar.lensTinting = true
+			bar:SetStatusBarColor(testColor[1], testColor[2], testColor[3])
+			bar.lensTinting = nil
+		end
+	end
+
 	local f = ns.db.friends
 	-- "Friendly" here means any player you can't attack, which includes the other faction in cities.
 	local ally = info.isPlayer and not info.isEnemy
@@ -341,7 +367,7 @@ function Style.Apply(plate, unit, info)
 		name.lensColor = color or nil
 		-- Enemy realms: Blizzard writes the name with the realm on every update; write it again
 		-- without. Allies are covered by Blizzard's own setting (see UpdateCVars).
-		local shortName = s.hideEnemyRealm and info.isPlayer and info.isEnemy and not ns.testMode
+		local shortName = s.hideEnemyRealm and info.isPlayer and info.isEnemy
 		if shortName then
 			uf.lensShortName = true
 			HookNameText()
@@ -411,7 +437,9 @@ function Style.UpdateCVars()
 			nameplateShowAll = "1",
 			nameplateShowEnemies = "1",
 			nameplateShowFriendlyPlayers = "1",
-			nameplateShowOnlyNameForFriendlyPlayerUnits = "1",
+			-- Test mode: Blizzard's name-only look would hide the bar on a targeted ally shown
+			-- as an enemy, so it is switched off; other allies' bars are still hidden by us.
+			nameplateShowOnlyNameForFriendlyPlayerUnits = ns.testMode and "0" or "1",
 		})
 	else
 		ns.WantCVars("friends", nil)

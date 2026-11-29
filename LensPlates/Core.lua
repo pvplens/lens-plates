@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 LensPlates = ns -- handy for /dump while testing
 
-ns.version = "0.3.0"
+ns.version = "0.3.1"
 
 local issecret = issecretvalue or function() return false end
 
@@ -456,6 +456,11 @@ local function ApplyPlate(unit)
 		return
 	end
 	local info = ns.UnitInfo(unit)
+	-- Test mode: the player you target is drawn as an enemy, so enemy settings can be
+	-- tuned anywhere (a city, a friendly zone).
+	if ns.testMode and info.isPlayer and not info.isEnemy and readable(call(UnitIsUnit, unit, "target"), "boolean") then
+		info.isEnemy, info.isFriend, info.testEnemy = true, false, true
+	end
 	ns.Data.Enrich(unit, info)
 	for _, module in ipairs(ns.modules) do
 		local ok, err = pcall(module.Apply, plate, unit, info)
@@ -598,7 +603,8 @@ SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
-		ns.Print("test mode " .. (ns.testMode and "on: every visible plate shows sample icons." or "off."))
+		ns.Print("test mode " .. (ns.testMode and "on: every visible plate shows sample icons, and the player you target is shown as an enemy." or "off."))
+		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then
 		ns.debug = not ns.debug

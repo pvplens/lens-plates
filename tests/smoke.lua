@@ -256,7 +256,22 @@ WORLD.units.nameplate3.carrier = nil
 SlashCmdList.LENSPLATES("test")
 check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
+check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "0", "test mode lets a targeted ally show a bar")
+do
+  WORLD.units.nameplate15 = { player = true, friend = true, name = "Gronckowski", class = "DEATHKNIGHT" }
+  local realIsUnit = UnitIsUnit
+  UnitIsUnit = function(a, b) if b == "target" then return a == "nameplate15" end return realIsUnit(a, b) end
+  local tinted
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate15")
+  p.UnitFrame.healthBar.SetStatusBarColor = function(self, r, g, b) tinted = { r, g, b } end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate15")
+  check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
+  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode: targeted ally gets an arena number")
+  UnitIsUnit = realIsUnit
+  WORLD.units.nameplate15 = nil
+end
 SlashCmdList.LENSPLATES("test")
+check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: allies back to names only")
 
 -- New options: NPC name size, NPC names only on target, CVar-backed options, health text bits.
 local bits = {}
