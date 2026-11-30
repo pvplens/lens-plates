@@ -468,6 +468,21 @@ do
   check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
   check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode: targeted ally gets an arena number")
   check(PLATES.nameplate15.lensCastSample and PLATES.nameplate15.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
+  -- The preview should honour the same resolved width, height and alignment as the live bar.
+  local castSettings = ns.db.cast
+  local oldWidth, oldHeight, oldAlign = castSettings.width, castSettings.height, castSettings.textAlign
+  castSettings.width, castSettings.height, castSettings.textAlign = 124, 18, "LEFT"
+  ns.Cast.Apply(p, "nameplate15", { isEnemy = true })
+  local preview = p.lensCastSample
+  local live = p.UnitFrame.CastBarsContainer.castBar
+  check(preview.points[1][4] == -62 and preview.points[2][4] == 62 and live.lensWidth == 124,
+    "cast preview respects the configured live width")
+  check(live.lensHeight == 18 and preview.text.points[1][1] == "LEFT" and preview.text.points[1][4] == 3,
+    "cast preview shares live height setting and text placement")
+  check(preview.target and preview.target.shown == castSettings.showTarget,
+    "cast preview honours cast target visibility")
+  castSettings.width, castSettings.height, castSettings.textAlign = oldWidth, oldHeight, oldAlign
+  ns.Cast.Apply(p, "nameplate15", { isEnemy = true })
   check(PLATES.nameplate15.lensAbsorb == nil or (PLATES.nameplate15.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
