@@ -19,6 +19,7 @@ Cast.DEFAULT_COLORS = {
 	uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 	channel = { r = 0.2, g = 0.75, b = 0.25 },
 	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+	noKick = { r = 0.55, g = 0.55, b = 0.55 },
 }
 
 local function Colors()
@@ -30,6 +31,97 @@ end
 local function CastBar(plate)
 	local uf = plate.UnitFrame
 	return uf and uf.CastBarsContainer and uf.CastBarsContainer.castBar
+end
+
+-------------------------------------------------------------------------------
+-- Your kick: which interrupt you have and whether it is ready. While it isn't (on cooldown,
+-- or you have none), casts you could otherwise kick on enemies get the "Kick not ready"
+-- colour. Same spells and method as BBP: the cooldown is read as plain numbers where the game
+-- allows, otherwise through a Cooldown frame fed the game's duration object (never read).
+
+local KICKS = { -- best first
+	1766, 2139, 6552, 47528, 57994, 96231, 106839, 116705, 147362, 187707, 183752, 351338, -- class kicks
+	19647, 119910, 132409, 115781, 171138, 212619, 89766, -- warlock and pet
+	78675, 97547, 15487, -- Solar Beam, Silence
+}
+
+local kick, kickReady
+local kickCD = CreateFrame("Frame")
+kickCD.cooldown = CreateFrame("Cooldown", nil, kickCD, "CooldownFrameTemplate")
+
+local function Known(id)
+	local known = IsSpellKnownOrOverridesKnown or IsPlayerSpell
+	if not known then return false end
+	if readable(call(known, id), "boolean") then return true end
+	return UnitExists and UnitExists("pet") and readable(call(known, id, true), "boolean") == true
+end
+
+function Cast.FindKick()
+	kick = nil
+	for _, id in ipairs(KICKS) do
+		if Known(id) then kick = id break end
+	end
+	return kick
+end
+
+local function Repaint()
+	for _, plate in pairs(ns.plates or {}) do
+		local bar = CastBar(plate)
+		if bar and bar.lensOn and (bar.casting or bar.channeling) then Cast.Paint(bar) end
+	end
+end
+
+local recheck
+function Cast.UpdateKick()
+	local was = kickReady
+	if not kick then
+		kickReady = false
+	else
+		local ready
+		local info = C_Spell and C_Spell.GetSpellCooldown and call(C_Spell.GetSpellCooldown, kick)
+		local start = info and readable(info.startTime, "number")
+		local duration = info and readable(info.duration, "number")
+		if start and duration then
+			local gcd = readable(info.isOnGCD, "boolean") == true
+			local left = start + duration - GetTime()
+			ready = duration == 0 or gcd or left <= 0
+			if not ready and C_Timer and not recheck then
+				recheck = true
+				C_Timer.After(left + 0.05, function() recheck = nil Cast.UpdateKick() end)
+			end
+		elseif C_Spell and C_Spell.GetSpellCooldownDuration and kickCD.cooldown.SetCooldownFromDurationObject then
+			-- Hidden numbers: the Cooldown frame shows while the kick is on cooldown (GCD ignored).
+			local d = call(C_Spell.GetSpellCooldownDuration, kick, true)
+			if d then pcall(kickCD.cooldown.SetCooldownFromDurationObject, kickCD.cooldown, d) end
+			ready = readable(call(kickCD.cooldown.IsShown, kickCD.cooldown), "boolean") ~= true
+		else
+			ready = true
+		end
+		kickReady = ready
+	end
+	if was ~= kickReady then Repaint() end
+	return kickReady
+end
+
+kickCD.cooldown:HookScript("OnCooldownDone", function() Cast.UpdateKick() end)
+kickCD:RegisterEvent("PLAYER_ENTERING_WORLD")
+kickCD:RegisterEvent("SPELLS_CHANGED")
+kickCD:RegisterEvent("PLAYER_TALENT_UPDATE")
+kickCD:RegisterEvent("TRAIT_CONFIG_UPDATED")
+kickCD:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+kickCD:RegisterUnitEvent("UNIT_PET", "player")
+kickCD:SetScript("OnEvent", function(_, event)
+	if not (ns.db and ns.db.cast.kickCheck) then return end
+	if event ~= "SPELL_UPDATE_COOLDOWN" then Cast.FindKick() end
+	Cast.UpdateKick()
+end)
+
+-- The colour for a cast you could kick: "Kick not ready" while your kick is down, on enemies.
+local function KickColor(bar, yes)
+	local s = ns.db.cast
+	if not s.kickCheck or kickReady ~= false or not bar.unit then return yes end
+	if readable(call(UnitCanAttack, "player", bar.unit), "boolean") ~= true then return yes end
+	return s.noKick or Cast.DEFAULT_COLORS.noKick
 end
 
 -------------------------------------------------------------------------------
@@ -56,6 +148,7 @@ local function Paint(bar)
 		if not kind then return end -- empowered casts draw their own stages
 		if path then bar:SetStatusBarTexture(path) end
 		local c = colors[kind]
+		if kind == "interruptible" or kind == "channel" then c = KickColor(bar, c) end
 		bar:SetStatusBarColor(c.r, c.g, c.b)
 		return
 	end
@@ -74,7 +167,7 @@ local function Paint(bar)
 				channel = true
 			end
 			if type(notInterruptible) == "nil" then return end
-			local yes = channel and colors.channel or i
+			local yes = KickColor(bar, channel and colors.channel or i)
 			if path then bar:SetStatusBarTexture(path) end
 			local fill = bar:GetStatusBarTexture()
 			bar:SetStatusBarColor(1, 1, 1)
@@ -84,6 +177,7 @@ local function Paint(bar)
 	end
 	-- Without that API Blizzard's art stays: it shows interruptible or not correctly.
 end
+Cast.Paint = Paint
 
 -------------------------------------------------------------------------------
 -- Sizes Blizzard sets on each layout pass; ours are put back after.

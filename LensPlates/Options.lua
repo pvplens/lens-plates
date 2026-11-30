@@ -213,6 +213,8 @@ Options.TABS = {
 			{ "cast.colors", "Own colours", "Off keeps Blizzard's colours." },
 			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
 			{ "cast.uninterruptible", "Can't be interrupted", "Grey by default." },
+			{ "cast.kickCheck", "Grey when your kick isn't ready", "Enemy casts you could kick use the colour below while your interrupt is on cooldown, or if you have none. Needs Own colours or a texture other than Blizzard's." },
+			{ "cast.noKick", "Kick not ready", "Grey by default." },
 			{ "cast.channel", "Channel" },
 			{ "cast.interrupted", "Interrupted or failed" },
 		},

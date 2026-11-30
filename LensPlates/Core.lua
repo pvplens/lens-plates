@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.54"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.55"
 
 local issecret = issecretvalue or function() return false end
 
@@ -117,6 +117,7 @@ ns.defaults = {
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 		channel = { r = 0.2, g = 0.75, b = 0.25 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+		kickCheck = true, noKick = { r = 0.55, g = 0.55, b = 0.55 },
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },

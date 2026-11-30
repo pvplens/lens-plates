@@ -268,6 +268,33 @@ do
   kickable = false
   bar:UpdateBarFillTexture()
   check(picked and picked.r == ns.db.cast.uninterruptible.r and picked.g == ns.db.cast.uninterruptible.g, "hidden cast you can't kick: grey")
+  -- Kick not ready: casts you could kick on enemies turn the "Kick not ready" colour, both ways.
+  local known, cdStart, cdDur = { [2139] = true }, 0, 0
+  IsSpellKnownOrOverridesKnown = function(id) return known[id] == true end
+  C_Spell = C_Spell or {}
+  C_Spell.GetSpellCooldown = function() return { startTime = cdStart, duration = cdDur, isOnGCD = false } end
+  ns.db.cast.noKick = { r = 0.1, g = 0.2, b = 0.3 }
+  kickable = true
+  check(ns.Cast.FindKick() == 2139 and ns.Cast.UpdateKick() == true, "your kick found (Counterspell) and ready")
+  bar:UpdateBarFillTexture()
+  check(picked and picked.g == ns.db.cast.interruptible.g, "kick ready: kick colour")
+  cdStart, cdDur = GetTime(), 24
+  ns.Cast.UpdateKick() -- the cooldown event repaints casting bars itself
+  check(picked and picked.b == 0.3, "kick on cooldown: casts you could kick get the 'Kick not ready' colour mid-cast")
+  kickable = false; bar:UpdateBarFillTexture()
+  check(picked and picked.r == ns.db.cast.uninterruptible.r, "kick on cooldown: can't-kick casts keep their own colour")
+  kickable = true
+  ns.db.cast.kickCheck = false; bar:UpdateBarFillTexture()
+  check(picked and picked.g == ns.db.cast.interruptible.g, "option off: kick colour while your kick is down")
+  ns.db.cast.kickCheck = true
+  cdStart, cdDur = 0, 0; ns.Cast.UpdateKick()
+  check(picked and picked.g == ns.db.cast.interruptible.g, "kick back: kick colour again mid-cast")
+  known = {}; ns.Cast.FindKick(); ns.Cast.UpdateKick()
+  check(picked and picked.b == 0.3, "no kick at all: 'Kick not ready' colour")
+  WORLD.units.nameplate14.friend = true; bar:UpdateBarFillTexture()
+  check(picked and picked.g == ns.db.cast.interruptible.g, "allies' casts never greyed for your kick")
+  WORLD.units.nameplate14.friend = nil
+  known = { [2139] = true }; ns.Cast.FindKick(); ns.Cast.UpdateKick()
   UnitCastingInfo = realCI
   bar.barType = nil
   -- Edge marker: Blizzard's pip as tall as the bar, kept after Blizzard sizes it; glow follows it.

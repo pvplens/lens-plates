@@ -46,6 +46,7 @@ local function Region(kind)
   function m:SetAtlas(a) self.atlas = a self.texture = nil end
   function m:SetTexCoord() end
   function m:SetBlendMode(b) self.blend = b end
+  function m:HookScript(k, fn) self.hookedScripts = self.hookedScripts or {} self.hookedScripts[k] = fn end
   function m:SetVertexColor(...) self.color = { ... } end
   function m:SetColorTexture(...) self.color = { ... } end
   function m:SetDesaturated() end
