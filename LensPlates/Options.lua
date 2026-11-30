@@ -22,7 +22,7 @@ local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
-local CAST_ALIGN = { { "blizzard", "Blizzard's" }, { "CENTER", "Centred" }, { "LEFT", "Left" } }
+local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -97,6 +97,13 @@ local function Fonts()
 			end
 		end
 	end
+	return list
+end
+
+-- Cast bar fonts: the Names tab's font by default, or any font of their own.
+local function CastFonts()
+	local list = { { "names", "Same as Names" } }
+	for _, entry in ipairs(Fonts()) do list[#list + 1] = entry end
 	return list
 end
 
@@ -216,7 +223,9 @@ Options.TABS = {
 			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
 			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
-			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
+			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
+			{ "cast.outline", "Outline", nil, choices = OUTLINES },
+			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
 			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
 			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
@@ -1144,6 +1153,22 @@ function DrawCast(p, sample, tabKey)
 		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.target = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.timer = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		-- The sample cast runs, so the edge marker can be seen moving along the bar.
+		bar.glow = bar:CreateTexture(nil, "OVERLAY")
+		bar.glow:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+		bar.glow:SetBlendMode("ADD")
+		bar.spark = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+		bar.spark:SetAtlas("ui-castingbar-pip")
+		bar.glow:SetPoint("CENTER", bar.spark, "CENTER", 0, 0)
+		bar:SetScript("OnUpdate", function(self, elapsed)
+			local length = self.length or 2.5
+			self.t = ((self.t or 0) + elapsed) % length
+			local done = self.t / length
+			self:SetValue(done)
+			self.spark:ClearAllPoints()
+			self.spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * done, 0)
+			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - self.t)) end
+		end)
 		p.cast = bar
 	end
 	local bar = p.cast
@@ -1184,20 +1209,26 @@ function DrawCast(p, sample, tabKey)
 	elseif c.iconPlace == "inside" then bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0)
 	else bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0) end
 	bar.icon:SetShown(c.showIcon)
-	local font = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
+	local font = ns.Cast.FontPath() or STANDARD_TEXT_FONT
+	local flags = ns.Cast.Flags()
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
-	bar.text:SetFont(font, textSize, "OUTLINE")
+	bar.text:SetFont(font, textSize, flags)
 	bar.text:ClearAllPoints()
 	if c.textAlign == "CENTER" then bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconPlace ~= "inside" or not c.showIcon) and 3 or iconSize + 3, 0) end
 	bar.text:SetText(cs.spell)
 	bar.text:SetShown(c.showName)
-	bar.timer:SetFont(font, c.timerSize or 10, "OUTLINE")
+	bar.timer:SetFont(font, c.timerSize or 10, flags)
 	bar.timer:ClearAllPoints()
 	bar.timer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+	bar.length = tonumber(cs.left) or 2.5
 	bar.timer:SetText(cs.left)
+	local pipHeight = (c.spark == "pip" or c.spark == "glow") and height or height + 4
+	bar.spark:SetSize(4, pipHeight)
+	bar.glow:SetSize(28, height * 2.2)
+	bar.glow:SetShown(c.spark == "glow")
 	bar.timer:SetShown(c.timer)
-	bar.target:SetFont(font, textSize, "OUTLINE")
+	bar.target:SetFont(font, textSize, flags)
 	bar.target:ClearAllPoints()
 	if c.targetPlace == "left" then
 		bar.target:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)

@@ -319,7 +319,7 @@ do
   bar.ApplyStyleAndAnchoring = function() blizzCalled = true end
   bar.GetParent = function() return uf.CastBarsContainer end
   ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
-  ns.db.cast.width = 0; ns.db.cast.textAlign = "blizzard"; ns.db.cast.iconPlace = "inside"; ns.RefreshAll()
+  ns.db.cast.width = 0; ns.db.cast.textAlign = "LEFT"; ns.db.cast.iconPlace = "inside"; ns.db.cast.showIcon = true; ns.RefreshAll()
   local tp = bar.Text.points[1]
   check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
     "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
@@ -993,6 +993,29 @@ do
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   NamePlateSetupOptions = oldOpts
   check(c.iconOutside == nil, "old icon toggle is gone from the profile")
+end
+
+-- 0.3.67: cast bar font and outline of their own; Left never puts the name outside the bar.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  bar.Text = bar.Text or bar:CreateFontString()
+  bar.Icon = bar.Icon or bar:CreateTexture()
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oF, oO, oP, oA = c.font, c.outline, c.iconPlace, c.textAlign
+  c.font, c.outline, c.iconPlace, c.textAlign = "ptsans", "THICKOUTLINE", "right", "LEFT"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Text.font and tostring(bar.Text.font[1]):find("PTSans") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
+    "cast bar text uses its own font and outline")
+  local tp = bar.Text.points[1]
+  check(tp and tp[1] == "LEFT" and tp[2] == bar, "Left name stays on the bar with the icon outside on the right")
+  c.font, c.outline, c.iconPlace, c.textAlign = oF, oO, oP, oA
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

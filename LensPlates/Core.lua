@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.66"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.67"
 
 local issecret = issecretvalue or function() return false end
 
@@ -122,7 +122,7 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, width = 0, friendlyHeight = 0, friendlyWidth = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true, spark = "pip",
-		iconPlace = "left", textAlign = "CENTER", targetPlace = "right",
+		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", font = "names", outline = "OUTLINE",
 		colors = true,
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
@@ -1079,6 +1079,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated363 = true
+		end
+		-- 0.3.67: spell name position "Blizzard's" and "Left" were the same; one "Left" stays.
+		if not LensPlatesDB.migrated367 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local c = type(profile) == "table" and profile.cast
+				if type(c) == "table" and c.textAlign == "blizzard" then c.textAlign = "LEFT" end
+			end
+			LensPlatesDB.migrated367 = true
 		end
 		-- 0.3.65: Oliver picked the outlined target look; it puts the arrows beside the bar,
 		-- because one arrow in the middle sat on the bar, white on pale class colours.

@@ -383,13 +383,26 @@ local function KeepIconSize(icon, size)
 	end
 end
 
+-- Cast bar font and outline: "names" follows the Names tab's font, "blizzard" keeps the game's.
+function Cast.FontPath()
+	local key = ns.db.cast.font or "names"
+	if key == "names" then return ns.Style.FontPath(ns.Style.FontKey()) end
+	return ns.Style.FontPath(key)
+end
+
+function Cast.Flags()
+	return ns.FontFlags(ns.db.cast.outline or "OUTLINE")
+end
+
 local function SetTextSize(text, size)
 	if not text then return end
 	if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
 	local original = text.lensOriginalFont
-	local face = ns.Style.FontPath(ns.Style.FontKey()) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
-	if (size and size > 0) or ns.Style.FontPath(ns.Style.FontKey()) then
-		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, ns.FontFlags("OUTLINE"))
+	local path = Cast.FontPath()
+	local face = path or ns.Readable(original[1]) or STANDARD_TEXT_FONT
+	local outline = ns.db.cast.outline or "OUTLINE"
+	if (size and size > 0) or path or outline ~= "OUTLINE" then
+		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, Cast.Flags())
 		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
 		text.lensFont = true
 	elseif text.lensFont and original[1] then
@@ -427,8 +440,15 @@ local function PlaceText(text)
 	pcall(function()
 		text:ClearAllPoints()
 		local align = bar.lensTextAlign
+		local icon = bar.Icon
 		if align == "LEFT" then
-			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+			-- Icon on the bar and shown: the name starts after it (as Blizzard's does); otherwise
+			-- at the bar's left end.
+			if icon and not bar.lensIconPlace and not icon.lensHidden then
+				text:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+			else
+				text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+			end
 		else
 			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		end
@@ -487,7 +507,9 @@ local function SetLayout(bar, iconPlace, align)
 	local icon, text = bar.Icon, bar.Text
 	local had = bar.lensIconPlace or bar.lensTextAlign
 	bar.lensIconPlace = (iconPlace == "left" or iconPlace == "right") and iconPlace or nil
-	bar.lensTextAlign = (align == "LEFT" or align == "CENTER") and align or nil
+	-- "blizzard" (older profiles) is Left: Blizzard's own spot is the same, except with the icon
+	-- outside on the right, where Blizzard's would put the name outside the bar.
+	bar.lensTextAlign = align and (align == "CENTER" and "CENTER" or "LEFT") or nil
 	if icon then
 		icon.lensBar = bar
 		if not icon.lensPlaceHooked then
@@ -599,8 +621,8 @@ local function SetTimer(bar, on, size)
 	local timer = bar.lensTimer
 	if not timer then return end
 	if on then
-		local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
-		timer:SetFont(face, size or 10, ns.FontFlags("OUTLINE"))
+		local face = Cast.FontPath() or STANDARD_TEXT_FONT
+		timer:SetFont(face, size or 10, Cast.Flags())
 		timer:Show()
 	else
 		timer:Hide()
@@ -694,15 +716,16 @@ local function DrawSample(plate, bar, on)
 	-- Share the live helpers for the same alignment and icon placement.
 	sample.Icon, sample.Text = sample.icon, sample.text
 	sample.lensIconPlace = (s.iconPlace == "left" or s.iconPlace == "right") and s.iconPlace or nil
-	sample.lensTextAlign = s.textAlign
+	sample.lensTextAlign = s.textAlign == "CENTER" and "CENTER" or "LEFT"
 	sample.icon.lensBar, sample.text.lensBar = sample, sample
+	sample.icon.lensHidden = not s.showIcon or nil
 	PlaceIcon(sample.icon)
 	PlaceText(sample.text)
 	local function CopyFont(dest, source, fallback)
 		local face, size, flags
 		if source then face, size, flags = call(source.GetFont, source) end
-		dest:SetFont(readable(face, "string") or ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT,
-			readable(size, "number") or fallback, readable(flags, "string") or ns.FontFlags("OUTLINE"))
+		dest:SetFont(Cast.FontPath() or readable(face, "string") or STANDARD_TEXT_FONT,
+			readable(size, "number") or fallback, Cast.Flags())
 	end
 	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
 	sample.text:SetText("Shadow Bolt")
