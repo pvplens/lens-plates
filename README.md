@@ -31,3 +31,9 @@ Build: `./build.sh`. Smoke tests on a fake game API: `pip install lupa && python
 4. The log is in `WTF/Account/<account>/SavedVariables/LensPlatesProbe.lua`.
 
 The probe never stores names or GUIDs, and never compares a value before checking it isn't secret.
+
+## Lens Targeted By (test addon)
+
+`LensTargetedBy/` is a separate test addon: a class-coloured pip for each enemy player it can ask about, lit while that enemy targets you. `/ltb test` to place it (drag to move, mouse wheel to scale, Shift + wheel for pip size, Ctrl + wheel for gap), `/ltb` for commands.
+
+Midnight makes "is this enemy targeting me?" a secret for enemy players (checked in a battleground, 30 Nov 2026: `UnitIsUnit("nameplateNtarget", "player")` secret). It can't be counted, so there's no number: each pip's opacity comes from `C_CurveUtil.EvaluateColorValueFromBoolean`. Coverage: every enemy in arena (arena1-5); elsewhere only enemies with a nameplate, your target/focus/mouseover, and your teammates' targets.
