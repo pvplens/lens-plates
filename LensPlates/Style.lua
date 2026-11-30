@@ -9,7 +9,13 @@ local HookNameText
 ns.Style = Style
 local SetStackBounds, SetBarLight -- below
 
+-- Lens's own bars first (Media\\Lens*.tga, greyscale so the game tints them).
 Style.TEXTURES = {
+	{ "lenssoft", "Lens Soft", "Interface\\AddOns\\LensPlates\\Media\\LensSoft" },
+	{ "lensedge", "Lens Edge", "Interface\\AddOns\\LensPlates\\Media\\LensEdge" },
+	{ "lensgloss", "Lens Gloss", "Interface\\AddOns\\LensPlates\\Media\\LensGloss" },
+	{ "lensbevel", "Lens Bevel", "Interface\\AddOns\\LensPlates\\Media\\LensBevel" },
+	{ "lensflat", "Lens Flat", "Interface\\AddOns\\LensPlates\\Media\\LensFlat" },
 	{ "blizzard", "Blizzard default" },
 	{ "flat", "Flat", "Interface\\Buttons\\WHITE8X8" },
 	{ "smooth", "Smooth", "Interface\\TargetingFrame\\UI-StatusBar" },
