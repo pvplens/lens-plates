@@ -81,7 +81,8 @@ local function Fonts()
 	local seen = {}
 	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):match("([^\\]+)$") or path end
 	for _, entry in ipairs(ns.Style.FONTS) do
-		list[#list + 1] = { entry[1], entry[2] }
+		-- Korean and Chinese clients can't use our Latin-only fonts (Style.FontPath), so they aren't offered.
+		if not entry[3] or ns.Style.FontPath(entry[1]) then list[#list + 1] = { entry[1], entry[2] } end
 		if entry[3] then seen[key(entry[3])] = true end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)

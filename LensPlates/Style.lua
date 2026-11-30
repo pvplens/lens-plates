@@ -72,10 +72,18 @@ function Style.FontWorks(path)
 end
 
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
+-- The fonts we ship (Lens, PT Sans, Inter) have no Korean or Chinese letters: names would
+-- show blank there, so those clients keep Blizzard's own font.
+local NO_LATIN_ONLY = { koKR = true, zhCN = true, zhTW = true }
+local function Usable(path)
+	if path and NO_LATIN_ONLY[GetLocale and GetLocale() or ""] and path:find("LensPlates", 1, true) then return nil end
+	return path
+end
+
 function Style.FontPath(key)
 	if not key or key == "blizzard" then return nil end
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[1] == key then return entry[3] end
+		if entry[1] == key then return Usable(entry[3]) end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	local path = LSM and LSM:Fetch("font", key, true)
@@ -83,7 +91,7 @@ function Style.FontPath(key)
 	-- A font we ship, named the way other addons name it ("PT Sans Narrow Bold"), works
 	-- without the addon that registered it.
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[2] == key then return entry[3] end
+		if entry[2] == key then return Usable(entry[3]) end
 	end
 	return nil
 end
@@ -428,10 +436,13 @@ function Style.ApplyWidth()
 	if InCombatLockdown() or not (C_NamePlate and C_NamePlate.SetNamePlateSize) then return end
 	local driver, style, scale = BlizzardSize()
 	if width <= 0 then
-		-- Back to Blizzard's size: let Blizzard work it out again, as it does when its options change.
-		if widthSet and driver and scale and driver.UpdateNamePlateSize then
+		-- Back to Blizzard's size. Only read Blizzard's numbers and set the size ourselves: calling
+		-- Blizzard's UpdateNamePlateSize from addon code would run it tainted.
+		if widthSet and driver and scale and driver.GetNamePlateWidth then
 			widthSet = nil
-			pcall(driver.UpdateNamePlateSize, driver, style, scale)
+			local w = ns.Readable(ns.Call(driver.GetNamePlateWidth, driver, style, scale), "number")
+			local h = ns.Readable(ns.Call(driver.GetNamePlateHeight, driver, style, scale), "number")
+			if w and h then pcall(C_NamePlate.SetNamePlateSize, w, h) end
 		end
 		return
 	end

@@ -539,15 +539,36 @@ do
   C_NamePlate.SetNamePlateSize = function(w, h) sizes[#sizes + 1] = w end
   CVarCallbackRegistry = { GetCVarNumberOrDefault = function() return 2 end }
   NamePlateDriverFrame = { GetNamePlateScale = function() return { horizontal = 1, vertical = 1 } end,
-    GetNamePlateHeight = function() return 40 end, UpdateNamePlateSize = function() restored = restored + 1 end }
+    GetNamePlateHeight = function() return 40 end, GetNamePlateWidth = function() return 110 end,
+    UpdateNamePlateSize = function() restored = restored + 1 end }
   local ns = LensPlates
   ns.db.style.plateWidth = 5
   ns.Style.ApplyWidth()
   check(sizes[#sizes] == 60, "plate width never set below 60")
   ns.db.style.plateWidth = 0
   ns.Style.ApplyWidth()
-  check(restored == 1, "plate width 0 puts Blizzard's size back")
+  check(sizes[#sizes] == 110, "plate width 0 puts Blizzard's size back")
+  check(restored == 0, "Blizzard's UpdateNamePlateSize is never called from our code")
   C_NamePlate.SetNamePlateSize, NamePlateDriverFrame, CVarCallbackRegistry = realSize, realDriver, realReg
+end
+do
+  -- Audit 0.3.58: realm names wait for /reload (Blizzard listens to that setting).
+  local ns = LensPlates
+  check(ns.RELOAD_CVARS.nameplateShowFriendlyRealmName == true, "ally realm setting is logout-only")
+  -- Errors carry version and time, and the same error is stored once.
+  ns.state.errors = {}
+  ns.LogError("Test", "boom")
+  ns.LogError("Test", "boom")
+  check(#ns.state.errors == 1 and ns.state.errors[1]:find("^%[") and ns.state.errors[1]:find("Test: boom", 1, true),
+    "errors are stamped and not repeated")
+  ns.state.errors = {}
+  -- Korean/Chinese clients keep Blizzard's font instead of our Latin-only ones.
+  local realLocale = GetLocale
+  GetLocale = function() return "koKR" end
+  check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
+  GetLocale = function() return "enUS" end
+  check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
+  GetLocale = realLocale
 end
 do
   -- Blizzard re-sets its bar atlas on every layout pass; our texture must come back.

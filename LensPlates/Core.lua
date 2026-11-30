@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.57"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.58"
 
 local issecret = issecretvalue or function() return false end
 
@@ -273,8 +273,9 @@ ns.DEFAULT_PRESETS = {
 		["cast.uninterruptible"] = { r = 1, g = 0, b = 0.016 }, ["focus.enabled"] = false, ["friends.nameSize"] = 15,
 		["healer.glowPulse"] = false, ["healer.where"] = "always", ["icons.border"] = false,
 		["icons.borderColor"] = { r = 0.506, g = 0.655, b = 0.663 }, ["icons.borderSize"] = 1,
-		["icons.enemy"] = false, ["icons.enemyKind"] = "role", ["icons.friendly"] = false,
-		["icons.friendlyKind"] = "role", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
+		-- New installs see class icons on allies and enemies out of the box (Oliver, 2026-11-30).
+		["icons.enemy"] = true, ["icons.enemyKind"] = "class", ["icons.friendly"] = true,
+		["icons.friendlyKind"] = "class", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
 		["icons.where"] = "always", ["icons.y"] = 11, ["style.border"] = true, ["style.enemyClassBars"] = true,
 		["style.enemyHeight"] = 11, ["style.font"] = "PT Sans Narrow Bold", ["style.friendlyClassBars"] = true,
 		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
@@ -507,6 +508,8 @@ local RELOAD_CVARS = {
 	nameplateShowClassColor = true, nameplateShowFriendlyClassColor = true,
 	nameplateCastBarDisplay = true, nameplateInfoDisplay = true,
 	nameplateShowFriendlyNpcs = true, nameplateShowOnlyNameForFriendlyPlayerUnits = true,
+	-- Plate frames register UpdateNameRealmDisplay for this one (CVarCallbackRegistry).
+	nameplateShowFriendlyRealmName = true,
 }
 ns.RELOAD_CVARS = RELOAD_CVARS
 ns.pendingCVars = {} -- "name" or "name.bit" -> value, waiting for /reload
@@ -516,8 +519,8 @@ local function Wait(key, value)
 	ns.pendingCVars[key] = value
 	if not reloadNoted and ns.Print then
 		reloadNoted = true
-		ns.Print("a setting you changed (class colours, health text, cast bar parts, friendly NPC plates "
-			.. "or ally names) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then.")
+		ns.Print("a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, "
+			.. "ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then.")
 	end
 end
 
@@ -722,15 +725,34 @@ end
 function ns.LogError(where, err)
 	err = (where or "?") .. ": " .. tostring(err)
 	if ns.debug then ns.Print("error in " .. err) end
+	-- Version and time first, so old entries can be told apart from new ones.
+	local version = ns.version or "?"
+	local stamp = date and date("%Y-%m-%d %H:%M") or ""
+	local entry = string.format("[%s %s] %s", tostring(version), stamp, err)
 	local db = ns.state
 	if not db then return end
 	db.errors = db.errors or {}
-	for _, seen in ipairs(db.errors) do if seen == err then return end end
-	table.insert(db.errors, 1, err)
+	-- The same error again (any time) is not stored twice.
+	for _, seen in ipairs(db.errors) do
+		if seen == err or seen:gsub("^%[[^%]]*%] ", "", 1) == err then return end
+	end
+	table.insert(db.errors, 1, entry)
 	db.errors[11] = nil
 end
 
-local function ApplyPlate(unit)
+-- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
+local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
+	"class", "role", "specID", "arenaIndex", "carrier", "testEnemy" }
+local function Signature(info)
+	local parts = {}
+	for i, field in ipairs(SIG_FIELDS) do
+		local ok, text = pcall(tostring, readable(info[field]))
+		parts[i] = ok and text or "?"
+	end
+	return table.concat(parts, "|")
+end
+
+local function ApplyPlate(unit, onlyIfChanged)
 	local plate = ns.GetPlate(unit)
 	if not plate then return end
 	ns.plates[unit] = plate
@@ -749,6 +771,9 @@ local function ApplyPlate(unit)
 		info.isEnemy, info.isFriend, info.testEnemy = true, false, true
 	end
 	ns.Data.Enrich(unit, info)
+	local sig = Signature(info)
+	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
+	plate.lensSig, plate.lensSigUnit = sig, unit
 	for _, module in ipairs(ns.modules) do
 		local ok, err = pcall(module.Apply, plate, unit, info)
 		if not ok then ns.LogError(module.name, err) end
@@ -759,7 +784,7 @@ local function ClearPlate(unit)
 	local plate = ns.plates[unit]
 	ns.plates[unit] = nil
 	if not plate then return end
-	plate.lensUnit = nil
+	plate.lensUnit, plate.lensSig = nil, nil
 	for _, module in ipairs(ns.modules) do
 		if module.Clear then pcall(module.Clear, plate) end
 	end
@@ -777,10 +802,10 @@ function ns.RefreshUnit(unit)
 	if ns.plates[unit] then ApplyPlate(unit) end
 end
 
-function ns.RefreshAll()
+function ns.RefreshAll(onlyIfChanged)
 	ns.context = ns.Context()
 	ns.Data.Update()
-	for unit in pairs(ns.plates) do ApplyPlate(unit) end
+	for unit in pairs(ns.plates) do ApplyPlate(unit, onlyIfChanged) end
 end
 
 -------------------------------------------------------------------------------
@@ -794,9 +819,15 @@ local function StartTicker()
 	if ticker then return end
 	-- Names can be hidden for a moment (arena gates, stealth), and carriers change hands,
 	-- so PvP refreshes twice a second.
+	-- Only plates whose class, role, arena number or carrier changed are redone each tick (40-player
+	-- battlegrounds have a lot of plates); every 2 seconds all of them are, as before.
+	local ticks = 0
 	ticker = C_Timer.NewTicker(0.5, function()
 		local where = ns.context
-		if ns.testMode or where == "arena" or where == "bg" or where == "blitz" then ns.RefreshAll() end
+		if ns.testMode or where == "arena" or where == "bg" or where == "blitz" then
+			ticks = ticks + 1
+			ns.RefreshAll(ticks % 4 ~= 0)
+		end
 	end)
 end
 
@@ -1060,8 +1091,16 @@ SlashCmdList.LENSPLATES = function(msg)
 	elseif msg == "edit" then
 		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lens errors says why.") end
 	elseif msg == "reset" then
-		ns.ResetSettings()
-		ns.Print("profile " .. ns.Profiles.Current() .. " reset to defaults.")
+		local name = ns.Profiles.Current()
+		local function reset()
+			ns.ResetSettings()
+			ns.Print("profile " .. name .. " reset to defaults.")
+		end
+		if ns.Options and ns.Options.Confirm then
+			ns.Options.Confirm("Reset every Lens Plates setting in profile " .. name .. " to the defaults?\n\nThis can't be undone.", "Reset", reset)
+		else
+			reset()
+		end
 	else
 		if ns.Options and ns.Options.Open() then return end
 		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")

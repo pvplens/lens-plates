@@ -83,8 +83,15 @@ local function InitAuraIcon(auraFrame, t, important)
 		border:SetPoint("BOTTOMRIGHT", 2, -2)
 		border:SetColorTexture(unpack(IMPORTANT_COLOR))
 		-- Shown with the aura, so only totems with an important buff (Grounding) glow.
-		auraFrame.lensGlow = MakeGlow(auraFrame)
-		auraFrame.lensGlow:SetVertexColor(unpack(IMPORTANT_COLOR))
+		local glow = MakeGlow(auraFrame)
+		glow:SetVertexColor(unpack(IMPORTANT_COLOR))
+		local size = (ns.db.totems.size or 30) * 1.9
+		glow:SetSize(size, size)
+		glow:SetShown(ns.db.totems.glow and true or false)
+		-- Kept on our totem frame: Blizzard's aura frames can turn forbidden in PvP, and walking
+		-- the container's children then errors ("calling SetSize on bad self").
+		t.auraGlows = t.auraGlows or {}
+		t.auraGlows[#t.auraGlows + 1] = glow
 	end
 	auraFrame.lensTotem = t
 	if auraFrame.SetCancelAuraButtons then auraFrame:SetCancelAuraButtons(nil) end
@@ -184,12 +191,10 @@ function Totems.Apply(plate, unit, info)
 	t.glow:SetSize(glowSize, glowSize)
 	t.glow:SetVertexColor(k.color[1], k.color[2], k.color[3], 1)
 	t.glow:SetShown(important and s.glow and true or false)
-	if t.auras then
-		for _, child in ipairs({ t.auras:GetChildren() }) do
-			if child.lensGlow then
-				child.lensGlow:SetSize(glowSize, glowSize)
-				child.lensGlow:SetShown(s.glow and true or false)
-			end
+	for _, glow in ipairs(t.auraGlows or {}) do
+		if not (glow.IsForbidden and glow:IsForbidden()) then
+			pcall(glow.SetSize, glow, glowSize, glowSize)
+			pcall(glow.SetShown, glow, s.glow and true or false)
 		end
 	end
 	-- First seen = summoned: the plate appears with the totem.
