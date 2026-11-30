@@ -373,7 +373,7 @@ do
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena"); ns.Profiles.Delete("Arena (old)")
   check(ns.Profiles.Current() == before, "previous profile kept")
   local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)
-  check(bname == "Default" and blitz.style.texture == "Aluminium" and blitz.style.plateWidth == 140, "new installs start on the Default preset")
+  check(bname == "Default" and blitz.style.texture == "smooth" and blitz.style.plateWidth == 140, "new installs start on the Default preset")
   local _, b1 = ns.Profiles.PresetProfile("blitz")
   b1.target.arrowColor.r = 0
   local _, b2 = ns.Profiles.PresetProfile("blitz")

@@ -268,7 +268,7 @@ ns.DEFAULT_PRESETS = {
 		["arena.enabled"] = false, ["carriers.size"] = 36, ["cast.channel"] = { r = 0.49, g = 1, b = 0.29 },
 		["cast.height"] = 20, ["cast.iconSize"] = 28, ["cast.interruptible"] = { r = 0, g = 1, b = 0.17 },
 		["cast.showIcon"] = false, ["cast.showName"] = false, ["cast.textSize"] = 11,
-		["cast.texture"] = "sArena Default", ["cast.timer"] = false,
+		["cast.texture"] = "smooth", ["cast.timer"] = false,
 		["cast.uninterruptible"] = { r = 1, g = 0, b = 0.016 }, ["focus.enabled"] = false, ["friends.nameSize"] = 15,
 		["healer.glowPulse"] = false, ["healer.where"] = "always", ["icons.border"] = false,
 		["icons.borderColor"] = { r = 0.506, g = 0.655, b = 0.663 }, ["icons.borderSize"] = 1,
@@ -278,7 +278,7 @@ ns.DEFAULT_PRESETS = {
 		["style.enemyHeight"] = 11, ["style.font"] = "PT Sans Narrow Bold", ["style.friendlyClassBars"] = true,
 		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
 		["style.nameSize"] = 13, ["style.nonTargetAlpha"] = 50, ["style.plateWidth"] = 140,
-		["style.targetScale"] = 160, ["style.texture"] = "Aluminium", ["target.arrowY"] = 2,
+		["style.targetScale"] = 160, ["style.texture"] = "smooth", ["target.arrowY"] = 2,
 		["target.borderSize"] = 1, ["totems.where"] = "always",
 	} },
 }
