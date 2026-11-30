@@ -459,10 +459,30 @@ end
 -- /lens name: step-by-step check of name placement on the target's plate.
 function Style.Diagnose()
 	local P = ns.Print
+	if not UnitExists("target") then P("no target: target the player or NPC whose plate is missing first.") return end
+	local info = ns.UnitInfo("target")
+	local _, faction = ns.Call(UnitFactionGroup, "target")
+	P("target: player " .. tostring(info.isPlayer) .. ", friend " .. tostring(info.isFriend) .. ", attackable "
+		.. tostring(info.isEnemy) .. ", faction " .. tostring(ns.Readable(faction, "string")) .. ", ghost " .. tostring(info.isGhost))
 	local plate = ns.GetPlate("target")
-	if not plate then P("no target plate: target an NPC with a health bar first.") return end
+	if not plate then
+		-- Blizzard made no plate (or a protected one): nothing of ours is on it to hide it.
+		local any = C_NamePlate and ns.Call(C_NamePlate.GetNamePlateForUnit, "target", true)
+		P(any and "the game made a protected plate for your target: addons can't change it."
+			or "the game made no plate for your target (too far away, or its Nameplates settings don't show this kind of unit).")
+		for _, cvar in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowEnemies", "nameplateShowAll", "nameplateMaxDistance" }) do
+			P(cvar .. " = " .. tostring(ns.GetCVarValue(cvar)))
+		end
+		return
+	end
 	local uf = plate.UnitFrame
 	local name = uf and uf.name
+	local function alpha(region)
+		return region and tostring(ns.Readable(ns.Call(region.GetAlpha, region), "number")) or "none"
+	end
+	P("alpha: plate " .. alpha(plate) .. ", frame " .. alpha(uf) .. ", name " .. alpha(name)
+		.. ", bar " .. alpha(uf and (uf.HealthBarsContainer or uf.healthBar))
+		.. ", name hidden by us " .. tostring(name and name.lensNpcHidden == true))
 	P("plate ok, UnitFrame " .. tostring(uf ~= nil) .. ", name " .. tostring(name ~= nil)
 		.. ", container " .. tostring(uf and uf.HealthBarsContainer ~= nil))
 	if not name then return end
