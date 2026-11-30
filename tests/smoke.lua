@@ -410,10 +410,24 @@ do
   local name = ns.Profiles.FromPreset("arena")
   check(name == "Arena" and ns.Profiles.Current() == "Arena" and ns.db.icons.enemyKind == "spec" and ns.db.style.healthTextPos == "left",
     "Arena preset makes and switches to its own profile")
-  ns.db.icons.size = 41 -- the player's own change to the Arena profile
+  check(ns.Profiles.MatchesPreset("arena"), "an untouched preset profile matches its preset")
+  ns.Profiles.Use(before)
   ns.Profiles.FromPreset("arena")
+  check(ns.Profiles.Current() == "Arena" and not ns.state.profiles["Arena (old)"], "pressing a preset again just switches, no copy")
+  ns.db.icons.size = 41 -- the player's own change to the Arena profile
+  check(not ns.Profiles.MatchesPreset("arena"), "a changed preset profile no longer matches")
+  ns.Profiles.FromPreset("arena")
+  check(ns.db.icons.size == 41 and not ns.state.profiles["Arena (old)"], "switching keeps your changes")
+  ns.Profiles.FromPreset("arena", true)
   check(ns.state.profiles["Arena (old)"] and ns.state.profiles["Arena (old)"].icons.size == 41 and ns.db.icons.size ~= 41,
-    "clicking a preset again keeps the old profile with its changes")
+    "starting over keeps the old profile with its changes")
+  ns.db.icons.size = 42
+  ns.Profiles.FromPreset("arena", true)
+  check(ns.state.profiles["Arena (old)"].icons.size == 42 and not ns.state.profiles["Arena (old 2)"], "one (old) copy, never numbered")
+  ns.state.profiles["Arena (old)"] = nil
+  ns.state.profiles["Arena (old 2)"] = ns.Profiles.PresetProfile and select(2, ns.Profiles.PresetProfile("arena"))
+  local dropped = ns.Profiles.DropSameBackups()
+  check(#dropped == 1 and not ns.state.profiles["Arena (old 2)"], "identical backups are tidied away")
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena"); ns.Profiles.Delete("Arena (old)")
   check(ns.Profiles.Current() == before, "previous profile kept")
   local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)

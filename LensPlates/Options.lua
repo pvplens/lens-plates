@@ -113,7 +113,7 @@ Options.TABS = {
 			{ profile = true },
 			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (on new installs, a profile called Default). New copies the current profile; Rename keeps its settings." },
 			{ header = "Presets" },
-			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and if you already have a profile of that name you're asked first and it is kept as \"(old)\". Hover a preset to see what it sets." },
+			{ note = "Each preset has a profile of its own; pressing it switches to that profile. If you've changed it, you're asked whether to switch to your version or start it over (your version is then kept as \"(old)\"). Hover a preset to see what it sets." },
 			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() Options.ApplyPreset("minimal") end },
 			{ button = "Arena", tooltip = PresetText("arena"), click = function() Options.ApplyPreset("arena") end },
 			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() Options.ApplyPreset("blitz") end },
@@ -770,14 +770,22 @@ local function Confirm(text, yes, onAccept)
 end
 Options.Confirm = Confirm
 
--- A preset only asks when a profile of its name already exists, since that one is what it
--- would start over (the old one is still kept as "(old)").
+-- Pressing a preset switches to its profile. Only a preset profile you have changed asks
+-- whether to keep your changes or start it over from the preset.
 function Options.ApplyPreset(key)
-	local name = ns.Profiles.PresetProfile(key)
+	local P = ns.Profiles
+	local name = P.PresetProfile(key)
 	if not name then return end
-	if not ns.state.profiles[name] then ns.Profiles.FromPreset(key) return end
-	Confirm("You already have a profile called " .. name .. ". Start it over from the preset?\n\nYour current " .. name
-		.. " settings are kept as a profile called \"" .. name .. " (old)\".", "Start over", function() ns.Profiles.FromPreset(key) end)
+	if not ns.state.profiles[name] or P.MatchesPreset(key) then P.FromPreset(key) return end
+	if not StaticPopupDialogs then P.FromPreset(key) return end
+	StaticPopupDialogs.LENSPLATES_PRESET = {
+		text = "Your " .. name .. " profile has changes of your own.\n\nSwitch to it as it is, or start it over from the preset? Starting over keeps your version as \"" .. name .. " (old)\" (replacing any earlier copy of that name).",
+		button1 = "Switch to it", button2 = CANCEL or "Cancel", button3 = "Start over",
+		timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+		OnAccept = function() P.FromPreset(key) end,
+		OnAlt = function() P.FromPreset(key, true) end,
+	}
+	StaticPopup_Show("LENSPLATES_PRESET")
 end
 
 function Options.ProfileRow(page, y)

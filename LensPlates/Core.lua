@@ -324,30 +324,70 @@ local function PresetProfile(key)
 end
 Profiles.PresetProfile = PresetProfile
 
--- A free name for keeping an old profile: "Blitz (old)", "Blitz (old 2)", ...
-local function KeepName(name)
-	local try, n = name .. " (old)", 2
-	while ns.state.profiles[try] do
-		try = name .. " (old " .. n .. ")"
-		n = n + 1
+-- True when every setting in want has the same value in have (colours within rounding).
+-- Settings have no longer uses (left over from older versions) don't count.
+local function SameSettings(want, have)
+	if type(want) ~= "table" then
+		if type(want) == "number" and type(have) == "number" then return math.abs(want - have) < 0.002 end
+		return want == have
 	end
-	return try
+	if type(have) ~= "table" then return false end
+	for k, v in pairs(want) do
+		if not SameSettings(v, have[k]) then return false end
+	end
+	return true
+end
+Profiles.SameSettings = SameSettings
+
+-- True when the preset's profile exists and still holds exactly what the preset sets.
+function Profiles.MatchesPreset(key)
+	local name, profile = PresetProfile(key)
+	local existing = name and ns.state.profiles[name]
+	if not existing then return false end
+	local merged = Copy(existing)
+	Merge(merged, ns.defaults)
+	return SameSettings(profile, merged)
 end
 
-function Profiles.FromPreset(key)
-	-- One profile per preset. A profile already using the preset's name is never thrown
-	-- away: it is kept under "<name> (old)" so nothing anyone set up can be lost.
+-- Pressing a preset switches to its profile. Only when that profile has been changed and
+-- you choose to start over is the changed one kept, as "<name> (old)", replacing any
+-- earlier "(old)" copy, so backups never pile up.
+function Profiles.FromPreset(key, startOver)
 	local name, profile = PresetProfile(key)
 	if not name then return false end
 	local existing = ns.state.profiles[name]
-	if existing then
-		local kept = KeepName(name)
+	if existing and not startOver then
+		Profiles.Use(name)
+		return name
+	end
+	if existing and not Profiles.MatchesPreset(key) then
+		local kept = name .. " (old)"
 		ns.state.profiles[kept] = existing
-		ns.Print("your previous " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
+		ns.Print("your changed " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
 	end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
 	return name
+end
+
+-- Backups ("Arena (old)", "Arena (old 2)") that hold exactly what their profile holds are
+-- clutter, not backups; they are removed unless a character uses one.
+function Profiles.DropSameBackups()
+	local profiles, used = ns.state.profiles, {}
+	for _, name in pairs(ns.state.chars or {}) do used[name] = true end
+	if ns.state.defaultProfile then used[ns.state.defaultProfile] = true end
+	local removed = {}
+	for name, profile in pairs(profiles) do
+		local base = type(name) == "string" and (name:match("^(.-) %(old%)$") or name:match("^(.-) %(old %d+%)$"))
+		if base and profiles[base] and not used[name] and type(profile) == "table" then
+			local a, b = Copy(profile), Copy(profiles[base])
+			Merge(a, ns.defaults)
+			Merge(b, ns.defaults)
+			if SameSettings(a, b) and SameSettings(b, a) then removed[#removed + 1] = name end
+		end
+	end
+	for _, name in ipairs(removed) do profiles[name] = nil end
+	return removed
 end
 
 function Profiles.New(name)
@@ -1052,6 +1092,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
+		-- 0.3.66: pressing a preset again used to make another "(old)" copy each time.
+		local dropped = Profiles.DropSameBackups()
+		if #dropped > 0 then
+			table.sort(dropped)
+			C_Timer.After(3, function() ns.Print("removed duplicate profile copies: " .. table.concat(dropped, ", ") .. " (each was identical to the profile it backed up).") end)
+		end
 		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
