@@ -34,6 +34,8 @@ local function Region(kind)
   function m:ClearAllPoints() self.points = {} end
   function m:SetAllPoints() end
   function m:SetSize(w, h) self.w, self.h = w, h end
+  function m:SetHeight(h) self.h = h end
+  function m:GetHeight() return self.h or 0 end
   function m:Show() self.shown = true end
   function m:Hide() self.shown = false end
   function m:SetShown(v) self.shown = v and true or false end

@@ -182,13 +182,52 @@ Cast.Paint = Paint
 -------------------------------------------------------------------------------
 -- Sizes Blizzard sets on each layout pass; ours are put back after.
 
+-- Blizzard anchors the bar to the top and bottom of its container when the spell name is
+-- inside the bar, so the bar's own height is ignored and the container sets it. The container
+-- is sized too (as BBP does): Blizzard's total (bar, plus the icon row when the name is under
+-- the bar) with our bar height in place of Blizzard's.
+local function BlizzBarHeight()
+	return NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
+end
+
+local function ContainerHeight(container)
+	local bar = container.castBar
+	local blizz = BlizzBarHeight()
+	if not (bar and bar.lensHeight and blizz) then return nil end
+	local opts = NamePlateSetupOptions
+	local extra = 0
+	if readable(opts.spellNameInsideCastBar, "boolean") == false then
+		extra = readable(opts.castIconHeight, "number") or 0
+	end
+	return bar.lensHeight + extra
+end
+
+local function SizeContainer(container)
+	if not container or container.lensSizing then return end
+	local h = ContainerHeight(container)
+	if not h then return end
+	container.lensSizing = true
+	pcall(container.SetHeight, container, h)
+	container.lensSizing = nil
+end
+
 local function KeepHeight(bar, height)
 	local had = bar.lensHeight
 	bar.lensHeight = (height and height > 0) and height or nil
+	local container = bar:GetParent()
+	if container and container.castBar ~= bar then container = nil end
 	-- Back to Blizzard's height without a /reload.
 	if had and not bar.lensHeight then
-		local blizz = NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
-		if blizz then bar:SetHeight(blizz) end
+		local blizz = BlizzBarHeight()
+		if blizz then
+			bar:SetHeight(blizz)
+			if container then
+				local opts = NamePlateSetupOptions
+				local extra = readable(opts.spellNameInsideCastBar, "boolean") == false
+					and (readable(opts.castIconHeight, "number") or 0) or 0
+				pcall(container.SetHeight, container, blizz + extra)
+			end
+		end
 	end
 	if not bar.lensHeightHooked then
 		bar.lensHeightHooked = true
@@ -200,10 +239,15 @@ local function KeepHeight(bar, height)
 			end
 		end)
 	end
+	if container and not container.lensHeightHooked then
+		container.lensHeightHooked = true
+		hooksecurefunc(container, "SetHeight", SizeContainer)
+	end
 	if bar.lensHeight then
 		bar.lensSizing = true
 		bar:SetHeight(bar.lensHeight)
 		bar.lensSizing = nil
+		SizeContainer(container)
 	end
 end
 

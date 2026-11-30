@@ -902,5 +902,33 @@ do
   bar.GetAlpha, name.GetAlpha, name.lensPlace = oldA, oldN, oldP
 end
 
+-- 0.3.60: with the spell name inside the bar, Blizzard anchors the bar to its container's top
+-- and bottom, so the container must take the height too or the bar stays tiny.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oldH = c.height
+  c.height = 18
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.h == 18 and container.h == 18, "cast bar height also sizes its container")
+  container:SetHeight(8) -- Blizzard's layout pass
+  bar:SetHeight(8)
+  check(bar.h == 18 and container.h == 18, "cast bar height survives Blizzard's layout")
+  NamePlateSetupOptions.spellNameInsideCastBar = false
+  container:SetHeight(18)
+  check(container.h == 28, "container keeps room for the icon row when the name is under the bar")
+  NamePlateSetupOptions.spellNameInsideCastBar = true
+  c.height = 0
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.h == 8 and container.h == 8, "height 0 gives Blizzard's size back")
+  c.height = oldH
+  NamePlateSetupOptions = oldOpts
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails
