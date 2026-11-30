@@ -319,7 +319,7 @@ do
   bar.ApplyStyleAndAnchoring = function() blizzCalled = true end
   bar.GetParent = function() return uf.CastBarsContainer end
   ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
-  ns.db.cast.width = 0; ns.db.cast.textAlign = "blizzard"; ns.db.cast.iconOutside = false; ns.RefreshAll()
+  ns.db.cast.width = 0; ns.db.cast.textAlign = "blizzard"; ns.db.cast.iconPlace = "inside"; ns.RefreshAll()
   local tp = bar.Text.points[1]
   check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
     "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
@@ -950,6 +950,31 @@ do
   c.height = oldH
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   NamePlateSetupOptions = oldOpts
+end
+
+-- 0.3.63: the spell icon position is a choice (left, right, on the bar), not a left-only toggle.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  bar.Icon = bar.Icon or Region and Region("Texture") or bar:CreateTexture()
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local old = c.iconPlace
+  c.iconPlace = "right"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  local pt = bar.Icon.points[1]
+  check(pt and pt[1] == "LEFT" and pt[2] == bar and pt[3] == "RIGHT", "spell icon can sit right of the bar")
+  c.iconPlace = "left"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  pt = bar.Icon.points[1]
+  check(pt and pt[1] == "RIGHT" and pt[3] == "LEFT", "spell icon can sit left of the bar")
+  c.iconPlace = old
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
+  check(c.iconOutside == nil, "old icon toggle is gone from the profile")
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

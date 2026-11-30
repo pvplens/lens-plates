@@ -11,6 +11,7 @@ ns.Options = Options
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
 local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
+local ICON_PLACE = { { "left", "Left of the bar" }, { "right", "Right of the bar" }, { "inside", "On the bar (Blizzard's)" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
 local ROLE_STYLES = { { "ring", "Blizzard gold ring" }, { "dark", "Dark disc" }, { "plain", "Symbol only" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
@@ -215,7 +216,7 @@ Options.TABS = {
 			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
 			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
-			{ "cast.iconOutside", "Icon outside the bar, on the left" },
+			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
 			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
 			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
@@ -1151,15 +1152,16 @@ function DrawCast(p, sample, tabKey)
 	bar.icon:SetTexture(cs.icon)
 	bar.icon:SetSize(iconSize, iconSize)
 	bar.icon:ClearAllPoints()
-	if c.iconOutside then bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
-	else bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0) end
+	if c.iconPlace == "right" then bar.icon:SetPoint("LEFT", bar, "RIGHT", 2, 0)
+	elseif c.iconPlace == "inside" then bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0)
+	else bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0) end
 	bar.icon:SetShown(c.showIcon)
 	local font = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
 	bar.text:SetFont(font, textSize, "OUTLINE")
 	bar.text:ClearAllPoints()
 	if c.textAlign == "CENTER" then bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconOutside or not c.showIcon) and 3 or iconSize + 3, 0) end
+	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconPlace ~= "inside" or not c.showIcon) and 3 or iconSize + 3, 0) end
 	bar.text:SetText(cs.spell)
 	bar.text:SetShown(c.showName)
 	bar.timer:SetFont(font, c.timerSize or 10, "OUTLINE")

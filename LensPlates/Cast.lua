@@ -400,12 +400,13 @@ local function SetTextSize(text, size)
 end
 
 -------------------------------------------------------------------------------
--- Layout: spell icon outside the bar on the left, spell name centred on the bar.
+-- Layout: spell icon outside the bar (left or right), spell name centred on the bar.
 -- Blizzard places both on every layout pass; ours is put back after.
 
 local function PlaceIcon(icon)
 	local bar = icon.lensBar
-	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
+	local place = bar and bar.lensIconPlace
+	if not place or icon.lensPlacing then return end
 	-- With the spell name under the bar, Blizzard stacks the bar on top of the icon; anchoring
 	-- the icon to the bar then loops and breaks the whole plate's layout. Leave it there.
 	local opts = NamePlateSetupOptions
@@ -413,7 +414,8 @@ local function PlaceIcon(icon)
 	icon.lensPlacing = true
 	pcall(function()
 		icon:ClearAllPoints()
-		icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+		if place == "right" then icon:SetPoint("LEFT", bar, "RIGHT", 2, 0)
+		else icon:SetPoint("RIGHT", bar, "LEFT", -2, 0) end
 	end)
 	icon.lensPlacing = nil
 end
@@ -480,10 +482,11 @@ end
 
 Cast.SetTargetPlaceForTest = function(...) return SetTargetPlace(...) end
 
-local function SetLayout(bar, iconOutside, align)
+-- Icon position: "left" / "right" of the bar, or "inside" where Blizzard puts it.
+local function SetLayout(bar, iconPlace, align)
 	local icon, text = bar.Icon, bar.Text
-	local had = bar.lensIconOutside or bar.lensTextAlign
-	bar.lensIconOutside = iconOutside or nil
+	local had = bar.lensIconPlace or bar.lensTextAlign
+	bar.lensIconPlace = (iconPlace == "left" or iconPlace == "right") and iconPlace or nil
 	bar.lensTextAlign = (align == "LEFT" or align == "CENTER") and align or nil
 	if icon then
 		icon.lensBar = bar
@@ -502,7 +505,7 @@ local function SetLayout(bar, iconOutside, align)
 		PlaceText(text)
 	end
 	-- Back to Blizzard's layout.
-	if had and not (bar.lensIconOutside or bar.lensTextAlign) then
+	if had and not (bar.lensIconPlace or bar.lensTextAlign) then
 		pcall(BlizzardAnchors, bar, "layout")
 	end
 end
@@ -690,7 +693,7 @@ local function DrawSample(plate, bar, on)
 	sample.text:SetPoint("LEFT", sample.icon, "RIGHT", 2, 0)
 	-- Share the live helpers for the same alignment and icon placement.
 	sample.Icon, sample.Text = sample.icon, sample.text
-	sample.lensIconOutside = s.iconOutside
+	sample.lensIconPlace = (s.iconPlace == "left" or s.iconPlace == "right") and s.iconPlace or nil
 	sample.lensTextAlign = s.textAlign
 	sample.icon.lensBar, sample.text.lensBar = sample, sample
 	PlaceIcon(sample.icon)
@@ -761,7 +764,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
-	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
+	pcall(SetLayout, bar, s.iconPlace, s.textAlign)
 	pcall(SetTargetPlace, bar, s.targetPlace)
 	pcall(SetSpark, bar, s.spark)
 
