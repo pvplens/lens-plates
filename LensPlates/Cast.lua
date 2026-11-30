@@ -190,16 +190,22 @@ local function BlizzBarHeight()
 	return NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
 end
 
+-- In PvP Blizzard's sizes in NamePlateSetupOptions come out as secret numbers (they are worked
+-- out from a nameplate setting the game hides there), so nothing here may depend on reading
+-- them: the container is our bar height, plus the icon row when the name sits under the bar.
 local function ContainerHeight(container)
 	local bar = container.castBar
-	local blizz = BlizzBarHeight()
-	if not (bar and bar.lensHeight and blizz) then return nil end
+	if not (bar and bar.lensHeight) then return nil end
 	local opts = NamePlateSetupOptions
-	local extra = 0
-	if readable(opts.spellNameInsideCastBar, "boolean") == false then
-		extra = readable(opts.castIconHeight, "number") or 0
+	if opts and readable(opts.spellNameInsideCastBar, "boolean") == false then
+		local icon = readable(opts.castIconHeight, "number")
+			or (bar.Icon and readable(call(bar.Icon.GetHeight, bar.Icon), "number"))
+		-- Name under the bar: the bar has its own height there; without the icon row's size
+		-- the container is left alone rather than squeezing the icon and name.
+		if not icon then return nil end
+		return bar.lensHeight + icon
 	end
-	return bar.lensHeight + extra
+	return bar.lensHeight
 end
 
 local function SizeContainer(container)
@@ -216,16 +222,21 @@ local function KeepHeight(bar, height)
 	bar.lensHeight = (height and height > 0) and height or nil
 	local container = bar:GetParent()
 	if container and container.castBar ~= bar then container = nil end
-	-- Back to Blizzard's height without a /reload.
+	-- Back to Blizzard's height without a /reload. Blizzard's value goes straight back in, even
+	-- when it is hidden (PvP); it is only read to add the icon row.
 	if had and not bar.lensHeight then
-		local blizz = BlizzBarHeight()
-		if blizz then
-			bar:SetHeight(blizz)
+		local opts = NamePlateSetupOptions
+		local raw = opts and opts.castBarHeight
+		if raw then
+			pcall(bar.SetHeight, bar, raw)
 			if container then
-				local opts = NamePlateSetupOptions
-				local extra = readable(opts.spellNameInsideCastBar, "boolean") == false
-					and (readable(opts.castIconHeight, "number") or 0) or 0
-				pcall(container.SetHeight, container, blizz + extra)
+				local blizz = BlizzBarHeight()
+				if readable(opts.spellNameInsideCastBar, "boolean") == false then
+					local icon = readable(opts.castIconHeight, "number")
+					if blizz and icon then pcall(container.SetHeight, container, blizz + icon) end
+				else
+					pcall(container.SetHeight, container, raw)
+				end
 			end
 		end
 	end
@@ -741,8 +752,10 @@ function Cast.Apply(plate, unit, info)
 	local ally = not info.isEnemy
 	local height = (ally and (s.friendlyHeight or 0) > 0) and s.friendlyHeight or s.height
 	local width = (ally and (s.friendlyWidth or 0) > 0) and s.friendlyWidth or s.width
-	pcall(KeepHeight, bar, height)
-	pcall(KeepWidth, bar, width)
+	local ok, err = pcall(KeepHeight, bar, height)
+	if not ok then ns.LogError("Cast height", err) end
+	ok, err = pcall(KeepWidth, bar, width)
+	if not ok then ns.LogError("Cast width", err) end
 	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
 	pcall(ShowPieces, bar, s)
 	pcall(SetTextSize, bar.Text, s.textSize)
@@ -759,7 +772,7 @@ function Cast.Apply(plate, unit, info)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
 	local wantSample = ns.testMode and show and ns.Target and ns.Target.Is(unit, "target")
-	local ok, err = pcall(DrawSample, plate, bar, wantSample)
+	ok, err = pcall(DrawSample, plate, bar, wantSample)
 	if not ok then ns.LogError("Cast sample", err) end
 end
 
@@ -824,6 +837,48 @@ function Cast.UpdateCVars()
 			if ns.pendingCVars[saveKey] == nil then db.savedBits[saveKey] = nil end
 		end
 	end
+end
+
+-- /lens cast: the cast bar sizes on your target's plate (or any plate), as the game reports
+-- them, to see what keeps a bar from taking its height.
+function Cast.Diagnose()
+	local function show(v)
+		if v == nil then return "nil" end
+		if issecretvalue and issecretvalue(v) then return "hidden" end
+		if type(v) == "number" then return string.format("%.1f", v) end
+		return tostring(v)
+	end
+	local opts = NamePlateSetupOptions or {}
+	ns.Print("cast: setting height " .. show(ns.db.cast.height) .. ", Blizzard bar height " .. show(opts.castBarHeight)
+		.. ", icon " .. show(opts.castIconHeight) .. ", name inside bar " .. show(opts.spellNameInsideCastBar)
+		.. ", classic " .. show(opts.useClassicCastBar))
+	local found
+	for unit, plate in pairs(ns.plates or {}) do
+		local isTarget = readable(call(UnitIsUnit, unit, "target"), "boolean")
+		if isTarget or not found then
+			local bar = CastBar(plate)
+			if bar then
+				local c = bar:GetParent() or {}
+				local _, bh = pcall(bar.GetHeight, bar)
+				local _, ch = pcall(c.GetHeight or function() end, c)
+				local points = {}
+				for i = 1, (readable(call(bar.GetNumPoints, bar), "number") or 0) do
+					local okp, p, rel, rp = pcall(bar.GetPoint, bar, i)
+					if okp then
+						local relName = rel == c and "container" or (rel == bar.Icon and "icon") or "other"
+						points[#points + 1] = show(p) .. ">" .. relName .. "." .. show(rp)
+					end
+				end
+				ns.Print("cast " .. unit .. (isTarget and " (target)" or "") .. ": ours " .. show(bar.lensHeight)
+					.. ", bar " .. show(bh) .. ", container " .. show(ch) .. ", on " .. show(bar.lensOn)
+					.. ", hooks " .. show(bar.lensHeightHooked) .. "/" .. show(c.lensHeightHooked)
+					.. ", points " .. table.concat(points, " "))
+				found = true
+				if isTarget then break end
+			end
+		end
+	end
+	if not found then ns.Print("cast: no plates to check.") end
 end
 
 ns.RegisterModule(Cast)

@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.61"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.62"
 
 local issecret = issecretvalue or function() return false end
 
@@ -1070,6 +1070,8 @@ SlashCmdList.LENSPLATES = function(msg)
 		ns.Print("debug " .. (ns.debug and "on" or "off"))
 	elseif msg == "name" then
 		if ns.Style and ns.Style.Diagnose then ns.Style.Diagnose() end
+	elseif msg == "cast" then
+		if ns.Cast and ns.Cast.Diagnose then ns.Cast.Diagnose() end
 	elseif msg == "errors" then
 		local list = ns.state.errors or {}
 		if #list == 0 then ns.Print("no errors recorded.") end
@@ -1103,6 +1105,6 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")
+		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens cast, /lens errors, /lens reset, /lens debug")
 	end
 end

@@ -930,5 +930,27 @@ do
   NamePlateSetupOptions = oldOpts
 end
 
+-- 0.3.62: in PvP Blizzard's cast bar sizes are hidden; the height must still apply.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = SECRET, castIconHeight = SECRET, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oldH = c.height
+  c.height = 22
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  container:SetHeight(SECRET) -- Blizzard's layout pass with hidden sizes
+  check(bar.h == 22 and container.h == 22, "cast bar height applies when Blizzard's sizes are hidden (PvP)")
+  local okd, errd = pcall(LensPlates.Cast.Diagnose)
+  if not okd then print(errd) end
+  check(okd, "/lens cast runs with hidden sizes")
+  c.height = oldH
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails
