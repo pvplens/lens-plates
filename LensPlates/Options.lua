@@ -1149,7 +1149,7 @@ function DrawCast(p, sample, tabKey)
 		bar.bg = bar:CreateTexture(nil, "BACKGROUND")
 		bar.bg:SetAllPoints()
 		bar.bg:SetColorTexture(0, 0, 0, 0.6)
-		bar.icon = bar:CreateTexture(nil, "ARTWORK")
+		bar.icon = bar:CreateTexture(nil, "OVERLAY", nil, 2) -- above the fill, as Blizzard's icon is
 		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.target = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.timer = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

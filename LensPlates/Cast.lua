@@ -663,7 +663,7 @@ local function DrawSample(plate, bar, on)
 		sample.bg = sample:CreateTexture(nil, "BACKGROUND")
 		sample.bg:SetAllPoints()
 		sample.bg:SetColorTexture(0, 0, 0, 0.6)
-		sample.icon = sample:CreateTexture(nil, "ARTWORK")
+		sample.icon = sample:CreateTexture(nil, "OVERLAY", nil, 2) -- above the fill, as Blizzard's icon is
 		sample.icon:SetTexture(136197) -- Shadow Bolt
 		sample.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		sample.text = sample:CreateFontString(nil, "OVERLAY")
