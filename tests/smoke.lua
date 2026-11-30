@@ -467,11 +467,13 @@ WORLD.units.nameplate9 = nil
 -- Test mode shows samples anywhere.
 WORLD.units.nameplate3.carrier = nil
 CVARS.nameplateShowFriendlyNpcs = "0"
+local namesOnlyBefore = CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits
 SlashCmdList.LENSPLATES("test")
 check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
 check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
-check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "0", "test mode lets a targeted ally show a bar")
-check(CVARS.nameplateShowFriendlyNpcs == "1", "test mode gives friendly NPCs (healing dummies) plates")
+-- Blizzard's plate frames listen to these two: test mode must never write them mid-game.
+check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == namesOnlyBefore, "test mode leaves names-only allies alone (no cast bar taint)")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode leaves friendly NPC plates to the game's switch (no cast bar taint)")
 do
   WORLD.units.nameplate16 = { friend = true, name = "PvP Training Dummy" }
   local realIsUnit = UnitIsUnit
@@ -515,17 +517,20 @@ do
   WORLD.units.nameplate15 = nil
 end
 SlashCmdList.LENSPLATES("test")
-check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "test mode off: allies back to names only")
-check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates back to the player's setting")
+check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == namesOnlyBefore, "test mode off: allies still names only")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates untouched")
 CVARS.nameplateShowFriendlyNpcs = "1"
 ns.db.style.hideFriendlyNpcs = true
 SlashCmdList.LENSPLATES("test")
-check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates wins over test mode")
+check(CVARS.nameplateShowFriendlyNpcs == "1", "hide friendly NPC plates waits for /reload (no live write)")
 SlashCmdList.LENSPLATES("test")
-check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates still applies after test mode")
+reload()
+check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates applies at /reload")
 ns.db.style.hideFriendlyNpcs = false
 ns.Style.UpdateCVars(); ns.ApplyCVars()
-check(CVARS.nameplateShowFriendlyNpcs == "1", "hide friendly NPC plates off gives the player's setting back")
+check(CVARS.nameplateShowFriendlyNpcs == "0", "hide friendly NPC plates off: still no live write")
+reload()
+check(CVARS.nameplateShowFriendlyNpcs == "1", "hide friendly NPC plates off gives the player's setting back at /reload")
 CVARS.nameplateShowFriendlyNpcs = nil
 do
   -- Plate width back to 0 lets Blizzard size the plates again; tiny widths are clamped.
@@ -598,7 +603,9 @@ ns.UpdateCVars(); ns.RefreshAll()
 local dn8 = PLATES.nameplate8.UnitFrame.name
 check(dn8.font and dn8.font[2] == 9, "NPC name size applies")
 check(dn8.alpha == 0, "NPC name hidden when not targeted")
-check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50" and C_CVar.GetCVar("nameplateShowFriendlyNpcs") == "0", "target size and friendly NPC CVars set")
+check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50", "target size CVar set")
+reload()
+check(C_CVar.GetCVar("nameplateShowFriendlyNpcs") == "0", "friendly NPC CVar set at /reload")
 do -- Stacking: which plates stack, spacing, and stacking by the bar only.
   Enum.NamePlateStackType = Enum.NamePlateStackType or { Enemy = 0, Friendly = 1 }
   CVARS.nameplateOverlapV = "1.10"
@@ -660,11 +667,39 @@ check(ns.Options.Build() == true, "settings pages register: " .. tostring((ns.st
 check(#registered == #ns.Options.TABS and registered.addon == registered[1] and registered[1].ID == "Lens Plates",
   "one page per tab under Options > AddOns > Lens Plates")
 check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lens opens the settings on a page")
+do
+  -- In combat the game blocks opening its options window: wait for combat to end.
+  local realCombat = InCombatLockdown
+  opened = nil
+  InCombatLockdown = function() return true end
+  check(ns.Options.Open("names") == true and opened == nil, "/lens in combat doesn't open the settings (blocked action)")
+  InCombatLockdown = realCombat
+  fire("PLAYER_REGEN_ENABLED")
+  check(opened == "Names", "settings open once combat ends")
+  opened = nil
+  fire("PLAYER_REGEN_ENABLED")
+  check(opened == nil, "only once")
+end
 local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
   for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
 end
 check(#ns.Options.controls == rows and rows > 50, "every option row has a working control (" .. rows .. ")")
+do
+  -- A dropdown pick runs its change after Blizzard's menu has closed, never inside it.
+  local realAfter, later = C_Timer.After, nil
+  C_Timer.After = function(_, fn) later = fn end
+  local before = ns.db.style.healthText
+  local refreshed = 0
+  local realRefresh = ns.RefreshAll
+  ns.RefreshAll = function(...) refreshed = refreshed + 1 return realRefresh(...) end
+  ns.Options.SetValueAfterMenu("style.healthText", "both")
+  check(ns.db.style.healthText == "both" and refreshed == 0 and later, "dropdown pick waits for the menu to close")
+  later()
+  check(refreshed == 1, "then applies")
+  ns.RefreshAll, C_Timer.After = realRefresh, realAfter
+  ns.Options.SetValue("style.healthText", before)
+end
 ns.Options.SetValue("target.borderColor.r", 0.5)
 check(ns.db.target.borderColor.r == 0.5, "nested setting writes")
 ns.Options.SetValue("style.nameSize", 18)

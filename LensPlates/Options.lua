@@ -104,7 +104,7 @@ Options.TABS = {
 
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
-			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
+			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab. Blizzard's own names-only look follows after /reload." },
 			{ "friends.where", "Allies as names in", nil, choices = ns.WHERE },
 			{ "style.fullAlpha", "Same size and brightness for every plate", "Stops Blizzard fading plates with distance and behind walls, shrinking them with distance, and drawing elites and bosses bigger. Your target can still be bigger (Target and focus page)." },
 			{ header = "Stacking" },
@@ -114,7 +114,7 @@ Options.TABS = {
 			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5 },
 			{ "style.stackBy", "Plates push apart by", "What counts when two plates meet. Bar and name keeps names off a neighbour's bar; Bar only stacks tightest; Plate box is Blizzard's.", choices = STACK_BY },
 			{ header = "Other" },
-			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate, in test mode too. Off gives you your own game setting back." },
+			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back. Shows after /reload." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens edit opens them in a small window you can drag aside to watch the real plates. /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
 		},
@@ -372,6 +372,17 @@ function Options.SetValue(path, value)
 	Changed()
 end
 
+-- A pick from a dropdown menu: the change runs just after the menu has closed, so none of
+-- our work (plates, other controls' menus) runs inside Blizzard's menu code.
+function Options.AfterMenu(fn)
+	if C_Timer and C_Timer.After then C_Timer.After(0, fn) else fn() end
+end
+
+function Options.SetValueAfterMenu(path, value)
+	Set(ns.db, path, value)
+	Options.AfterMenu(Changed)
+end
+
 function Options.ResetTab(tab)
 	for _, path in ipairs(tab.owns) do Set(ns.db, path, Copy(Get(ns.defaults, path))) end
 	Changed()
@@ -489,12 +500,15 @@ local function Dropdown(parent, row, y)
 			if root.SetScrollMode then root:SetScrollMode(400) end
 			for _, choice in ipairs(List()) do
 				root:CreateRadio(choice[2], function() return Get(ns.db, path) == choice[1] end,
-					function() Options.SetValue(path, choice[1]) end, choice[1])
+					function() Options.SetValueAfterMenu(path, choice[1]) end, choice[1])
 			end
 		end)
 	end
 	local control = { path = path, widget = dd }
 	function control.Refresh()
+		-- Never rebuild a menu that is open: Blizzard's menu would re-lay its list from our
+		-- code, and closing it then errors on its own scroll sizes (ScrollBox Round, secret).
+		if dd.IsMenuOpen and dd:IsMenuOpen() then return end
 		if dd.GenerateMenu then dd:GenerateMenu() end
 	end
 	return Dependent(control, row, fs)
@@ -752,7 +766,7 @@ function Options.ProfileRow(page, y)
 	if dd.SetupMenu then
 		dd:SetupMenu(function(_, root)
 			for _, name in ipairs(P.List()) do
-				root:CreateRadio(name, function() return P.Current() == name end, function() P.Use(name) end, name)
+				root:CreateRadio(name, function() return P.Current() == name end, function() Options.AfterMenu(function() P.Use(name) end) end, name)
 			end
 		end)
 	end
@@ -821,7 +835,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy. Friendly NPCs get plates while it is on (unless Hide friendly NPC plates is ticked), so you can tune enemy settings anywhere (a city, say).")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -906,12 +920,29 @@ function Options.SelectTab(key)
 	return false
 end
 
+-- The game blocks addons from opening or closing its options window in combat, so a request
+-- then waits and the window opens once combat ends.
+local pendingOpen
 function Options.Open(key)
-	return Options.SelectTab(key or (ns.state and ns.state.optionsTab) or "general")
+	key = key or (ns.state and ns.state.optionsTab) or "general"
+	if InCombatLockdown and InCombatLockdown() then
+		if not pendingOpen and ns.Print then ns.Print("settings open when combat ends.") end
+		pendingOpen = key
+		return true
+	end
+	return Options.SelectTab(key)
+end
+
+-- Called when combat ends.
+function Options.OpenPending()
+	local key = pendingOpen
+	pendingOpen = nil
+	if key then Options.SelectTab(key) end
 end
 
 function Options.Toggle()
 	if SettingsPanel and SettingsPanel:IsShown() and active then
+		if InCombatLockdown and InCombatLockdown() then return end
 		if HideUIPanel then HideUIPanel(SettingsPanel) else SettingsPanel:Hide() end
 	else
 		Options.Open()
@@ -1373,7 +1404,7 @@ local function BuildLive()
 	if pick.SetupMenu then
 		pick:SetupMenu(function(_, root)
 			for _, tab in ipairs(Options.TABS) do
-				root:CreateRadio(tab.name, function() return live and live.tab == tab end, function() LiveShowTab(tab.key) end, tab.key)
+				root:CreateRadio(tab.name, function() return live and live.tab == tab end, function() Options.AfterMenu(function() LiveShowTab(tab.key) end) end, tab.key)
 			end
 		end)
 	end

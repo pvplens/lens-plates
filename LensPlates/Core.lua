@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.55"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.57"
 
 local issecret = issecretvalue or function() return false end
 
@@ -500,9 +500,13 @@ end
 -- cast data (no spell name, no icon, the last cast's colour). So these are only written while
 -- the UI shuts down (logout or /reload), when nothing is left to break; until then the change
 -- waits and the player is told once to /reload.
+-- Blizzard's plate frames also listen to the cached settings below (CVarCallbackRegistry):
+-- friendly NPC plates and names-only allies rewrite every cast bar's state from our call, the
+-- same way (proven 2026-11-30: CastingBarFrame IsInterruptable / ShouldIconBeShown errors).
 local RELOAD_CVARS = {
 	nameplateShowClassColor = true, nameplateShowFriendlyClassColor = true,
 	nameplateCastBarDisplay = true, nameplateInfoDisplay = true,
+	nameplateShowFriendlyNpcs = true, nameplateShowOnlyNameForFriendlyPlayerUnits = true,
 }
 ns.RELOAD_CVARS = RELOAD_CVARS
 ns.pendingCVars = {} -- "name" or "name.bit" -> value, waiting for /reload
@@ -512,8 +516,8 @@ local function Wait(key, value)
 	ns.pendingCVars[key] = value
 	if not reloadNoted and ns.Print then
 		reloadNoted = true
-		ns.Print("a setting you changed (class colours, health text or cast bar parts) shows after /reload. "
-			.. "Changing it mid-game would break Blizzard's cast bars until then.")
+		ns.Print("a setting you changed (class colours, health text, cast bar parts, friendly NPC plates "
+			.. "or ally names) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then.")
 	end
 end
 
@@ -1002,6 +1006,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		ns.loggingOut = true
 		ns.UpdateCVars()
 	elseif event == "PLAYER_REGEN_ENABLED" then
+		if ns.Options and ns.Options.OpenPending then ns.Options.OpenPending() end
 		ns.UpdateCVars()
 		if ns.Style and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	else
@@ -1018,8 +1023,11 @@ SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
-		ns.Print("test mode " .. (ns.testMode and ("on: every plate shows sample icons, and whatever you target is shown as an enemy"
-			.. (ns.db.style.hideFriendlyNpcs and " (friendly NPC plates stay hidden, as you set)." or " (friendly NPCs get plates too, so a dummy works).")) or "off."))
+		-- Friendly NPC plates (a healing dummy) can't be switched on from here mid-game without
+		-- breaking Blizzard's cast bars, so test mode says where the game's own switch is.
+		local npcs = GetCVarValue("nameplateShowFriendlyNpcs") ~= "0"
+		ns.Print("test mode " .. (ns.testMode and ("on: every plate shows sample icons, and whatever you target is shown as an enemy."
+			.. ((not npcs and not ns.db.style.hideFriendlyNpcs) and " For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options." or "")) or "off."))
 		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then
