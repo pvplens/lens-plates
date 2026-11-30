@@ -373,7 +373,11 @@ do
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena"); ns.Profiles.Delete("Arena (old)")
   check(ns.Profiles.Current() == before, "previous profile kept")
   local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)
-  check(bname == "Blitz" and blitz.healer.glow == true and blitz.carriers.enabled == true, "new installs start on the Blitz preset")
+  check(bname == "Default" and blitz.style.texture == "Aluminium" and blitz.style.plateWidth == 140, "new installs start on the Default preset")
+  local _, b1 = ns.Profiles.PresetProfile("blitz")
+  b1.target.arrowColor.r = 0
+  local _, b2 = ns.Profiles.PresetProfile("blitz")
+  check(b2.target.arrowColor.r > 0.8, "editing a preset profile's colour leaves the preset alone")
   -- Match BG Lens: its active profile's bar texture and font are used, and followed live.
   LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "flat", font = "PT Sans Narrow Bold" } } } }
   ns.db.style.matchBGLens = true
@@ -389,7 +393,10 @@ end
 -- Every preset setting is a real setting of the right type.
 do
   local bad = {}
-  for _, preset in ipairs(ns.PRESETS) do
+  local all = {}
+  for _, p in ipairs(ns.PRESETS) do all[#all + 1] = p end
+  for _, p in ipairs(ns.DEFAULT_PRESETS) do all[#all + 1] = p end
+  for _, preset in ipairs(all) do
     for path, value in pairs(preset.set) do
       local t = ns.defaults
       for part in path:gmatch("[^%.]+") do if type(t) == "table" then t = t[part] else t = nil end end

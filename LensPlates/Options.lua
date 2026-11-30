@@ -94,7 +94,7 @@ Options.TABS = {
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
-			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (Blitz on new installs). New copies the current profile; Rename keeps its settings." },
+			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (on new installs, a profile called Default). New copies the current profile; Rename keeps its settings." },
 			{ header = "Presets" },
 			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and if you already have a profile of that name you're asked first and it is kept as \"(old)\". Hover a preset to see what it sets." },
 			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() Options.ApplyPreset("minimal") end },

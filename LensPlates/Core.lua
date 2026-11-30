@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.51"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.52"
 
 local issecret = issecretvalue or function() return false end
 
@@ -191,7 +191,7 @@ function Profiles.List()
 	return list
 end
 
--- The profile characters use until they pick one: Blitz on new installs, Default before that.
+-- The profile characters use until they pick one: "Default" (from the Default preset) on new installs.
 function Profiles.Fallback()
 	local name = ns.state.defaultProfile
 	if name and ns.state.profiles[name] then return name end
@@ -226,14 +226,15 @@ end
 
 -- One-click starting points. Each makes a new profile from the defaults plus these
 -- settings and switches to it; the old profile is kept, so it can be picked again.
+-- Minimal, Blitz and Default are copies of Oliver's own profiles ("Minimal use this",
+-- "Blitz Default", "This is default"), taken on 2026-11-30.
 ns.PRESETS = {
-	{ key = "minimal", name = "Minimal", text = "Just the plates: class-coloured bars with a thin border, names above, health percent beside the bar, compact cast bars and your target marked. No icons.", set = {
-		["icons.enabled"] = false, ["healer.enabled"] = false, ["carriers.enabled"] = false, ["arena.enabled"] = false,
-		["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
-		["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth", ["style.font"] = "lens", ["style.nameSize"] = 14,
-		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
-		["target.border"] = true, ["target.arrows"] = true, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["cast.textAlign"] = "CENTER",
-		["cast.timer"] = false, ["absorb.enabled"] = false,
+	{ key = "minimal", name = "Minimal", text = "Just the plates: class-coloured enemy bars with a thin border, Lens Bold names with a shadow, slim cast bars with no icon or timer, and your target bordered. No icons, health text, absorbs or target arrows.", set = {
+		["absorb.enabled"] = false, ["arena.enabled"] = false, ["carriers.enabled"] = false, ["cast.height"] = 15,
+		["cast.showIcon"] = false, ["cast.timer"] = false, ["friends.nameSize"] = 14, ["healer.enabled"] = false,
+		["icons.enabled"] = false, ["style.border"] = true, ["style.enemyClassBars"] = true, ["style.font"] = "lens",
+		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
+		["style.nameY"] = 5, ["style.npcNameSize"] = 14, ["style.shadow"] = true, ["target.arrows"] = false,
 	} },
 	{ key = "arena", name = "Arena", text = "Bars on your team too, spec icons on both teams, class-coloured arena numbers next to names, big totem icons, a taller target bar with arrows, purple arrows on your focus, absorbs and a cast timer.", set = {
 		["friends.enabled"] = false, ["friends.hideBars"] = false, ["style.friendlyClassBars"] = true,
@@ -245,23 +246,43 @@ ns.PRESETS = {
 		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
-	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: bars on both teams, lighter and brighter so they stand out on dark ground, bold names, healer crosses with a glow, class icons on enemies, big flag and orb icons on carriers, smaller icons so crowds stay readable, NPC names hidden.", set = {
-		["friends.enabled"] = false, ["friends.hideBars"] = false, ["style.friendlyClassBars"] = true, ["style.enemyClassBars"] = true,
-		["icons.where"] = "always", ["icons.friendlyKind"] = "role", ["icons.enemyKind"] = "class",
-		["icons.roleShow"] = "healers",
-		["icons.size"] = 22, ["healer.where"] = "always", ["healer.glow"] = true,
-		["carriers.enabled"] = true, ["carriers.size"] = 34, ["style.hideNpcNames"] = true,
-		["style.healthText"] = "percent", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
-		["style.border"] = true, ["style.borderSize"] = 1, ["style.texture"] = "smooth", ["style.font"] = "lens", ["style.nameSize"] = 14,
-		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
-		["target.border"] = true, ["target.arrows"] = true, ["target.height"] = 14,
-		["cast.timer"] = false, ["cast.colors"] = true, ["cast.iconOutside"] = true, ["absorb.enabled"] = true,
-		["style.targetScale"] = 120, ["style.stackFriends"] = true,
-		["style.barShade"] = 30, ["style.brighten"] = 15, ["style.outline"] = "THICKOUTLINE", ["style.shadow"] = true,
+	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, PT Sans names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
+		["arena.enabled"] = false, ["carriers.size"] = 39, ["cast.height"] = 18, ["cast.showIcon"] = false,
+		["cast.textAlign"] = "LEFT", ["cast.textSize"] = 14, ["cast.texture"] = "smooth", ["cast.timer"] = false,
+		["friends.nameSize"] = 16, ["healer.glowColor"] = { r = 0.627, g = 0.933, b = 1 },
+		["healer.glowPulse"] = false, ["healer.size"] = 49, ["healer.where"] = "always", ["icons.border"] = false,
+		["icons.borderColor"] = { r = 1, g = 0.737, b = 0.388 }, ["icons.borderSize"] = 3,
+		["icons.roleShow"] = "healers", ["icons.size"] = 43, ["icons.where"] = "always", ["icons.y"] = 7,
+		["style.barShade"] = 30, ["style.border"] = true, ["style.enemyClassBars"] = true,
+		["style.enemyHeight"] = 13, ["style.font"] = "ptsans", ["style.friendlyClassBars"] = true,
+		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
+		["style.hideFriendlyNpcs"] = true, ["style.hideGhosts"] = true, ["style.hideNpcNames"] = true,
+		["style.nameSize"] = 16, ["style.shadow"] = true, ["style.stackBy"] = "bar", ["style.stackFriends"] = true,
+		["style.targetScale"] = 120, ["target.arrowColor"] = { r = 0.816, g = 0.882, b = 1 },
+		["target.arrowSize"] = 19, ["target.arrowY"] = 5, ["target.borderSize"] = 1, ["target.height"] = 14,
 	} },
 }
--- What new installs start on.
-ns.DEFAULT_PRESET = "blitz"
+-- What new installs start on. Not a button: it is the "Default" profile everyone begins with.
+ns.DEFAULT_PRESETS = {
+	{ key = "default", name = "Default", set = {
+		["arena.enabled"] = false, ["carriers.size"] = 36, ["cast.channel"] = { r = 0.49, g = 1, b = 0.29 },
+		["cast.height"] = 20, ["cast.iconSize"] = 28, ["cast.interruptible"] = { r = 0, g = 1, b = 0.17 },
+		["cast.showIcon"] = false, ["cast.showName"] = false, ["cast.textSize"] = 11,
+		["cast.texture"] = "sArena Default", ["cast.timer"] = false,
+		["cast.uninterruptible"] = { r = 1, g = 0, b = 0.016 }, ["focus.enabled"] = false, ["friends.nameSize"] = 15,
+		["healer.glowPulse"] = false, ["healer.where"] = "always", ["icons.border"] = false,
+		["icons.borderColor"] = { r = 0.506, g = 0.655, b = 0.663 }, ["icons.borderSize"] = 1,
+		["icons.enemy"] = false, ["icons.enemyKind"] = "role", ["icons.friendly"] = false,
+		["icons.friendlyKind"] = "role", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
+		["icons.where"] = "always", ["icons.y"] = 11, ["style.border"] = true, ["style.enemyClassBars"] = true,
+		["style.enemyHeight"] = 11, ["style.font"] = "PT Sans Narrow Bold", ["style.friendlyClassBars"] = true,
+		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
+		["style.nameSize"] = 13, ["style.nonTargetAlpha"] = 50, ["style.plateWidth"] = 140,
+		["style.targetScale"] = 160, ["style.texture"] = "Aluminium", ["target.arrowY"] = 2,
+		["target.borderSize"] = 1, ["totems.where"] = "always",
+	} },
+}
+ns.DEFAULT_PRESET = "default"
 
 local function SetPath(root, path, value)
 	local t = root
@@ -278,9 +299,11 @@ end
 local function PresetProfile(key)
 	local preset
 	for _, p in ipairs(ns.PRESETS) do if p.key == key then preset = p end end
+	for _, p in ipairs(ns.DEFAULT_PRESETS) do if p.key == key then preset = p end end
 	if not preset then return end
 	local profile = Copy(ns.defaults)
-	for path, value in pairs(preset.set) do SetPath(profile, path, value) end
+	-- Copy colour tables, so editing a profile's colour never changes the preset itself.
+	for path, value in pairs(preset.set) do SetPath(profile, path, Copy(value)) end
 	return preset.name, profile
 end
 Profiles.PresetProfile = PresetProfile
@@ -802,7 +825,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			fresh = next(default) == nil
 			LensPlatesDB.profiles = { Default = default }
 		end
-		-- 0.3.18: new installs start on the Blitz preset.
+		-- New installs start on the Default preset (Blitz from 0.3.18, Default from 0.3.52).
 		if fresh then
 			local name, profile = Profiles.PresetProfile(ns.DEFAULT_PRESET)
 			if name then
