@@ -3,6 +3,8 @@ local ns = ...
 local handler = FRAMES[1].scripts.OnEvent -- Core's event frame is created first
 local core = FRAMES[1]
 local function fire(e, a) handler(core, e, a) end
+-- /reload: the settings that must not change mid-game are written at logout.
+local function reload() fire("PLAYER_LOGOUT") ns.loggingOut = nil end
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
 
@@ -234,6 +236,8 @@ do
   ns.UpdateCVars()
   fire("NAME_PLATE_UNIT_ADDED", "nameplate14")
   check(bar.height == 14 and uf.CastBarsContainer.alpha == 1, "enemy cast bar shown at chosen height")
+  check(not bits["nameplateCastBarDisplay2"] and ns.pendingCVars["nameplateCastBarDisplay.2"] == true, "Blizzard's cast bar setting never written mid-game")
+  reload()
   check(bits["nameplateCastBarDisplay2"] == true and bar.Icon.alpha == 0 and bar.Text.alpha == 1, "spell icon switched off on the bar, not through Blizzard's setting")
   bar.Icon:SetAlpha(1) -- Blizzard showing it again
   check(bar.Icon.alpha == 0, "spell icon stays hidden after Blizzard shows it")
@@ -248,8 +252,38 @@ do
   ns.db.cast.enemy = false; ns.RefreshAll()
   check(uf.CastBarsContainer.alpha == 0, "cast bars off on enemies hides them")
   bar:Show()
+  -- Hidden cast type (enemy players in Midnight): colour from the cast's own flag, both ways.
+  ns.db.cast.enemy = true; ns.RefreshAll()
+  local fill = bar:GetStatusBarTexture()
+  local picked
+  fill.SetVertexColorFromBoolean = function(self, flag, yes, no) picked = flag and yes or no end
+  CreateColor = CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+  bar.unit = "nameplate14"; bar.barType = SECRET; bar.channeling = nil
+  WORLD.units.nameplate14.casting = "Holy Light"
+  local realCI = UnitCastingInfo
+  local kickable = true
+  UnitCastingInfo = function() return "Holy Light", "", 1, 0, 1, false, 1, not kickable end
+  bar:UpdateBarFillTexture()
+  check(picked and picked.g == ns.db.cast.interruptible.g, "hidden cast you can kick: kick colour")
+  kickable = false
+  bar:UpdateBarFillTexture()
+  check(picked and picked.r == ns.db.cast.uninterruptible.r and picked.g == ns.db.cast.uninterruptible.g, "hidden cast you can't kick: grey")
+  UnitCastingInfo = realCI
+  bar.barType = nil
+  -- Width and layout back to Blizzard's without running Blizzard's layout code from ours.
+  NamePlateSetupOptions = { useClassicCastBar = false, spellNameInsideCastBar = true }
+  local blizzCalled
+  bar.ApplyStyleAndAnchoring = function() blizzCalled = true end
+  bar.GetParent = function() return uf.CastBarsContainer end
+  ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
+  ns.db.cast.width = 0; ns.db.cast.textAlign = "blizzard"; ns.db.cast.iconOutside = false; ns.RefreshAll()
+  local tp = bar.Text.points[1]
+  check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
+    "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
+  NamePlateSetupOptions = nil
   ns.db.cast.enabled = false; ns.UpdateCVars()
-  check(bits["nameplateCastBarDisplay2"] == true, "Blizzard's setting not written while a plate is casting")
+  check(bits["nameplateCastBarDisplay2"] == true, "Blizzard's setting waits for /reload")
+  reload()
   bar:Hide(); ns.UpdateCVars(); ns.RefreshAll()
   check(uf.CastBarsContainer.alpha == 1 and bits["nameplateCastBarDisplay2"] == false and not bar.lensOn and bar.Icon.alpha == 1, "cast bars off gives Blizzard's back")
   for k, v in pairs(ns.defaults.cast) do ns.db.cast[k] = type(v) == "table" and { r = v.r, g = v.g, b = v.b } or v end
@@ -292,11 +326,14 @@ do
 end
 
 -- Class-coloured bars switch both ways: off is plain red, even though the game defaults to on.
+ns.db.style.enemyClassBars = true; ns.UpdateCVars(); reload()
 ns.db.style.enemyClassBars = false; ns.UpdateCVars()
+check(CVARS.nameplateShowClassColor == "1", "class colour setting not written mid-game (it re-lays every plate tainted)")
+reload()
 check(CVARS.nameplateShowClassColor == "0", "enemy class colour off sets plain red bars")
-ns.db.style.enemyClassBars = true; ns.UpdateCVars()
+ns.db.style.enemyClassBars = true; ns.UpdateCVars(); reload()
 check(CVARS.nameplateShowClassColor == "1", "enemy class colour on")
-ns.db.style.enemyClassBars = false; ns.UpdateCVars()
+ns.db.style.enemyClassBars = false; ns.UpdateCVars(); reload()
 
 -- Health number beside the bar, compact cast layout, shield bar, presets.
 do
@@ -515,10 +552,11 @@ do -- Stacking: which plates stack, spacing, and stacking by the bar only.
   check(CVARS.nameplateOverlapV == "1.10", "spacing 0 gives Blizzard's back")
   check(bounds == p, "stacking zone back to the whole plate")
 end
+reload()
 check(bits["nameplateInfoDisplay1"] == true and not bits["nameplateInfoDisplay2"], "health text percent only")
 ns.db.style.npcNameSize = 0; ns.db.style.hideNpcNames = false
 ns.db.style.targetScale = 0; ns.db.style.hideFriendlyNpcs = false; ns.db.style.healthText = "blizzard"
-ns.UpdateCVars(); ns.RefreshAll()
+ns.UpdateCVars(); reload(); ns.RefreshAll()
 check(dn8.alpha == 1 and bits["nameplateInfoDisplay1"] == false and CVARS.nameplateShowFriendlyNpcs ~= "0", "options off restore names, bits and CVars")
 WORLD.units.nameplate8 = nil
 

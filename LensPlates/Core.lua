@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.50"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.51"
 
 local issecret = issecretvalue or function() return false end
 
@@ -470,17 +470,58 @@ local function GetCVarValue(name)
 	return readable(call(C_CVar and C_CVar.GetCVar or GetCVar, name), "string")
 end
 
+-- Settings that Blizzard's own plate code caches or re-lays every plate from. Changing one
+-- from addon code runs that Blizzard code as Lens Plates (tainted): its cached copy and the
+-- shared plate options stay tainted, and from then on every cast bar errors on its hidden
+-- cast data (no spell name, no icon, the last cast's colour). So these are only written while
+-- the UI shuts down (logout or /reload), when nothing is left to break; until then the change
+-- waits and the player is told once to /reload.
+local RELOAD_CVARS = {
+	nameplateShowClassColor = true, nameplateShowFriendlyClassColor = true,
+	nameplateCastBarDisplay = true, nameplateInfoDisplay = true,
+}
+ns.RELOAD_CVARS = RELOAD_CVARS
+ns.pendingCVars = {} -- "name" or "name.bit" -> value, waiting for /reload
+
+local reloadNoted
+local function Wait(key, value)
+	ns.pendingCVars[key] = value
+	if not reloadNoted and ns.Print then
+		reloadNoted = true
+		ns.Print("a setting you changed (class colours, health text or cast bar parts) shows after /reload. "
+			.. "Changing it mid-game would break Blizzard's cast bars until then.")
+	end
+end
+
 -- Every game setting Lens Plates changes, newest last, for /lens cvars.
 ns.cvarLog = {}
 local function SetCVarValue(name, value, why)
 	local old = GetCVarValue(name)
-	if old == value then return end
+	if old == value then
+		ns.pendingCVars[name] = nil
+		return
+	end
+	if RELOAD_CVARS[name] and not ns.loggingOut then return Wait(name, value) end
+	ns.pendingCVars[name] = nil
 	call(C_CVar and C_CVar.SetCVar or SetCVar, name, value)
 	local log = ns.cvarLog
 	log[#log + 1] = string.format("%s %s: %s -> %s (%s)", date and date("%H:%M:%S") or "", name, tostring(old), tostring(value), why or "")
 	if #log > 30 then table.remove(log, 1) end
 end
 ns.GetCVarValue = GetCVarValue
+
+-- One bit of a bitfield setting (health text, cast bar parts, stacking). Same rule as above.
+function ns.SetCVarBit(name, index, value)
+	if not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
+	local key = name .. "." .. index
+	if readable(call(C_CVar.GetCVarBitfield, name, index), "boolean") == value then
+		ns.pendingCVars[key] = nil
+		return
+	end
+	if RELOAD_CVARS[name] and not ns.loggingOut then return Wait(key, value) end
+	ns.pendingCVars[key] = nil
+	pcall(C_CVar.SetCVarBitfield, name, index, value)
+end
 
 function ns.ApplyCVars()
 	if InCombatLockdown() or not ns.db then return end
@@ -504,7 +545,7 @@ function ns.ApplyCVars()
 	for name, original in pairs(db.savedCVars) do
 		if wanted[name] == nil then
 			SetCVarValue(name, original, "your setting back")
-			db.savedCVars[name] = nil
+			if ns.pendingCVars[name] == nil then db.savedCVars[name] = nil end
 		end
 	end
 end
@@ -915,7 +956,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
 			"GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_UPDATE_RESTING",
-			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_FLAGS" }) do
+			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_FLAGS", "PLAYER_LOGOUT" }) do
 			self:RegisterEvent(e)
 		end
 		if ns.Options then ns.Options.Build() end
@@ -932,6 +973,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		ns.Data.OnZone()
 		ns.UpdateCVars()
 		ns.RefreshAll()
+	elseif event == "PLAYER_LOGOUT" then
+		-- Logout or /reload: the settings that must not change mid-game are written now.
+		ns.loggingOut = true
+		ns.UpdateCVars()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		ns.UpdateCVars()
 		if ns.Style and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
@@ -975,6 +1020,7 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 		if #ns.cvarLog == 0 then ns.Print("no game settings changed this session.") end
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
+		for key, value in pairs(ns.pendingCVars) do ns.Print("after /reload: " .. key .. " -> " .. tostring(value)) end
 	elseif msg == "edit" then
 		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lens errors says why.") end
 	elseif msg == "reset" then

@@ -841,13 +841,11 @@ function Style.ApplyHealthText()
 			if db.savedBits[saveKey] == nil then
 				db.savedBits[saveKey] = ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateInfoDisplay", index), "boolean") or false
 			end
-			-- Only on a real change: every write makes Blizzard re-lay all plates from our code.
-			if ns.Readable(ns.Call(C_CVar.GetCVarBitfield, "nameplateInfoDisplay", index), "boolean") ~= (mode[key] == true) then
-				pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, mode[key] == true)
-			end
+			-- Only on a real change, and only at logout or /reload (see ns.SetCVarBit).
+			ns.SetCVarBit("nameplateInfoDisplay", index, mode[key] == true)
 		elseif db.savedBits[saveKey] ~= nil then
-			pcall(C_CVar.SetCVarBitfield, "nameplateInfoDisplay", index, db.savedBits[saveKey])
-			db.savedBits[saveKey] = nil
+			ns.SetCVarBit("nameplateInfoDisplay", index, db.savedBits[saveKey])
+			if ns.pendingCVars[saveKey] == nil then db.savedBits[saveKey] = nil end
 		end
 	end
 end

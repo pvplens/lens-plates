@@ -139,6 +139,43 @@ local function PlaceWidth(bar)
 	bar.lensWidthPlacing = nil
 end
 
+-- Blizzard's own anchors (NamePlateCastingBarMixin:ApplyStyleAndAnchoring, modern styles), put
+-- back by us. Calling Blizzard's function from here would run it as Lens Plates: the values it
+-- stores on the bar (classic style, hide icon when not interruptible) become tainted, and from
+-- then on Blizzard's cast code errors at every cast on that plate: no spell name, no icon, and
+-- the bar keeps the last cast's colour, so a cast you can't kick looked kickable.
+local function BlizzardAnchors(bar, which)
+	local opts = NamePlateSetupOptions
+	if not opts or readable(opts.useClassicCastBar, "boolean") ~= false then return end
+	local parent, icon = bar:GetParent(), bar.Icon
+	if not parent then return end
+	local inside = readable(opts.spellNameInsideCastBar, "boolean") == true
+	if which == "bar" then
+		bar:ClearAllPoints()
+		if inside or not icon then
+			bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+			bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+		else
+			bar:SetPoint("BOTTOM", icon, "TOP", 0, 0)
+			bar:SetPoint("LEFT", parent, "BOTTOMLEFT", 0, 0)
+			bar:SetPoint("RIGHT", parent, "BOTTOMRIGHT", 0, 0)
+		end
+	else
+		if icon then
+			icon:ClearAllPoints()
+			if inside then icon:SetPoint("LEFT", bar, "LEFT", 0, 0)
+			else icon:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0) end
+		end
+		if bar.Text and icon then
+			bar.Text:ClearAllPoints()
+			bar.Text:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+			local justify = bar.Text.lensJustify
+			if justify and bar.Text.SetJustifyH then bar.Text:SetJustifyH(justify) end
+		end
+	end
+end
+Cast.BlizzardAnchors = BlizzardAnchors
+
 local function KeepWidth(bar, width)
 	local had = bar.lensWidth
 	bar.lensWidth = (width and width > 0) and width or nil
@@ -148,9 +185,9 @@ local function KeepWidth(bar, width)
 	end
 	if bar.lensWidth then
 		PlaceWidth(bar)
-	elseif had and bar.ApplyStyleAndAnchoring and NamePlateSetupOptions then
+	elseif had then
 		-- Back to the full plate width.
-		pcall(bar.ApplyStyleAndAnchoring, bar, NamePlateSetupOptions)
+		pcall(BlizzardAnchors, bar, "bar")
 	end
 end
 
@@ -244,7 +281,10 @@ local function PlaceText(text)
 		else
 			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		end
-		if text.SetJustifyH then text:SetJustifyH(align) end
+		if text.SetJustifyH then
+			if text.lensJustify == nil and text.GetJustifyH then text.lensJustify = text:GetJustifyH() or false end
+			text:SetJustifyH(align)
+		end
 	end)
 	text.lensPlacing = nil
 end
@@ -312,9 +352,9 @@ local function SetLayout(bar, iconOutside, align)
 		end
 		PlaceText(text)
 	end
-	-- Back to Blizzard's layout on its next pass (style change or /reload).
-	if had and not (bar.lensIconOutside or bar.lensTextAlign) and bar.ApplyStyleAndAnchoring and NamePlateSetupOptions then
-		pcall(bar.ApplyStyleAndAnchoring, bar, NamePlateSetupOptions)
+	-- Back to Blizzard's layout.
+	if had and not (bar.lensIconOutside or bar.lensTextAlign) then
+		pcall(BlizzardAnchors, bar, "layout")
 	end
 end
 
@@ -508,39 +548,26 @@ local BITS = {
 local FALLBACK_INDEX = { SpellName = 1, SpellIcon = 2, SpellTarget = 3, HighlightImportantCasts = 4, HighlightWhenCastTarget = 5 }
 local CVAR = "nameplateCastBarDisplay"
 
--- Writing this setting makes Blizzard re-lay every cast bar from inside our code, and a bar
--- that is casting then errors on its hidden cast data ("too many errors"). So the setting
--- is only written to switch every piece on (once, usually at login) and only while no plate
--- is casting; turning a piece off or on afterwards is done on the bar itself (ShowPieces).
-local function AnyCasting()
-	for _, plate in pairs(ns.plates) do
-		local bar = CastBar(plate)
-		if bar then
-			local shown = readable(call(bar.IsShown, bar), "boolean")
-			if shown ~= false then return true end
-		end
-	end
-	return false
-end
-
+-- Writing this setting makes Blizzard re-lay every cast bar from inside our code and leaves
+-- its cached copy tainted, which breaks every cast bar until /reload. So it goes through
+-- ns.SetCVarBit, which only writes at logout or /reload. Turning a piece off or on in the
+-- meantime is done on the bar itself (ShowPieces).
 function Cast.UpdateCVars()
 	if InCombatLockdown() or not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
 	local db, s = ns.state, ns.db.cast
 	db.savedBits = db.savedBits or {}
 	local enum = Enum and Enum.NamePlateCastBarDisplay
-	for key, enumKey in pairs(BITS) do
+	for _, enumKey in pairs(BITS) do
 		local index = (enum and enum[enumKey]) or FALLBACK_INDEX[enumKey]
 		local saveKey = CVAR .. "." .. index
 		if s.enabled then
 			if db.savedBits[saveKey] == nil then
 				db.savedBits[saveKey] = readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") or false
 			end
-			if readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") ~= true and not AnyCasting() then
-				pcall(C_CVar.SetCVarBitfield, CVAR, index, true)
-			end
-		elseif db.savedBits[saveKey] ~= nil and not AnyCasting() then
-			pcall(C_CVar.SetCVarBitfield, CVAR, index, db.savedBits[saveKey])
-			db.savedBits[saveKey] = nil
+			ns.SetCVarBit(CVAR, index, true)
+		elseif db.savedBits[saveKey] ~= nil then
+			ns.SetCVarBit(CVAR, index, db.savedBits[saveKey])
+			if ns.pendingCVars[saveKey] == nil then db.savedBits[saveKey] = nil end
 		end
 	end
 end
