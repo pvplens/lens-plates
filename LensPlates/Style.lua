@@ -17,8 +17,6 @@ Style.TEXTURES = {
 	{ "lensbevel", "Lens Bevel", "Interface\\AddOns\\LensPlates\\Media\\LensBevel" },
 	{ "lensflat", "Lens Flat", "Interface\\AddOns\\LensPlates\\Media\\LensFlat" },
 	{ "blizzard", "Blizzard default" },
-	{ "flat", "Flat", "Interface\\Buttons\\WHITE8X8" },
-	{ "smooth", "Smooth", "Interface\\TargetingFrame\\UI-StatusBar" },
 	{ "raid", "Raid", "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
 }
 
@@ -26,6 +24,8 @@ function Style.TexturePath(key)
 	for _, entry in ipairs(Style.TEXTURES) do
 		if entry[1] == key then return entry[3] end
 	end
+	-- Flat and Smooth were removed in 0.3.56; anything still naming them gets Lens Edge.
+	if key == "flat" or key == "smooth" then return Style.TexturePath("lensedge") end
 	-- Textures from LibSharedMedia, when another addon provides it.
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	return LSM and LSM:Fetch("statusbar", key, true) or nil
@@ -46,6 +46,31 @@ Style.FONTS = {
 	{ "skurri", "Skurri", "Fonts\\SKURRI.TTF" },
 }
 
+-- Fonts SharedMedia lists that only make sense on Korean and Chinese clients: their Latin
+-- letters are a poor fit for names, so they're left out of the list.
+local CJK_FONTS = { ["2002.ttf"] = true, ["2002b.ttf"] = true, ["arhei.ttf"] = true, ["arkai_c.ttf"] = true,
+	["arkai_t.ttf"] = true, ["k_pagetext.ttf"] = true, ["k_damage.ttf"] = true }
+
+-- Whether a font file loads: the game's SetFont returns false for a missing or broken file
+-- (e.g. an addon that registered it was removed but SharedMedia still lists it).
+local fontProbe, fontWorks = nil, {}
+function Style.FontWorks(path)
+	if type(path) ~= "string" or path == "" then return false end
+	local key = path:lower():gsub("/", "\\")
+	if fontWorks[key] == nil then
+		local file = key:match("([^\\]+)$")
+		if key:find("^fonts\\") and CJK_FONTS[file] then
+			fontWorks[key] = false
+		else
+			fontProbe = fontProbe or (UIParent and UIParent:CreateFontString(nil, "BACKGROUND"))
+			if not fontProbe then return true end -- too early to test; ask again later
+			local ok, result = pcall(fontProbe.SetFont, fontProbe, path, 12, "")
+			fontWorks[key] = ok and result ~= false
+		end
+	end
+	return fontWorks[key]
+end
+
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
 function Style.FontPath(key)
 	if not key or key == "blizzard" then return nil end
@@ -54,7 +79,7 @@ function Style.FontPath(key)
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	local path = LSM and LSM:Fetch("font", key, true)
-	if path then return path end
+	if path and Style.FontWorks(path) then return path end
 	-- A font we ship, named the way other addons name it ("PT Sans Narrow Bold"), works
 	-- without the addon that registered it.
 	for _, entry in ipairs(Style.FONTS) do

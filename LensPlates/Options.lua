@@ -76,10 +76,24 @@ end
 
 local function Fonts()
 	local list = {}
-	for _, entry in ipairs(ns.Style.FONTS) do list[#list + 1] = { entry[1], entry[2] } end
+	-- Only fonts that load, and each font file once: SharedMedia lists the game's fonts and
+	-- ours again under other names ("Friz Quadrata TT", "PT Sans Narrow Bold").
+	local seen = {}
+	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):match("([^\\]+)$") or path end
+	for _, entry in ipairs(ns.Style.FONTS) do
+		list[#list + 1] = { entry[1], entry[2] }
+		if entry[3] then seen[key(entry[3])] = true end
+	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	if LSM then
-		for _, name in ipairs(LSM:List("font")) do list[#list + 1] = { name, name } end
+		for _, name in ipairs(LSM:List("font")) do
+			local path = LSM:Fetch("font", name, true)
+			local k = key(path)
+			if path and not seen[k] and ns.Style.FontWorks(path) then
+				seen[k] = true
+				list[#list + 1] = { name, name }
+			end
+		end
 	end
 	return list
 end

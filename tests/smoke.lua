@@ -230,7 +230,7 @@ do
   local color
   bar.SetStatusBarColor = function(self, r, g, b) color = { r, g, b } end
   bar.UpdateBarFillTexture = function(self) self:SetStatusBarTexture("atlas") self:SetStatusBarColor(1, 1, 1) end
-  ns.db.cast.height = 14; ns.db.cast.texture = "flat"; ns.db.cast.colors = true
+  ns.db.cast.height = 14; ns.db.cast.texture = "lensflat"; ns.db.cast.colors = true
   ns.db.cast.showIcon = false
   bar:Hide()
   ns.UpdateCVars()
@@ -244,7 +244,7 @@ do
   bar.barType = "uninterruptable"; bar.casting = true; bar.value = 0.6; bar.maxValue = 2
   bar:UpdateBarFillTexture()
   local u = ns.db.cast.uninterruptible
-  check(bar.barTexture == "Interface\\Buttons\\WHITE8X8" and color[1] == u.r and color[3] == u.b, "uninterruptible cast gets its colour and texture")
+  check(bar.barTexture == "Interface\\AddOns\\LensPlates\\Media\\LensFlat" and color[1] == u.r and color[3] == u.b, "uninterruptible cast gets its colour and texture")
   bar.barType = "channel"; bar:UpdateBarFillTexture()
   check(color[2] == ns.db.cast.channel.g, "channel colour")
   bar.lensTimer:Show(); bar.hooked(bar)
@@ -422,9 +422,9 @@ do
   local _, b2 = ns.Profiles.PresetProfile("blitz")
   check(b2.target.arrowColor.r > 0.8, "editing a preset profile's colour leaves the preset alone")
   -- Match BG Lens: its active profile's bar texture and font are used, and followed live.
-  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "flat", font = "PT Sans Narrow Bold" } } } }
+  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "lensflat", font = "PT Sans Narrow Bold" } } } }
   ns.db.style.matchBGLens = true
-  check(ns.Style.BarTextureKey() == "flat" and ns.Style.FontKey() == "ptsans", "match BG Lens uses its bar and font")
+  check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "ptsans", "match BG Lens uses its bar and font")
   LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
   check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
   ns.db.style.matchBGLens = false
@@ -711,7 +711,7 @@ for _, tab in ipairs(ns.Options.TABS) do
   page.OnDefault()
   page:Hide(); page.scripts.OnHide(page)
 end
-ns.db.cast.texture = "flat"; ns.db.cast.colors = true
+ns.db.cast.texture = "lensflat"; ns.db.cast.colors = true
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("target.borderColor.r", 1)
