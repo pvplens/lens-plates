@@ -305,7 +305,12 @@ Options.TABS = {
 			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
 			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
-			{ note = "The font is set on the Names tab." },
+			{ header = "Your team" },
+			{ "arena.allies", "Numbers on your team", "Party numbers (1, 2) on your teammates' plates, placed on their own, since they are often names only with no health bar." },
+			{ "arena.allyMode", "Position", nil, choices = ARENA_MODES },
+			{ "arena.allyX", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
+			{ "arena.allyY", "Vertical offset", nil, min = -30, max = 30, step = 1 },
+			{ note = "Size and class colour are shared with enemy numbers. The font is set on the Names tab." },
 		},
 	},
 	{
@@ -836,6 +841,15 @@ local pages = {}   -- tab key -> page frame
 local active       -- the page being shown
 local category     -- Blizzard Settings category for the main page
 
+
+-- Which settings page is on screen (nil when none). Test mode uses it: the Battlegrounds
+-- page brings back the sample flag and orb carriers that an arena setup leaves out.
+local function SetPreviewTab(key)
+	if ns.previewTab == key then return end
+	ns.previewTab = key
+	if ns.testMode and ns.RefreshAll then pcall(ns.RefreshAll) end
+end
+
 local function BuildCanvas(tab, isMain)
 	local f = CreateFrame("Frame")
 	f:Hide()
@@ -853,7 +867,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -888,10 +902,14 @@ local function BuildCanvas(tab, isMain)
 		active = self
 		self.test:SetChecked(ns.testMode and true or false)
 		pcall(function() ns.state.optionsTab = tab.key end)
+		SetPreviewTab(tab.key)
 		Options.RefreshControls()
 		Options.UpdatePreview()
 	end)
-	f:SetScript("OnHide", function(self) if active == self then active = nil end end)
+	f:SetScript("OnHide", function(self)
+		if active == self then active = nil end
+		if ns.previewTab == tab.key then SetPreviewTab(nil) end
+	end)
 	-- Blizzard's Settings panel calls these on its own buttons.
 	f.OnCommit = function() end
 	f.OnRefresh = function() Options.RefreshControls() Options.UpdatePreview() end
@@ -1313,20 +1331,23 @@ local function DrawPlate(p, sample, tabKey)
 	end
 	p.name:Show()
 
-	-- Arena number on the enemy.
+	-- Arena number on the enemy, party number on the ally (with its own position).
 	local a = db.arena
 	p.number:Hide()
-	if not sample.friendly and not isTotem and a.enabled and (tabKey == "arena" or tabKey == "names") then
+	local wantNumber = sample.friendly and a.allies or (not sample.friendly and not isTotem)
+	if wantNumber and a.enabled and (tabKey == "arena" or tabKey == "names") then
+		local mode, nx, ny = a.mode, a.x, a.y
+		if sample.friendly then mode, nx, ny = a.allyMode, a.allyX or 0, a.allyY or 0 end
 		p.number:SetFont(font, a.size, "OUTLINE")
 		p.number:SetText("1")
 		local cc = a.colorByClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
 		if cc then p.number:SetTextColor(cc.r, cc.g, cc.b) else p.number:SetTextColor(1, 0.82, 0) end
 		p.number:ClearAllPoints()
-		if a.mode == "replace" then
+		if mode == "replace" then
 			p.name:Hide()
-			p.number:SetPoint("BOTTOM", p.bar, "TOP", a.x, a.y + 2)
+			p.number:SetPoint("BOTTOM", p.bar, "TOP", nx, ny + 2)
 		else
-			p.number:SetPoint("RIGHT", p.name, "LEFT", a.x - 2, a.y)
+			p.number:SetPoint("RIGHT", p.name, "LEFT", nx - 2, ny)
 		end
 		p.number:Show()
 	end
@@ -1373,6 +1394,7 @@ local function LiveShowTab(key)
 	live.tab = tab
 	if live.pick.GenerateMenu then live.pick:GenerateMenu() end
 	pcall(function() ns.state.optionsTab = tab.key end)
+	if live:IsShown() then SetPreviewTab(tab.key) end
 	Options.RefreshControls()
 end
 
@@ -1451,8 +1473,10 @@ local function BuildLive()
 
 	f:SetScript("OnShow", function(self)
 		self.test:SetChecked(ns.testMode and true or false)
+		SetPreviewTab(live and live.tab and live.tab.key)
 		Options.RefreshControls()
 	end)
+	f:SetScript("OnHide", function() SetPreviewTab(nil) end)
 	f:Hide()
 	live = f
 	return f

@@ -346,38 +346,56 @@ end
 local function ShowArenaNumber(h, plate, info)
 	local s = ns.db.arena
 	local name = plate.UnitFrame and plate.UnitFrame.name
-	if not (s.enabled and info.arenaIndex and (ns.context == "arena" or ns.testMode)) then
+	-- Enemies show their arena1-3 number; your team shows its party number, with a position
+	-- of its own (their plates are often names only, with no health bar to sit beside).
+	local ally = info.isFriend and not info.isEnemy
+	local index
+	if ally then
+		index = s.allies and (info.partyIndex or (info.sampleArena and info.arenaIndex)) or nil
+	else
+		index = info.arenaIndex
+	end
+	if not (s.enabled and index and (ns.context == "arena" or ns.testMode)) then
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
 		h.number:Hide()
 		return
 	end
+	local mode = ally and s.allyMode or s.mode
+	local x, y = s.x, s.y
+	if ally then x, y = s.allyX or 0, s.allyY or 0 end
 	local style = ns.db.style
 	local font = (style.enabled and ns.Style.FontPath(ns.Style.FontKey())) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	h.number:SetFont(font, s.size, ns.FontFlags("OUTLINE"))
 	ns.Style.SetShadow(h.number, style.enabled and style.shadow)
-	h.number:SetText(tostring(info.arenaIndex))
+	h.number:SetText(tostring(index))
 	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 	if color then h.number:SetTextColor(color.r, color.g, color.b) else h.number:SetTextColor(1, 0.82, 0) end
 	h.number:ClearAllPoints()
-	if s.mode == "replace" and name then
+	if mode == "replace" and name then
 		name:SetAlpha(0)
 		h.hidName = true
-		h.number:SetPoint("CENTER", name, "CENTER", s.x, s.y)
+		h.number:SetPoint("CENTER", name, "CENTER", x, y)
 	else
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
 		-- Next to the name when it sits above the bar (its box is then as wide as the text);
 		-- a name inside the bar spans the whole bar, so the number goes left of the bar.
 		local bar = plate.UnitFrame and (plate.UnitFrame.HealthBarsContainer or ns.HealthBar(plate))
-		if name and name.lensPlace then
-			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
-		elseif bar and ns.Readable(ns.Call(bar.IsVisible, bar), "boolean") ~= false then
-			h.number:SetPoint("RIGHT", bar, "LEFT", s.x - 4, s.y)
+		-- A names-only teammate's name box can be far wider than the text, so measure the
+		-- text and sit just left of it (names are centred on their plate).
+		local barShown = bar and ns.Readable(ns.Call(bar.IsVisible, bar), "boolean") ~= false
+		local textWidth = ally and not barShown and name and ns.Readable(ns.Call(name.GetStringWidth, name), "number")
+		if textWidth and textWidth > 0 and ns.Readable(ns.Call(name.IsVisible, name), "boolean") ~= false then
+			h.number:SetPoint("RIGHT", name, "CENTER", -textWidth / 2 + x - 2, y)
+		elseif name and name.lensPlace then
+			h.number:SetPoint("RIGHT", name, "LEFT", x - 2, y)
+		elseif barShown then
+			h.number:SetPoint("RIGHT", bar, "LEFT", x - 4, y)
 		elseif name then
-			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
+			h.number:SetPoint("RIGHT", name, "LEFT", x - 2, y)
 		else
-			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
+			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x, y)
 		end
 	end
 	h.number:Show()
@@ -397,7 +415,7 @@ local function ApplyTestData(unit, info)
 		info.arenaIndex = (n - 1) % 3 + 1
 		info.sampleArena = true
 	end
-	if info.carrier == nil and n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 end
+	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then info.carrier = (n % 8 == 0) and 7 or 0 end
 end
 
 -------------------------------------------------------------------------------

@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.65"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.66"
 
 local issecret = issecretvalue or function() return false end
 
@@ -95,6 +95,17 @@ function ns.ShowsHere(where)
 	return match[ns.context or ns.Context()] == true
 end
 
+-- Test mode previews one kind of match. Flag and orb carriers belong to battlegrounds, so
+-- their samples show in a battleground or Blitz, on the Battlegrounds settings page, or when
+-- arena numbers are off. An arena setup (arena numbers on) previews arena numbers only.
+function ns.TestShowsCarriers()
+	local where = ns.context
+	if where == "bg" or where == "blitz" then return true end
+	if where == "arena" then return false end
+	if ns.previewTab == "bgs" then return true end
+	return not (ns.db and ns.db.arena and ns.db.arena.enabled)
+end
+
 -------------------------------------------------------------------------------
 -- Settings. Every feature can be switched off and customised.
 
@@ -135,6 +146,9 @@ ns.defaults = {
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
+		-- Your team's plates often have no health bar (names only), so their numbers have
+		-- their own position.
+		allies = true, allyMode = "prefix", allyX = 0, allyY = 0,
 	},
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
@@ -742,7 +756,7 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "carrier", "testEnemy" }
+	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy" }
 local function Signature(info)
 	local parts = {}
 	for i, field in ipairs(SIG_FIELDS) do
