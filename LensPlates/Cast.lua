@@ -359,6 +359,66 @@ local function SetLayout(bar, iconOutside, align)
 end
 
 -------------------------------------------------------------------------------
+-- Edge marker: Blizzard's pip at the moving end of the bar, stretched to the bar's full height
+-- (as BBP does), optionally with a soft glow behind it. Blizzard moves the pip as the cast runs
+-- and sizes it on each layout pass; our size is put back after.
+
+local GLOW = "Interface\\CastingBar\\UI-CastingBar-Spark" -- Blizzard's classic spark, a soft glow
+
+local function SparkHeight(bar)
+	return bar.lensHeight or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 12
+end
+
+local function SizeSpark(spark)
+	local bar = spark.lensBar
+	if not bar or not bar.lensSpark or spark.lensSizing then return end
+	spark.lensSizing = true
+	local h = SparkHeight(bar)
+	pcall(spark.SetSize, spark, 4, h)
+	if bar.lensGlow then bar.lensGlow:SetSize(28, h * 2.2) end
+	spark.lensSizing = nil
+end
+
+local function SyncGlow(spark)
+	local bar = spark.lensBar
+	local glow = bar and bar.lensGlow
+	if not glow then return end
+	glow:SetShown(bar.lensSpark == "glow" and readable(call(spark.IsShown, spark), "boolean") == true)
+end
+
+local function SetSpark(bar, mode)
+	local spark = bar.Spark
+	if not spark then return end
+	local had = bar.lensSpark
+	bar.lensSpark = (mode == "pip" or mode == "glow") and mode or nil
+	spark.lensBar = bar
+	if bar.lensSpark and not spark.lensSparkHooked then
+		spark.lensSparkHooked = true
+		hooksecurefunc(spark, "SetSize", SizeSpark)
+		hooksecurefunc(spark, "SetHeight", SizeSpark)
+		hooksecurefunc(spark, "Show", SyncGlow)
+		hooksecurefunc(spark, "Hide", SyncGlow)
+		hooksecurefunc(spark, "SetShown", SyncGlow)
+	end
+	if bar.lensSpark == "glow" and not bar.lensGlow then
+		local glow = bar:CreateTexture(nil, "OVERLAY")
+		glow:SetTexture(GLOW)
+		glow:SetBlendMode("ADD")
+		glow:SetPoint("CENTER", spark, "CENTER", 0, 0)
+		bar.lensGlow = glow
+	end
+	if bar.lensSpark then
+		SizeSpark(spark)
+	elseif had then
+		-- Blizzard's size: 4 wide, the bar's height plus a little.
+		local h = (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 8
+		pcall(spark.SetSize, spark, 4, h + (CAST_BAR_SPARK_EXTRA_HEIGHT or 4))
+	end
+	SyncGlow(spark)
+end
+Cast.SetSpark = SetSpark
+
+-------------------------------------------------------------------------------
 -- Time left. Blizzard keeps the cast's elapsed time and length as plain numbers on the bar.
 
 local function UpdateTimer(bar)
@@ -404,6 +464,10 @@ local SAMPLE_LENGTH = 2.5
 local function SampleTick(sample, elapsed)
 	sample.t = ((sample.t or 0) + elapsed) % SAMPLE_LENGTH
 	sample:SetValue(sample.t)
+	if sample.spark:IsShown() then
+		sample.spark:ClearAllPoints()
+		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * sample.t / SAMPLE_LENGTH, 0)
+	end
 	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - sample.t)) end
 	local real = sample.realBar
 	sample:SetAlpha((real and real:IsShown()) and 0 or 1)
@@ -430,6 +494,12 @@ local function DrawSample(plate, bar, on)
 		sample.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		sample.text = sample:CreateFontString(nil, "OVERLAY")
 		sample.timer = sample:CreateFontString(nil, "OVERLAY")
+		sample.glow = sample:CreateTexture(nil, "OVERLAY")
+		sample.glow:SetTexture(GLOW)
+		sample.glow:SetBlendMode("ADD")
+		sample.spark = sample:CreateTexture(nil, "OVERLAY", nil, 1)
+		sample.spark:SetAtlas("ui-castingbar-pip")
+		sample.glow:SetPoint("CENTER", sample.spark, "CENTER", 0, 0)
 		sample:SetScript("OnUpdate", SampleTick)
 		plate.lensCastSample = sample
 	end
@@ -465,6 +535,10 @@ local function DrawSample(plate, bar, on)
 	sample.timer:ClearAllPoints()
 	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
 	sample.timer:SetShown(s.timer and true or false)
+	sample.spark:SetSize(4, (s.spark == "pip" or s.spark == "glow") and height or math.min(height, 12))
+	sample.spark:Show()
+	sample.glow:SetSize(28, height * 2.2)
+	sample.glow:SetShown(s.spark == "glow")
 	sample:Show()
 end
 
@@ -498,6 +572,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
 	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
 	pcall(SetTargetPlace, bar, s.targetPlace)
+	pcall(SetSpark, bar, s.spark)
 
 	bar.lensOn = true
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
@@ -527,6 +602,7 @@ function Cast.Clear(plate)
 	pcall(SetTimer, bar, false)
 	pcall(SetLayout, bar, false, nil)
 	pcall(SetTargetPlace, bar, nil)
+	pcall(SetSpark, bar, nil)
 	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont

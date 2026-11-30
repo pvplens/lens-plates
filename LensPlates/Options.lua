@@ -20,6 +20,7 @@ local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE
 local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class where known" }, { "white", "White" } }
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
+local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "blizzard", "Blizzard's" }, { "CENTER", "Centred" }, { "LEFT", "Left" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
@@ -203,6 +204,7 @@ Options.TABS = {
 			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
 			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
+			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
 			{ header = "Highlights" },
 			{ note = "Blizzard's own markers for casts that matter." },
 			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },

@@ -270,6 +270,22 @@ do
   check(picked and picked.r == ns.db.cast.uninterruptible.r and picked.g == ns.db.cast.uninterruptible.g, "hidden cast you can't kick: grey")
   UnitCastingInfo = realCI
   bar.barType = nil
+  -- Edge marker: Blizzard's pip as tall as the bar, kept after Blizzard sizes it; glow follows it.
+  bar.Spark = bar:CreateTexture()
+  ns.db.cast.height = 20; ns.db.cast.spark = "pip"; ns.RefreshAll()
+  check(bar.Spark.h == 20, "edge marker as tall as the bar")
+  bar.Spark:SetSize(4, 12) -- Blizzard's layout pass
+  check(bar.Spark.h == 20 and not bar.lensGlow, "edge marker keeps its height after Blizzard's layout")
+  ns.db.cast.spark = "glow"; ns.RefreshAll()
+  bar.Spark:Show()
+  check(bar.lensGlow and bar.lensGlow.shown and bar.lensGlow.blend == "ADD", "glow shown with the marker")
+  bar.Spark:Hide()
+  check(not bar.lensGlow.shown, "glow hides with the marker")
+  ns.db.cast.spark = "blizzard"; ns.RefreshAll()
+  check(bar.Spark.h ~= 20 and not bar.lensGlow.shown, "Blizzard's small pip back")
+  bar.Spark:SetSize(4, 12)
+  check(bar.Spark.h == 12, "Blizzard sizes its pip again once the option is off")
+  ns.db.cast.spark = "pip"; ns.db.cast.height = 14; ns.RefreshAll()
   -- Width and layout back to Blizzard's without running Blizzard's layout code from ours.
   NamePlateSetupOptions = { useClassicCastBar = false, spellNameInsideCastBar = true }
   local blizzCalled
