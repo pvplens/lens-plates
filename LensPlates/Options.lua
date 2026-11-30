@@ -228,7 +228,7 @@ Options.TABS = {
 			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
 			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
-			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
+			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
 			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
 			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },

@@ -365,7 +365,13 @@ end
 Cast.ShowPieces = ShowPieces
 
 local function KeepIconSize(icon, size)
+	local had = icon.lensSize
 	icon.lensSize = (size and size > 0) and size or nil
+	-- Back to Blizzard's size (its values go straight in, hidden or not).
+	if had and not icon.lensSize and NamePlateSetupOptions then
+		local w, h = NamePlateSetupOptions.castIconWidth, NamePlateSetupOptions.castIconHeight
+		if w and h then pcall(icon.SetSize, icon, w, h) end
+	end
 	if not icon.lensSizeHooked then
 		icon.lensSizeHooked = true
 		hooksecurefunc(icon, "SetSize", function(self)
@@ -705,7 +711,7 @@ local function DrawSample(plate, bar, on)
 		local c = Cast.DEFAULT_COLORS.interruptible
 		sample:SetStatusBarColor(c.r, c.g, c.b)
 	end
-	local iconSize = (s.iconSize or 0) > 0 and s.iconSize
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or bar.lensHeight
 		or (bar.Icon and readable(call(bar.Icon.GetWidth, bar.Icon), "number")) or height
 	if iconSize <= 0 then iconSize = height end
 	sample.icon:SetSize(iconSize, iconSize)
@@ -782,7 +788,10 @@ function Cast.Apply(plate, unit, info)
 	if not ok then ns.LogError("Cast height", err) end
 	ok, err = pcall(KeepWidth, bar, width)
 	if not ok then ns.LogError("Cast width", err) end
-	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
+	-- Icon size 0 = as tall as the bar when the bar has its own height (Blizzard's icon is
+	-- sized for Blizzard's bar), otherwise Blizzard's.
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or ((height or 0) > 0 and height) or 0
+	if bar.Icon then pcall(KeepIconSize, bar.Icon, iconSize) end
 	pcall(ShowPieces, bar, s)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)

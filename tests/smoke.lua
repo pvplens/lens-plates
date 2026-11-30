@@ -1018,5 +1018,22 @@ do
   NamePlateSetupOptions = oldOpts
 end
 
+-- 0.3.69: icon size 0 follows the bar height, on real bars and the test-mode sample alike.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local bar = plate.UnitFrame.CastBarsContainer.castBar
+  bar.Icon = bar.Icon or bar:CreateTexture()
+  local oS, oH = c.iconSize, c.height
+  c.iconSize, c.height = 0, 24
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Icon.w == 24 and bar.Icon.h == 24, "icon size 0 matches a custom bar height")
+  c.iconSize = 16
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Icon.w == 16, "icon size setting wins")
+  c.iconSize, c.height = oS, oH
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails
