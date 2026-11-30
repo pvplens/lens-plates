@@ -937,6 +937,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				-- 0.3.50: role styles are now gold ring (default), dark disc and symbol only; the
 				-- "classic" look (healer cross on a disc) and 0.3.47's "clean" move to the gold ring.
 				if type(ic) == "table" and (ic.roleStyle == "classic" or ic.roleStyle == "clean") then ic.roleStyle = "ring" end
+				-- 0.3.56: the old Flat and Smooth bars are gone; bars move to Lens Edge, cast bars to Lens Soft.
+				if type(st) == "table" and (st.texture == "flat" or st.texture == "smooth") then st.texture = "lensedge" end
+				local cb = type(profile) == "table" and profile.cast
+				if type(cb) == "table" and (cb.texture == "flat" or cb.texture == "smooth") then cb.texture = "lenssoft" end
 				-- 0.3.36: the arrow above the bar covered the name; it now sits on the bar.
 				local tg = type(profile) == "table" and profile.target
 				if type(tg) == "table" and tg.arrowPlace == "above" then tg.arrowPlace = "center" end
