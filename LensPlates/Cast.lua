@@ -505,40 +505,80 @@ local function DrawSample(plate, bar, on)
 	end
 	sample.realBar = bar
 	sample:SetFrameLevel((anchor:GetFrameLevel() or 0) + 3)
-	local height = (s.height or 0) > 0 and s.height
+	-- Use the same resolved dimensions as the live bar. An idle Blizzard
+	-- cast container can be collapsed, so retain the health-bar anchor.
+	local height = bar.lensHeight
 		or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 10
+	local width = bar.lensWidth
 	sample:ClearAllPoints()
-	sample:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
-	sample:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
+	if width then
+		sample:SetPoint("TOPLEFT", anchor, "BOTTOM", -width / 2, -3)
+		sample:SetPoint("TOPRIGHT", anchor, "BOTTOM", width / 2, -3)
+	else
+		sample:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
+		sample:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
+	end
 	sample:SetHeight(height)
-	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or "Interface\\TargetingFrame\\UI-StatusBar"
-	sample:SetStatusBarTexture(path)
-	local c = Colors().interruptible
-	sample:SetStatusBarColor(c.r, c.g, c.b)
-	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or height
+	-- Run the same fill painter on an independent, non-secret sample.
+	-- Never simulate a cast by changing Blizzard's protected bar state.
+	sample.lensOn, sample.barType = true, "standard"
+	if s.colors or (s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture)) then
+		Paint(sample)
+	else
+		-- Native artwork is state-specific; use a neutral fallback rather
+		-- than copying a potentially stale live fill.
+		sample:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+		local c = Cast.DEFAULT_COLORS.interruptible
+		sample:SetStatusBarColor(c.r, c.g, c.b)
+	end
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize
+		or (bar.Icon and readable(call(bar.Icon.GetWidth, bar.Icon), "number")) or height
+	if iconSize <= 0 then iconSize = height end
 	sample.icon:SetSize(iconSize, iconSize)
 	sample.icon:ClearAllPoints()
-	if s.iconOutside then sample.icon:SetPoint("RIGHT", sample, "LEFT", -2, 0)
-	else sample.icon:SetPoint("LEFT", sample, "LEFT", 0, 0) end
-	sample.icon:SetShown(s.showIcon and true or false)
-	local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
-	sample.text:SetFont(face, (s.textSize or 0) > 0 and s.textSize or 9, ns.FontFlags("OUTLINE"))
+	sample.icon:SetPoint("LEFT", sample, "LEFT", 0, 0)
 	sample.text:ClearAllPoints()
-	if s.textAlign == "LEFT" then
-		sample.text:SetPoint("LEFT", sample, "LEFT", (s.iconOutside or not s.showIcon) and 3 or iconSize + 3, 0)
-	else
-		sample.text:SetPoint("CENTER", sample, "CENTER", 0, 0)
+	sample.text:SetPoint("LEFT", sample.icon, "RIGHT", 2, 0)
+	-- Share the live helpers for the same alignment and icon placement.
+	sample.Icon, sample.Text = sample.icon, sample.text
+	sample.lensIconOutside = s.iconOutside
+	sample.lensTextAlign = s.textAlign
+	sample.icon.lensBar, sample.text.lensBar = sample, sample
+	PlaceIcon(sample.icon)
+	PlaceText(sample.text)
+	local function CopyFont(dest, source, fallback)
+		local face, size, flags
+		if source then face, size, flags = call(source.GetFont, source) end
+		dest:SetFont(readable(face, "string") or ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT,
+			readable(size, "number") or fallback, readable(flags, "string") or ns.FontFlags("OUTLINE"))
 	end
+	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
 	sample.text:SetText("Shadow Bolt")
 	sample.text:SetShown(s.showName and true or false)
-	sample.timer:SetFont(face, s.timerSize or 10, ns.FontFlags("OUTLINE"))
+	sample.icon:SetShown(s.showIcon and true or false)
+	CopyFont(sample.timer, bar.lensTimer, s.timerSize or 10)
 	sample.timer:ClearAllPoints()
 	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
+	sample.timer:SetJustifyH("RIGHT")
 	sample.timer:SetShown(s.timer and true or false)
-	sample.spark:SetSize(4, (s.spark == "pip" or s.spark == "glow") and height or math.min(height, 12))
+	if not sample.target then sample.target = sample:CreateFontString(nil, "OVERLAY") end
+	sample.CastTargetNameText = sample.target
+	CopyFont(sample.target, bar.CastTargetNameText, (s.textSize or 0) > 0 and s.textSize or 10)
+	sample.target:SetText("Target")
+	sample.target:ClearAllPoints()
+	sample.target:SetPoint("LEFT", sample.text, "RIGHT", 2, 0)
+	sample.target:SetPoint("RIGHT", sample, "RIGHT", -4, 0)
+	sample.lensTargetPlace = (s.targetPlace == "left" or s.targetPlace == "right") and s.targetPlace or nil
+	sample.target.lensBar = sample
+	PlaceTarget(sample.target)
+	sample.target:SetShown(s.showTarget and true or false)
+	sample.spark:SetSize(4, (s.spark == "pip" or s.spark == "glow") and height
+		or height + (CAST_BAR_SPARK_EXTRA_HEIGHT or 4))
 	sample.spark:Show()
 	sample.glow:SetSize(28, height * 2.2)
 	sample.glow:SetShown(s.spark == "glow")
+	-- Hide immediately when a live cast is present, not just on the next tick.
+	sample:SetAlpha(bar:IsShown() and 0 or 1)
 	sample:Show()
 end
 
