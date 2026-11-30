@@ -1,0 +1,14 @@
+# Smoke test: loads LensPlates in TOC order on a fake WoW API (needs: pip install lupa).
+import os, sys
+import lupa.lua51 as lupa
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+L = lupa.LuaRuntime()
+L.execute(open(os.path.join(root, "tests", "stub_wow.lua")).read())
+toc = open(os.path.join(root, "LensPlates", "LensPlates.toc")).read().splitlines()
+files = [l.strip() for l in toc if l.strip().endswith(".lua")]
+ns = L.eval("{}")
+for f in files:
+    chunk = L.eval("function(src, name) return assert(loadstring(src, name)) end")(open(os.path.join(root, "LensPlates", f)).read(), f)
+    chunk("LensPlates", ns)
+smoke = L.eval("function(src) return assert(loadstring(src, 'smoke')) end")(open(os.path.join(root, "tests", "smoke.lua")).read())
+sys.exit(1 if smoke(ns) else 0)

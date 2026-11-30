@@ -1,0 +1,785 @@
+-- Lens Plates cast bars.
+-- Blizzard's own nameplate cast bar is kept and restyled: show/hide per side, height,
+-- texture and colours, icon and text sizes, a time-left counter, and Blizzard's own
+-- cast bar display switches (spell name, icon, target, highlights).
+--
+-- Midnight can hide whether an enemy's cast is interruptible (the bar type is a secret
+-- value). Then the colour is set from Blizzard's own interruptible flag with
+-- SetVertexColorFromBoolean, which never reads it; without that API Blizzard's bar is kept.
+
+local _, ns = ...
+local readable, call = ns.Readable, ns.Call
+
+local Cast = { name = "Cast" }
+ns.Cast = Cast
+
+-- Used with a custom texture when "Own colours" is off: close to Blizzard's art.
+Cast.DEFAULT_COLORS = {
+	interruptible = { r = 0.2, g = 0.75, b = 0.25 },
+	uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
+	channel = { r = 0.2, g = 0.75, b = 0.25 },
+	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
+	noKick = { r = 0.55, g = 0.55, b = 0.55 },
+}
+
+local function Colors()
+	local s = ns.db.cast
+	if s.colors then return s end
+	return Cast.DEFAULT_COLORS
+end
+
+local function CastBar(plate)
+	local uf = plate.UnitFrame
+	return uf and uf.CastBarsContainer and uf.CastBarsContainer.castBar
+end
+
+-------------------------------------------------------------------------------
+-- Your kick: which interrupt you have and whether it is ready. While it isn't (on cooldown,
+-- or you have none), casts you could otherwise kick on enemies get the "Kick not ready"
+-- colour. Same spells and method as BBP: the cooldown is read as plain numbers where the game
+-- allows, otherwise through a Cooldown frame fed the game's duration object (never read).
+
+local KICKS = { -- best first
+	1766, 2139, 6552, 47528, 57994, 96231, 106839, 116705, 147362, 187707, 183752, 351338, -- class kicks
+	19647, 119910, 132409, 115781, 171138, 212619, 89766, -- warlock and pet
+	78675, 97547, 15487, -- Solar Beam, Silence
+}
+
+local kick, kickReady
+local kickCD = CreateFrame("Frame")
+kickCD.cooldown = CreateFrame("Cooldown", nil, kickCD, "CooldownFrameTemplate")
+
+local function Known(id)
+	local known = IsSpellKnownOrOverridesKnown or IsPlayerSpell
+	if not known then return false end
+	if readable(call(known, id), "boolean") then return true end
+	return UnitExists and UnitExists("pet") and readable(call(known, id, true), "boolean") == true
+end
+
+function Cast.FindKick()
+	kick = nil
+	for _, id in ipairs(KICKS) do
+		if Known(id) then kick = id break end
+	end
+	return kick
+end
+
+local function Repaint()
+	for _, plate in pairs(ns.plates or {}) do
+		local bar = CastBar(plate)
+		if bar and bar.lensOn and (bar.casting or bar.channeling) then Cast.Paint(bar) end
+	end
+end
+
+local recheck
+function Cast.UpdateKick()
+	local was = kickReady
+	if not kick then
+		kickReady = false
+	else
+		local ready
+		local info = C_Spell and C_Spell.GetSpellCooldown and call(C_Spell.GetSpellCooldown, kick)
+		local start = info and readable(info.startTime, "number")
+		local duration = info and readable(info.duration, "number")
+		if start and duration then
+			local gcd = readable(info.isOnGCD, "boolean") == true
+			local left = start + duration - GetTime()
+			ready = duration == 0 or gcd or left <= 0
+			if not ready and C_Timer and not recheck then
+				recheck = true
+				C_Timer.After(left + 0.05, function() recheck = nil Cast.UpdateKick() end)
+			end
+		elseif C_Spell and C_Spell.GetSpellCooldownDuration and kickCD.cooldown.SetCooldownFromDurationObject then
+			-- Hidden numbers: the Cooldown frame shows while the kick is on cooldown (GCD ignored).
+			local d = call(C_Spell.GetSpellCooldownDuration, kick, true)
+			if d then pcall(kickCD.cooldown.SetCooldownFromDurationObject, kickCD.cooldown, d) end
+			ready = readable(call(kickCD.cooldown.IsShown, kickCD.cooldown), "boolean") ~= true
+		else
+			ready = true
+		end
+		kickReady = ready
+	end
+	if was ~= kickReady then Repaint() end
+	return kickReady
+end
+
+kickCD.cooldown:HookScript("OnCooldownDone", function() Cast.UpdateKick() end)
+kickCD:RegisterEvent("PLAYER_ENTERING_WORLD")
+kickCD:RegisterEvent("SPELLS_CHANGED")
+kickCD:RegisterEvent("PLAYER_TALENT_UPDATE")
+kickCD:RegisterEvent("TRAIT_CONFIG_UPDATED")
+kickCD:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+kickCD:RegisterUnitEvent("UNIT_PET", "player")
+kickCD:SetScript("OnEvent", function(_, event)
+	if not (ns.db and ns.db.cast.kickCheck) then return end
+	if event ~= "SPELL_UPDATE_COOLDOWN" then Cast.FindKick() end
+	Cast.UpdateKick()
+end)
+
+-- The colour for a cast you could kick: "Kick not ready" while your kick is down, on enemies.
+local function KickColor(bar, yes)
+	local s = ns.db.cast
+	if not s.kickCheck or kickReady ~= false or not bar.unit then return yes end
+	if readable(call(UnitCanAttack, "player", bar.unit), "boolean") ~= true then return yes end
+	return s.noKick or Cast.DEFAULT_COLORS.noKick
+end
+
+-------------------------------------------------------------------------------
+-- Fill texture and colour, after each time Blizzard sets its own.
+
+local KIND = {
+	uninterruptable = "uninterruptible", interrupted = "interrupted", channel = "channel",
+	standard = "interruptible", applyingcrafting = "interruptible", applyingtalents = "interruptible",
+}
+
+local function Paint(bar)
+	if not bar.lensOn then return end
+	local s = ns.db.cast
+	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or nil
+	if not path and not s.colors then return end
+	-- Blizzard's cast art is already coloured; own colours need a plain texture under them.
+	path = path or "Interface\\TargetingFrame\\UI-StatusBar"
+	local colors = Colors()
+	local raw = bar.barType
+	local hidden = issecretvalue and issecretvalue(raw)
+	local barType = not hidden and (readable(raw, "string") or "standard") or nil
+	if barType then
+		local kind = KIND[barType]
+		if not kind then return end -- empowered casts draw their own stages
+		if path then bar:SetStatusBarTexture(path) end
+		local c = colors[kind]
+		if kind == "interruptible" or kind == "channel" then c = KickColor(bar, c) end
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		return
+	end
+	-- Hidden bar type: the colour comes from the game's own "can't be interrupted" flag,
+	-- handed straight to SetVertexColorFromBoolean, which never reads it. The flag is taken
+	-- from the cast itself (UnitCastingInfo / UnitChannelInfo), so every hidden cast gets our
+	-- texture and colours instead of falling back to Blizzard's art.
+	local i, u = colors.interruptible, colors.uninterruptible
+	local probe = bar:GetStatusBarTexture()
+	if probe and probe.SetVertexColorFromBoolean and CreateColor and bar.unit then
+		pcall(function()
+			local notInterruptible = select(8, UnitCastingInfo(bar.unit))
+			local channel = false
+			if type(notInterruptible) == "nil" then
+				notInterruptible = select(7, UnitChannelInfo(bar.unit))
+				channel = true
+			end
+			if type(notInterruptible) == "nil" then return end
+			local yes = KickColor(bar, channel and colors.channel or i)
+			if path then bar:SetStatusBarTexture(path) end
+			local fill = bar:GetStatusBarTexture()
+			bar:SetStatusBarColor(1, 1, 1)
+			fill:SetVertexColorFromBoolean(notInterruptible,
+				CreateColor(u.r, u.g, u.b, 1), CreateColor(yes.r, yes.g, yes.b, 1))
+		end)
+	end
+	-- Without that API Blizzard's art stays: it shows interruptible or not correctly.
+end
+Cast.Paint = Paint
+
+-------------------------------------------------------------------------------
+-- Sizes Blizzard sets on each layout pass; ours are put back after.
+
+local function KeepHeight(bar, height)
+	local had = bar.lensHeight
+	bar.lensHeight = (height and height > 0) and height or nil
+	-- Back to Blizzard's height without a /reload.
+	if had and not bar.lensHeight then
+		local blizz = NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
+		if blizz then bar:SetHeight(blizz) end
+	end
+	if not bar.lensHeightHooked then
+		bar.lensHeightHooked = true
+		hooksecurefunc(bar, "SetHeight", function(self)
+			if self.lensHeight and not self.lensSizing then
+				self.lensSizing = true
+				self:SetHeight(self.lensHeight)
+				self.lensSizing = nil
+			end
+		end)
+	end
+	if bar.lensHeight then
+		bar.lensSizing = true
+		bar:SetHeight(bar.lensHeight)
+		bar.lensSizing = nil
+	end
+end
+
+-- Width: Blizzard stretches the cast bar across the whole plate. With a width set, the bar
+-- is centred on the plate at that width instead, re-applied after each Blizzard layout pass.
+-- It is anchored the way Blizzard anchors it (to the plate, or on top of the spell icon when
+-- the spell name sits under the bar), so no anchor points the other way.
+local function PlaceWidth(bar)
+	local w = bar.lensWidth
+	if not w or bar.lensWidthPlacing then return end
+	local parent = bar:GetParent()
+	if not parent then return end
+	bar.lensWidthPlacing = true
+	pcall(function()
+		local opts = NamePlateSetupOptions
+		local inside = not opts or readable(opts.spellNameInsideCastBar, "boolean") ~= false
+		bar:ClearAllPoints()
+		if inside or not bar.Icon then
+			bar:SetPoint("TOPLEFT", parent, "TOP", -w / 2, 0)
+			bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOM", w / 2, 0)
+		else
+			bar:SetPoint("BOTTOM", bar.Icon, "TOP", 0, 0)
+			bar:SetPoint("LEFT", parent, "BOTTOM", -w / 2, 0)
+			bar:SetPoint("RIGHT", parent, "BOTTOM", w / 2, 0)
+		end
+	end)
+	bar.lensWidthPlacing = nil
+end
+
+-- Blizzard's own anchors (NamePlateCastingBarMixin:ApplyStyleAndAnchoring, modern styles), put
+-- back by us. Calling Blizzard's function from here would run it as Lens Plates: the values it
+-- stores on the bar (classic style, hide icon when not interruptible) become tainted, and from
+-- then on Blizzard's cast code errors at every cast on that plate: no spell name, no icon, and
+-- the bar keeps the last cast's colour, so a cast you can't kick looked kickable.
+local function BlizzardAnchors(bar, which)
+	local opts = NamePlateSetupOptions
+	if not opts or readable(opts.useClassicCastBar, "boolean") ~= false then return end
+	local parent, icon = bar:GetParent(), bar.Icon
+	if not parent then return end
+	local inside = readable(opts.spellNameInsideCastBar, "boolean") == true
+	if which == "bar" then
+		bar:ClearAllPoints()
+		if inside or not icon then
+			bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+			bar:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+		else
+			bar:SetPoint("BOTTOM", icon, "TOP", 0, 0)
+			bar:SetPoint("LEFT", parent, "BOTTOMLEFT", 0, 0)
+			bar:SetPoint("RIGHT", parent, "BOTTOMRIGHT", 0, 0)
+		end
+	else
+		if icon then
+			icon:ClearAllPoints()
+			if inside then icon:SetPoint("LEFT", bar, "LEFT", 0, 0)
+			else icon:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0) end
+		end
+		if bar.Text and icon then
+			bar.Text:ClearAllPoints()
+			bar.Text:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+			local justify = bar.Text.lensJustify
+			if justify and bar.Text.SetJustifyH then bar.Text:SetJustifyH(justify) end
+		end
+	end
+end
+Cast.BlizzardAnchors = BlizzardAnchors
+
+local function KeepWidth(bar, width)
+	local had = bar.lensWidth
+	bar.lensWidth = (width and width > 0) and width or nil
+	if bar.lensWidth and not bar.lensWidthHooked then
+		bar.lensWidthHooked = true
+		hooksecurefunc(bar, "SetPoint", PlaceWidth)
+	end
+	if bar.lensWidth then
+		PlaceWidth(bar)
+	elseif had then
+		-- Back to the full plate width.
+		pcall(BlizzardAnchors, bar, "bar")
+	end
+end
+
+-- Spell name, icon, target and the two highlights, each switched on the bar itself. Blizzard
+-- shows and hides them as casts come and go, so a hidden piece is hidden again after.
+local function HideAgain(self) if self.lensHidden then self:SetAlpha(0) end end
+local function ShowPiece(region, on)
+	if not region then return end
+	region.lensHidden = not on or nil
+	if not region.lensHideHooked then
+		region.lensHideHooked = true
+		hooksecurefunc(region, "Show", HideAgain)
+		hooksecurefunc(region, "SetAlpha", function(self, a) if self.lensHidden and a ~= 0 then self:SetAlpha(0) end end)
+	end
+	region:SetAlpha(on and 1 or 0)
+end
+
+local function ShowPieces(bar, s)
+	local on = s or { showName = true, showIcon = true, showTarget = true, highlightImportant = true, highlightOnMe = true }
+	ShowPiece(bar.Text, on.showName)
+	ShowPiece(bar.Icon, on.showIcon)
+	ShowPiece(bar.CastTargetNameText, on.showTarget)
+	ShowPiece(bar.ImportantCastIndicator, on.highlightImportant)
+	ShowPiece(bar.CastTargetIndicator, on.highlightOnMe)
+end
+Cast.ShowPieces = ShowPieces
+
+local function KeepIconSize(icon, size)
+	icon.lensSize = (size and size > 0) and size or nil
+	if not icon.lensSizeHooked then
+		icon.lensSizeHooked = true
+		hooksecurefunc(icon, "SetSize", function(self)
+			if self.lensSize and not self.lensSizing then
+				self.lensSizing = true
+				self:SetSize(self.lensSize, self.lensSize)
+				self.lensSizing = nil
+			end
+		end)
+	end
+	if icon.lensSize then
+		icon.lensSizing = true
+		icon:SetSize(icon.lensSize, icon.lensSize)
+		icon.lensSizing = nil
+	end
+end
+
+local function SetTextSize(text, size)
+	if not text then return end
+	if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
+	local original = text.lensOriginalFont
+	local face = ns.Style.FontPath(ns.Style.FontKey()) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
+	if (size and size > 0) or ns.Style.FontPath(ns.Style.FontKey()) then
+		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, ns.FontFlags("OUTLINE"))
+		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
+		text.lensFont = true
+	elseif text.lensFont and original[1] then
+		text:SetFont(original[1], original[2], original[3] or "")
+		ns.KeepTextHeight(text, nil)
+		text.lensFont = nil
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Layout: spell icon outside the bar on the left, spell name centred on the bar.
+-- Blizzard places both on every layout pass; ours is put back after.
+
+local function PlaceIcon(icon)
+	local bar = icon.lensBar
+	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
+	-- With the spell name under the bar, Blizzard stacks the bar on top of the icon; anchoring
+	-- the icon to the bar then loops and breaks the whole plate's layout. Leave it there.
+	local opts = NamePlateSetupOptions
+	if opts and readable(opts.spellNameInsideCastBar, "boolean") ~= true then return end
+	icon.lensPlacing = true
+	pcall(function()
+		icon:ClearAllPoints()
+		icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+	end)
+	icon.lensPlacing = nil
+end
+
+local function PlaceText(text)
+	local bar = text.lensBar
+	if not bar or not bar.lensTextAlign or text.lensPlacing then return end
+	text.lensPlacing = true
+	pcall(function()
+		text:ClearAllPoints()
+		local align = bar.lensTextAlign
+		if align == "LEFT" then
+			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+		else
+			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		end
+		if text.SetJustifyH then
+			if text.lensJustify == nil and text.GetJustifyH then text.lensJustify = text:GetJustifyH() or false end
+			text:SetJustifyH(align)
+		end
+	end)
+	text.lensPlacing = nil
+end
+
+-- Spell target: on the bar it shares the space with the spell name and gets cut short, so
+-- by default it goes under the bar, at one end, with nothing limiting its width.
+local function PlaceTarget(text)
+	local bar = text.lensBar
+	local place = bar and bar.lensTargetPlace
+	if not place or text.lensPlacing then return end
+	text.lensPlacing = true
+	pcall(function()
+		text:ClearAllPoints()
+		if place == "left" then
+			text:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+			if text.SetJustifyH then text:SetJustifyH("LEFT") end
+		else
+			text:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
+			if text.SetJustifyH then text:SetJustifyH("RIGHT") end
+		end
+	end)
+	text.lensPlacing = nil
+end
+
+local function SetTargetPlace(bar, place)
+	local text = bar.CastTargetNameText
+	if not text then return end
+	local had = bar.lensTargetPlace
+	bar.lensTargetPlace = (place == "left" or place == "right") and place or nil
+	text.lensBar = bar
+	if bar.lensTargetPlace and not text.lensTargetHooked then
+		text.lensTargetHooked = true
+		hooksecurefunc(text, "SetPoint", PlaceTarget)
+	end
+	if bar.lensTargetPlace then
+		PlaceTarget(text)
+	elseif had then
+		-- Back on the bar, where Blizzard puts it.
+		text:ClearAllPoints()
+		if bar.Text then text:SetPoint("LEFT", bar.Text, "RIGHT", 2, 0) end
+		text:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+	end
+end
+
+Cast.SetTargetPlaceForTest = function(...) return SetTargetPlace(...) end
+
+local function SetLayout(bar, iconOutside, align)
+	local icon, text = bar.Icon, bar.Text
+	local had = bar.lensIconOutside or bar.lensTextAlign
+	bar.lensIconOutside = iconOutside or nil
+	bar.lensTextAlign = (align == "LEFT" or align == "CENTER") and align or nil
+	if icon then
+		icon.lensBar = bar
+		if not icon.lensPlaceHooked then
+			icon.lensPlaceHooked = true
+			hooksecurefunc(icon, "SetPoint", PlaceIcon)
+		end
+		PlaceIcon(icon)
+	end
+	if text then
+		text.lensBar = bar
+		if not text.lensPlaceHooked then
+			text.lensPlaceHooked = true
+			hooksecurefunc(text, "SetPoint", PlaceText)
+		end
+		PlaceText(text)
+	end
+	-- Back to Blizzard's layout.
+	if had and not (bar.lensIconOutside or bar.lensTextAlign) then
+		pcall(BlizzardAnchors, bar, "layout")
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Edge marker: Blizzard's pip at the moving end of the bar, stretched to the bar's full height
+-- (as BBP does), optionally with a soft glow behind it. Blizzard moves the pip as the cast runs
+-- and sizes it on each layout pass; our size is put back after.
+
+local GLOW = "Interface\\CastingBar\\UI-CastingBar-Spark" -- Blizzard's classic spark, a soft glow
+
+local function SparkHeight(bar)
+	return bar.lensHeight or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 12
+end
+
+local function SizeSpark(spark)
+	local bar = spark.lensBar
+	if not bar or not bar.lensSpark or spark.lensSizing then return end
+	spark.lensSizing = true
+	local h = SparkHeight(bar)
+	pcall(spark.SetSize, spark, 4, h)
+	if bar.lensGlow then bar.lensGlow:SetSize(28, h * 2.2) end
+	spark.lensSizing = nil
+end
+
+local function SyncGlow(spark)
+	local bar = spark.lensBar
+	local glow = bar and bar.lensGlow
+	if not glow then return end
+	glow:SetShown(bar.lensSpark == "glow" and readable(call(spark.IsShown, spark), "boolean") == true)
+end
+
+local function SetSpark(bar, mode)
+	local spark = bar.Spark
+	if not spark then return end
+	local had = bar.lensSpark
+	bar.lensSpark = (mode == "pip" or mode == "glow") and mode or nil
+	spark.lensBar = bar
+	if bar.lensSpark and not spark.lensSparkHooked then
+		spark.lensSparkHooked = true
+		hooksecurefunc(spark, "SetSize", SizeSpark)
+		hooksecurefunc(spark, "SetHeight", SizeSpark)
+		hooksecurefunc(spark, "Show", SyncGlow)
+		hooksecurefunc(spark, "Hide", SyncGlow)
+		hooksecurefunc(spark, "SetShown", SyncGlow)
+	end
+	if bar.lensSpark == "glow" and not bar.lensGlow then
+		local glow = bar:CreateTexture(nil, "OVERLAY")
+		glow:SetTexture(GLOW)
+		glow:SetBlendMode("ADD")
+		glow:SetPoint("CENTER", spark, "CENTER", 0, 0)
+		bar.lensGlow = glow
+	end
+	if bar.lensSpark then
+		SizeSpark(spark)
+	elseif had then
+		-- Blizzard's size: 4 wide, the bar's height plus a little.
+		local h = (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 8
+		pcall(spark.SetSize, spark, 4, h + (CAST_BAR_SPARK_EXTRA_HEIGHT or 4))
+	end
+	SyncGlow(spark)
+end
+Cast.SetSpark = SetSpark
+
+-------------------------------------------------------------------------------
+-- Time left. Blizzard keeps the cast's elapsed time and length as plain numbers on the bar.
+
+local function UpdateTimer(bar)
+	local timer = bar.lensTimer
+	if not timer or not timer:IsShown() then return end
+	local value, max = readable(bar.value, "number"), readable(bar.maxValue, "number")
+	local left
+	if value and max then
+		if bar.casting or bar.reverseChanneling then left = max - value
+		elseif bar.channeling then left = value end
+	end
+	if left and left > 0 then
+		timer:SetText(string.format("%.1f", left))
+	else
+		timer:SetText("")
+	end
+end
+
+local function SetTimer(bar, on, size)
+	if on and not bar.lensTimer then
+		bar.lensTimer = bar:CreateFontString(nil, "OVERLAY")
+		bar.lensTimer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		bar.lensTimer:SetJustifyH("RIGHT")
+		bar:HookScript("OnUpdate", UpdateTimer)
+	end
+	local timer = bar.lensTimer
+	if not timer then return end
+	if on then
+		local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
+		timer:SetFont(face, size or 10, ns.FontFlags("OUTLINE"))
+		timer:Show()
+	else
+		timer:Hide()
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Test mode: a sample cast on your target's plate, drawn with the settings above, so the
+-- cast bar can be tuned without anyone casting. Blizzard's bar takes over when a real cast starts.
+
+local SAMPLE_LENGTH = 2.5
+
+local function SampleTick(sample, elapsed)
+	sample.t = ((sample.t or 0) + elapsed) % SAMPLE_LENGTH
+	sample:SetValue(sample.t)
+	if sample.spark:IsShown() then
+		sample.spark:ClearAllPoints()
+		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * sample.t / SAMPLE_LENGTH, 0)
+	end
+	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - sample.t)) end
+	local real = sample.realBar
+	sample:SetAlpha((real and real:IsShown()) and 0 or 1)
+end
+
+local function DrawSample(plate, bar, on)
+	local sample = plate.lensCastSample
+	if not on then
+		if sample then sample:Hide() end
+		return
+	end
+	local uf = plate.UnitFrame
+	local anchor = uf.HealthBarsContainer or ns.HealthBar(plate)
+	if not anchor then return end
+	local s = ns.db.cast
+	if not sample then
+		sample = CreateFrame("StatusBar", nil, uf)
+		sample:SetMinMaxValues(0, SAMPLE_LENGTH)
+		sample.bg = sample:CreateTexture(nil, "BACKGROUND")
+		sample.bg:SetAllPoints()
+		sample.bg:SetColorTexture(0, 0, 0, 0.6)
+		sample.icon = sample:CreateTexture(nil, "ARTWORK")
+		sample.icon:SetTexture(136197) -- Shadow Bolt
+		sample.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		sample.text = sample:CreateFontString(nil, "OVERLAY")
+		sample.timer = sample:CreateFontString(nil, "OVERLAY")
+		sample.glow = sample:CreateTexture(nil, "OVERLAY")
+		sample.glow:SetTexture(GLOW)
+		sample.glow:SetBlendMode("ADD")
+		sample.spark = sample:CreateTexture(nil, "OVERLAY", nil, 1)
+		sample.spark:SetAtlas("ui-castingbar-pip")
+		sample.glow:SetPoint("CENTER", sample.spark, "CENTER", 0, 0)
+		sample:SetScript("OnUpdate", SampleTick)
+		plate.lensCastSample = sample
+	end
+	sample.realBar = bar
+	sample:SetFrameLevel((anchor:GetFrameLevel() or 0) + 3)
+	-- Use the same resolved dimensions as the live bar. An idle Blizzard
+	-- cast container can be collapsed, so retain the health-bar anchor.
+	local height = bar.lensHeight
+		or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 10
+	local width = bar.lensWidth
+	sample:ClearAllPoints()
+	if width then
+		sample:SetPoint("TOPLEFT", anchor, "BOTTOM", -width / 2, -3)
+		sample:SetPoint("TOPRIGHT", anchor, "BOTTOM", width / 2, -3)
+	else
+		sample:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
+		sample:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
+	end
+	sample:SetHeight(height)
+	-- Run the same fill painter on an independent, non-secret sample.
+	-- Never simulate a cast by changing Blizzard's protected bar state.
+	sample.lensOn, sample.barType = true, "standard"
+	if s.colors or (s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture)) then
+		Paint(sample)
+	else
+		-- Native artwork is state-specific; use a neutral fallback rather
+		-- than copying a potentially stale live fill.
+		sample:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+		local c = Cast.DEFAULT_COLORS.interruptible
+		sample:SetStatusBarColor(c.r, c.g, c.b)
+	end
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize
+		or (bar.Icon and readable(call(bar.Icon.GetWidth, bar.Icon), "number")) or height
+	if iconSize <= 0 then iconSize = height end
+	sample.icon:SetSize(iconSize, iconSize)
+	sample.icon:ClearAllPoints()
+	sample.icon:SetPoint("LEFT", sample, "LEFT", 0, 0)
+	sample.text:ClearAllPoints()
+	sample.text:SetPoint("LEFT", sample.icon, "RIGHT", 2, 0)
+	-- Share the live helpers for the same alignment and icon placement.
+	sample.Icon, sample.Text = sample.icon, sample.text
+	sample.lensIconOutside = s.iconOutside
+	sample.lensTextAlign = s.textAlign
+	sample.icon.lensBar, sample.text.lensBar = sample, sample
+	PlaceIcon(sample.icon)
+	PlaceText(sample.text)
+	local function CopyFont(dest, source, fallback)
+		local face, size, flags
+		if source then face, size, flags = call(source.GetFont, source) end
+		dest:SetFont(readable(face, "string") or ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT,
+			readable(size, "number") or fallback, readable(flags, "string") or ns.FontFlags("OUTLINE"))
+	end
+	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
+	sample.text:SetText("Shadow Bolt")
+	sample.text:SetShown(s.showName and true or false)
+	sample.icon:SetShown(s.showIcon and true or false)
+	CopyFont(sample.timer, bar.lensTimer, s.timerSize or 10)
+	sample.timer:ClearAllPoints()
+	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
+	sample.timer:SetJustifyH("RIGHT")
+	sample.timer:SetShown(s.timer and true or false)
+	if not sample.target then sample.target = sample:CreateFontString(nil, "OVERLAY") end
+	sample.CastTargetNameText = sample.target
+	CopyFont(sample.target, bar.CastTargetNameText, (s.textSize or 0) > 0 and s.textSize or 10)
+	sample.target:SetText("Target")
+	sample.target:ClearAllPoints()
+	sample.target:SetPoint("LEFT", sample.text, "RIGHT", 2, 0)
+	sample.target:SetPoint("RIGHT", sample, "RIGHT", -4, 0)
+	sample.lensTargetPlace = (s.targetPlace == "left" or s.targetPlace == "right") and s.targetPlace or nil
+	sample.target.lensBar = sample
+	PlaceTarget(sample.target)
+	sample.target:SetShown(s.showTarget and true or false)
+	sample.spark:SetSize(4, (s.spark == "pip" or s.spark == "glow") and height
+		or height + (CAST_BAR_SPARK_EXTRA_HEIGHT or 4))
+	sample.spark:Show()
+	sample.glow:SetSize(28, height * 2.2)
+	sample.glow:SetShown(s.spark == "glow")
+	-- Hide immediately when a live cast is present, not just on the next tick.
+	sample:SetAlpha(bar:IsShown() and 0 or 1)
+	sample:Show()
+end
+
+-------------------------------------------------------------------------------
+
+function Cast.Apply(plate, unit, info)
+	local s = ns.db.cast
+	local uf = plate.UnitFrame
+	local bar = CastBar(plate)
+	if not (bar and uf) then return end
+	if not s.enabled then
+		Cast.Clear(plate)
+		return
+	end
+
+	-- Shown on this side?
+	local show = (info.isEnemy and s.enemy) or (not info.isEnemy and s.friendly) or ns.testMode
+	uf.CastBarsContainer:SetAlpha(show and 1 or 0)
+	plate.lensCastHidden = not show or nil
+
+	-- Allies can have their own size; 0 follows the enemy setting.
+	local ally = not info.isEnemy
+	local height = (ally and (s.friendlyHeight or 0) > 0) and s.friendlyHeight or s.height
+	local width = (ally and (s.friendlyWidth or 0) > 0) and s.friendlyWidth or s.width
+	pcall(KeepHeight, bar, height)
+	pcall(KeepWidth, bar, width)
+	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
+	pcall(ShowPieces, bar, s)
+	pcall(SetTextSize, bar.Text, s.textSize)
+	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
+	pcall(SetTimer, bar, s.timer, s.timerSize)
+	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
+	pcall(SetTargetPlace, bar, s.targetPlace)
+	pcall(SetSpark, bar, s.spark)
+
+	bar.lensOn = true
+	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
+		bar.lensPaintHooked = true
+		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
+	end
+	if bar.casting or bar.channeling then Paint(bar) end
+	local wantSample = ns.testMode and show and ns.Target and ns.Target.Is(unit, "target")
+	local ok, err = pcall(DrawSample, plate, bar, wantSample)
+	if not ok then ns.LogError("Cast sample", err) end
+end
+
+function Cast.Clear(plate)
+	local uf = plate.UnitFrame
+	local bar = CastBar(plate)
+	if not (bar and uf) then return end
+	if plate.lensCastHidden then
+		uf.CastBarsContainer:SetAlpha(1)
+		plate.lensCastHidden = nil
+	end
+	bar.lensOn = nil
+	if plate.lensCastSample then plate.lensCastSample:Hide() end
+	pcall(KeepHeight, bar, 0)
+	if bar.lensWidth then pcall(KeepWidth, bar, 0) end
+	pcall(ShowPieces, bar, nil)
+	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
+	pcall(SetTimer, bar, false)
+	pcall(SetLayout, bar, false, nil)
+	pcall(SetTargetPlace, bar, nil)
+	pcall(SetSpark, bar, nil)
+	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
+		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
+			local o = text.lensOriginalFont
+			text:SetFont(o[1], o[2], o[3] or "")
+			ns.KeepTextHeight(text, nil)
+			text.lensFont = nil
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Blizzard's cast bar display switches (one account-wide bitfield setting). The values
+-- before Lens Plates changed them are kept and put back when the tab is switched off.
+
+local BITS = {
+	showName = "SpellName", showIcon = "SpellIcon", showTarget = "SpellTarget",
+	highlightImportant = "HighlightImportantCasts", highlightOnMe = "HighlightWhenCastTarget",
+}
+local FALLBACK_INDEX = { SpellName = 1, SpellIcon = 2, SpellTarget = 3, HighlightImportantCasts = 4, HighlightWhenCastTarget = 5 }
+local CVAR = "nameplateCastBarDisplay"
+
+-- Writing this setting makes Blizzard re-lay every cast bar from inside our code and leaves
+-- its cached copy tainted, which breaks every cast bar until /reload. So it goes through
+-- ns.SetCVarBit, which only writes at logout or /reload. Turning a piece off or on in the
+-- meantime is done on the bar itself (ShowPieces).
+function Cast.UpdateCVars()
+	if InCombatLockdown() or not (C_CVar and C_CVar.SetCVarBitfield and C_CVar.GetCVarBitfield) then return end
+	local db, s = ns.state, ns.db.cast
+	db.savedBits = db.savedBits or {}
+	local enum = Enum and Enum.NamePlateCastBarDisplay
+	for _, enumKey in pairs(BITS) do
+		local index = (enum and enum[enumKey]) or FALLBACK_INDEX[enumKey]
+		local saveKey = CVAR .. "." .. index
+		if s.enabled then
+			if db.savedBits[saveKey] == nil then
+				db.savedBits[saveKey] = readable(call(C_CVar.GetCVarBitfield, CVAR, index), "boolean") or false
+			end
+			ns.SetCVarBit(CVAR, index, true)
+		elseif db.savedBits[saveKey] ~= nil then
+			ns.SetCVarBit(CVAR, index, db.savedBits[saveKey])
+			if ns.pendingCVars[saveKey] == nil then db.savedBits[saveKey] = nil end
+		end
+	end
+end
+
+ns.RegisterModule(Cast)
