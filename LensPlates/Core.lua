@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.63"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.64"
 
 local issecret = issecretvalue or function() return false end
 
@@ -524,7 +524,7 @@ local function Wait(key, value)
 	end
 end
 
--- Every game setting Lens Plates changes, newest last, for /lens cvars.
+-- Every game setting Lens Plates changes, newest last, for /lensplates cvars.
 ns.cvarLog = {}
 local function SetCVarValue(name, value, why)
 	local old = GetCVarValue(name)
@@ -1066,8 +1066,7 @@ end)
 -------------------------------------------------------------------------------
 -- Slash commands
 
-SLASH_LENSPLATES1 = "/lens"
-SLASH_LENSPLATES2 = "/lensplates"
+SLASH_LENSPLATES1 = "/lensplates"
 SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
@@ -1105,7 +1104,7 @@ SlashCmdList.LENSPLATES = function(msg)
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
 		for key, value in pairs(ns.pendingCVars) do ns.Print("after /reload: " .. key .. " -> " .. tostring(value)) end
 	elseif msg == "edit" then
-		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lens errors says why.") end
+		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lensplates errors says why.") end
 	elseif msg == "reset" then
 		local name = ns.Profiles.Current()
 		local function reset()
@@ -1119,6 +1118,6 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens cast, /lens errors, /lens reset, /lens debug")
+		ns.Print("/lensplates edit, /lensplates test, /lensplates cvars, /lensplates name, /lensplates cast, /lensplates errors, /lensplates reset, /lensplates debug")
 	end
 end

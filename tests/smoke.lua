@@ -597,7 +597,7 @@ do
   ns.db.style.targetScale = 5; ns.UpdateCVars()
   check(CVARS.nameplateSelectedScale == "0.80", "target size never below 80%")
   ns.db.style.targetScale = 0; ns.UpdateCVars()
-  check(#ns.cvarLog > 0, "game setting changes are logged for /lens cvars")
+  check(#ns.cvarLog > 0, "game setting changes are logged for /lensplates cvars")
 end
 do
   -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
@@ -687,13 +687,13 @@ ColorPickerFrame = nil
 check(ns.Options.Build() == true, "settings pages register: " .. tostring((ns.state.errors or {})[1]))
 check(#registered == #ns.Options.TABS and registered.addon == registered[1] and registered[1].ID == "Lens Plates",
   "one page per tab under Options > AddOns > Lens Plates")
-check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lens opens the settings on a page")
+check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lensplates opens the settings on a page")
 do
   -- In combat the game blocks opening its options window: wait for combat to end.
   local realCombat = InCombatLockdown
   opened = nil
   InCombatLockdown = function() return true end
-  check(ns.Options.Open("names") == true and opened == nil, "/lens in combat doesn't open the settings (blocked action)")
+  check(ns.Options.Open("names") == true and opened == nil, "/lensplates in combat doesn't open the settings (blocked action)")
   InCombatLockdown = realCombat
   fire("PLAYER_REGEN_ENABLED")
   check(opened == "Names", "settings open once combat ends")
@@ -749,7 +749,7 @@ do
   check(ns.db.style.nameSize == 20, "on-screen edit writes the setting")
   ns.Options.SetValue("style.nameSize", 14)
   SlashCmdList.LENSPLATES("edit")
-  check(not live.shown, "/lens edit toggles the on-screen editor")
+  check(not live.shown, "/lensplates edit toggles the on-screen editor")
   check(#(ns.state.errors or {}) == 0, "no errors in the on-screen editor: " .. tostring((ns.state.errors or {})[1]))
 end
 
@@ -946,7 +946,7 @@ do
   check(bar.h == 22 and container.h == 22, "cast bar height applies when Blizzard's sizes are hidden (PvP)")
   local okd, errd = pcall(LensPlates.Cast.Diagnose)
   if not okd then print(errd) end
-  check(okd, "/lens cast runs with hidden sizes")
+  check(okd, "/lensplates cast runs with hidden sizes")
   c.height = oldH
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   NamePlateSetupOptions = oldOpts

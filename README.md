@@ -6,7 +6,7 @@ Version 1 scope: plate customisation, class/spec/role icons (allies and enemies)
 
 ## Lens Plates (version 1)
 
-`LensPlates/` is the addon. Type `/lens` for settings, `/lens test` to show sample icons on every visible nameplate.
+`LensPlates/` is the addon. Type `/lensplates` for settings, `/lensplates test` to show sample icons on every visible nameplate.
 
 | Feature | How it works in Midnight |
 |---|---|
@@ -20,14 +20,3 @@ Version 1 scope: plate customisation, class/spec/role icons (allies and enemies)
 One icon slot per plate, priority carrier > healer > class/spec/role. Every feature has an on/off switch and a "Show in" setting (default: arena, battlegrounds and Blitz).
 
 Build: `./build.sh`. Smoke tests on a fake game API: `pip install lupa && python3 tests/run.py`.
-
-## Phase 0: Lens Plates Probe
-
-`LensPlatesProbe/` is a small test addon. It records, for each context (arena, Solo Shuffle, Blitz, battleground, world, city; in and out of combat), whether each game API Lens Plates would rely on returns a usable value, a secret value, or nothing.
-
-1. Copy `LensPlatesProbe` into `World of Warcraft/_retail_/Interface/AddOns/`.
-2. Play a few arena games, a Blitz match and a battleground. Shaman opponents help (totems).
-3. Type `/lpp` for the current context, or `/lpp all`. `/reload` or log out to save.
-4. The log is in `WTF/Account/<account>/SavedVariables/LensPlatesProbe.lua`.
-
-The probe never stores names or GUIDs, and never compares a value before checking it isn't secret.

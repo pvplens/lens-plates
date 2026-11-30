@@ -456,7 +456,7 @@ if NamePlateDriverFrame and NamePlateDriverFrame.UpdateNamePlateSize then
 	hooksecurefunc(NamePlateDriverFrame, "UpdateNamePlateSize", function() Style.ApplyWidth() end)
 end
 
--- /lens name: step-by-step check of name placement on the target's plate.
+-- /lensplates name: step-by-step check of name placement on the target's plate.
 function Style.Diagnose()
 	local P = ns.Print
 	if not UnitExists("target") then P("no target: target the player or NPC whose plate is missing first.") return end

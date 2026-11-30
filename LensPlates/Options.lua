@@ -132,7 +132,7 @@ Options.TABS = {
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back. Shows after /reload." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens edit opens them in a small window you can drag aside to watch the real plates. /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
+			{ note = "/lensplates opens these settings (Options > AddOns > Lens Plates). /lensplates edit opens them in a small window you can drag aside to watch the real plates. /lensplates test, /lensplates cvars, /lensplates errors and /lensplates reset also work in chat." },
 		},
 	},
 	{
@@ -863,7 +863,7 @@ local function BuildCanvas(tab, isMain)
 	onScreen:SetSize(120, 22)
 	onScreen:SetPoint("RIGHT", test, "LEFT", -16, 0)
 	onScreen:SetText("Edit on screen")
-	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lens edit.")
+	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lensplates edit.")
 	onScreen:SetScript("OnClick", function() Options.OpenLive(tab.key) end)
 
 	local preview = CreateFrame("Frame", nil, f)

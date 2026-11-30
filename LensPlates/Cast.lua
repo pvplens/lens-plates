@@ -842,7 +842,7 @@ function Cast.UpdateCVars()
 	end
 end
 
--- /lens cast: the cast bar sizes on your target's plate (or any plate), as the game reports
+-- /lensplates cast: the cast bar sizes on your target's plate (or any plate), as the game reports
 -- them, to see what keeps a bar from taking its height.
 function Cast.Diagnose()
 	local function show(v)
