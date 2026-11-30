@@ -354,7 +354,8 @@ do
   fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
   local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
-  check(t and t.edges[1].shown and t.top.shown and not t.left.shown, "target gets a border and one arrow on the bar")
+  check(t and t.edges[1].shown and t.left.shown and t.right.shown and not t.top.shown, "target gets a border and arrows at each end")
+  check(t.inner[1].shown and t.outer[4].shown and t.outer[1].color[1] == 0, "target border has a black outline inside and out")
   check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
   check(plates.nameplate16.UnitFrame.healthBar.selectedBorder.alpha == 0, "Blizzard's target outline hidden under ours")
   check(f and f.edges[1].shown and not f.left.shown, "focus gets its border, no arrows by default")
@@ -760,6 +761,9 @@ do -- Visibility: lighter empty bar and brighter fill, both off at 0.
   check(bar.lensShade and bar.lensShade.shown and bar.lensLight and bar.lensLight.shown, "empty bar shade and bar light shown")
   LensPlates.Style.SetBarLightForTest(bar, 0, 0)
   check(not bar.lensShade.shown and not bar.lensLight.shown, "both gone at 0")
+  LensPlates.Style.SetBarLightForTest(bar, 0, 0, nil, true)
+  check(bar.lensShade.shown and bar.lensShade.color[4] == 1 and bar.lensShade.color[1] < 0.1, "solid empty bar is opaque and dark")
+  LensPlates.Style.SetBarLightForTest(bar, 0, 0)
 end
 
 do -- Spell target under the cast bar, uncut.
@@ -854,7 +858,7 @@ do
   ic.roleShow = "all"
   check(ns.Icons.RoleShown("DAMAGER") and ns.Icons.RoleShown(nil), "everyone, with class fallback")
   ic.roleShow = was
-  check(ns.defaults.target.arrowPlace == "center", "arrow defaults to the middle of the bar")
+  check(ns.defaults.target.arrowPlace == "sides", "arrows default to each end of the bar (0.3.65)")
 end
 
 -- 0.3.38: border widths are exact screen pixels.

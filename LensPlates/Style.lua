@@ -214,8 +214,10 @@ Style.SetBarLightForTest = function(...) return SetBarLight(...) end
 
 -- Plates that stand out on dark ground: a lighter shade for the empty part of the bar, drawn
 -- over Blizzard's dark background, and a soft additive light over the coloured fill.
-function SetBarLight(bar, shade, brighten, path)
+function SetBarLight(bar, shade, brighten, path, solid)
 	shade, brighten = shade or 0, brighten or 0
+	-- Solid: Blizzard's empty-bar background is see-through; this one is opaque and dark.
+	if solid and shade <= 0 then shade = 6 end
 	if shade > 0 then
 		if not bar.lensShade then
 			bar.lensShade = bar:CreateTexture(nil, "BACKGROUND", nil, 7)
@@ -648,7 +650,7 @@ function Style.Apply(plate, unit, info)
 		local ok, err = pcall(SetBarTexture, bar, path)
 		if not ok then ns.LogError("Style texture", err) end
 		plate.lensTextured = path and true or nil
-		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path)
+		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path, s.solidBack)
 		if not ok2 then ns.LogError("Style visibility", err2) end
 	end
 

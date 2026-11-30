@@ -138,7 +138,7 @@ Options.TABS = {
 	{
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.raise", "style.matchBGLens", "style.texture", "friends.hideBars",
-			"style.barShade", "style.brighten", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
+			"style.barShade", "style.solidBack", "style.brighten", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
 			"absorb" },
 		rows = {
@@ -151,6 +151,7 @@ Options.TABS = {
 			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Match BG Lens's bar and font is on.", choices = Textures, disabled = MatchingBGLens },
 			{ "style.barShade", "Empty bar brightness (0 = Blizzard's)", "Lightens the empty part of every health bar, so dark plates don't disappear against dark ground.", min = 0, max = 60, step = 5 },
+			{ "style.solidBack", "Solid empty bar", "The empty part of every health bar is solid dark instead of see-through, so the ground never shows through it.", disabled = function() return (ns.db.style.barShade or 0) > 0 end },
 			{ "style.brighten", "Brighten bar colours", "Lifts the colour of every bar a little, so dark class colours (warlock, death knight, priest grey) read at a glance.", min = 0, max = 50, step = 5 },
 			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars. Shows after /reload." },
@@ -182,6 +183,7 @@ Options.TABS = {
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
 			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size. Also used for your focus.", min = 1, max = 8, step = 1 },
 			{ "target.borderColor", "Border colour" },
+			{ "target.outline", "Black outline on the border", "A thin black line inside and outside the border, so it still shows on light class colours (Warrior, Priest, Rogue, Paladin) and bright ground. Also used for your focus.", disabled = function() return not ns.db.target.border and not ns.db.focus.border end },
 			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
 			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
 			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
@@ -1189,9 +1191,8 @@ local ARROW = "Interface\\AddOns\\LensPlates\\Media\\Arrow"
 -- Border and arrows around the sample bar, as Target.lua draws them in game.
 function DrawFrame(p, asTarget, asFocus)
 	local db = ns.db
-	if not p.edges then
-		p.edges = {}
-		for i = 1, 4 do p.edges[i] = p:CreateTexture(nil, "OVERLAY", nil, 7) end
+	if not p.arrowL then
+		ns.Target.Edges(p)
 		p.arrowL = p:CreateTexture(nil, "OVERLAY")
 		p.arrowL:SetTexture(ARROW)
 		p.arrowR = p:CreateTexture(nil, "OVERLAY")
@@ -1202,22 +1203,13 @@ function DrawFrame(p, asTarget, asFocus)
 		p.arrowT:SetRotation(-math.pi / 2)
 	end
 	local s, t, f = db.style, db.target, db.focus
-	local size, color
+	local size, color, outlined
 	if s.border then size, color = s.borderSize, s.borderColor end
-	if asTarget and t.border then size, color = t.borderSize, t.borderColor
-	elseif asFocus and f.border then size, color = t.borderSize, f.borderColor end
-	local bar, e = p.bar, p.edges
+	if asTarget and t.border then size, color, outlined = t.borderSize, t.borderColor, t.outline
+	elseif asFocus and f.border then size, color, outlined = t.borderSize, f.borderColor, t.outline end
+	local bar = p.bar
 	local shown = bar:IsShown() and size and color
-	if shown then
-		size = ns.PixelSize(bar, size)
-		for i = 1, 4 do ns.NoSnap(e[i]) end
-		e[1]:ClearAllPoints() e[1]:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0) e[1]:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", size, 0) e[1]:SetHeight(size)
-		e[2]:ClearAllPoints() e[2]:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0) e[2]:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", size, 0) e[2]:SetHeight(size)
-		e[3]:ClearAllPoints() e[3]:SetPoint("TOPRIGHT", bar, "TOPLEFT") e[3]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT") e[3]:SetWidth(size)
-		e[4]:ClearAllPoints() e[4]:SetPoint("TOPLEFT", bar, "TOPRIGHT") e[4]:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT") e[4]:SetWidth(size)
-		for i = 1, 4 do e[i]:SetColorTexture(color.r, color.g, color.b, 1) end
-	end
-	for i = 1, 4 do e[i]:SetShown(shown and true or false) end
+	if shown then size = ns.Target.Border(p, size, color, outlined, bar) else ns.Target.Border(p) end
 	local arrows, asize, acolor
 	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
 	elseif asFocus and f.arrows then arrows, asize, acolor = true, t.arrowSize, f.arrowColor end

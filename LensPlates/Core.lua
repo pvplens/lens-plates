@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.64"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.65"
 
 local issecret = issecretvalue or function() return false end
 
@@ -120,8 +120,8 @@ ns.defaults = {
 		kickCheck = true, noKick = { r = 0.55, g = 0.55, b = 0.55 },
 	},
 	target = {
-		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
-		arrows = true, arrowPlace = "center", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
+		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
+		arrows = true, arrowPlace = "sides", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
@@ -155,7 +155,7 @@ ns.defaults = {
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
 		stackEnemies = true, stackFriends = false, overlapV = 0, stackBy = "name",
-		barShade = 0, brighten = 0,
+		barShade = 0, brighten = 0, solidBack = true,
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
@@ -1025,6 +1025,16 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated363 = true
+		end
+		-- 0.3.65: Oliver picked the outlined target look; it puts the arrows beside the bar,
+		-- because one arrow in the middle sat on the bar, white on pale class colours.
+		if not LensPlatesDB.migrated365 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local t = type(profile) == "table" and profile.target
+				-- Offsets were tuned for the single middle arrow, so they start fresh.
+				if type(t) == "table" and t.arrowPlace == "center" then t.arrowPlace, t.arrowX, t.arrowY = "sides", 0, 0 end
+			end
+			LensPlatesDB.migrated365 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
