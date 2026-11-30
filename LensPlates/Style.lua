@@ -804,21 +804,20 @@ function Style.UpdateCVars()
 			nameplateShowAll = "1",
 			nameplateShowEnemies = "1",
 			nameplateShowFriendlyPlayers = "1",
-			-- Test mode: Blizzard's name-only look would hide the bar on a targeted ally shown
-			-- as an enemy, so it is switched off; other allies' bars are still hidden by us.
-			nameplateShowOnlyNameForFriendlyPlayerUnits = ns.testMode and "0" or "1",
+			-- Written only at logout or /reload (ns.RELOAD_CVARS); until then our own bar hiding
+			-- covers allies.
+			nameplateShowOnlyNameForFriendlyPlayerUnits = "1",
 		})
 	else
 		ns.WantCVars("friends", nil)
 	end
-	-- Test mode: plates on everything near you, friendly NPCs and training dummies included,
-	-- so there is something to look at in a quiet city. Put back when test mode goes off.
-	-- "Hide friendly NPC plates" still wins: test mode then leaves friendly NPCs without plates.
+	-- Test mode: plates on everything near you, so there is something to look at in a quiet
+	-- city. Put back when test mode goes off. Friendly NPC plates are left to the game's own
+	-- switch: changing them mid-game breaks Blizzard's cast bars (see ns.RELOAD_CVARS).
 	ns.WantCVars("test", ns.testMode and {
 		nameplateShowAll = "1",
 		nameplateShowEnemies = "1",
 		nameplateShowFriendlyPlayers = "1",
-		nameplateShowFriendlyNpcs = not ns.db.style.hideFriendlyNpcs and "1" or nil,
 	} or nil)
 	-- "Always show nameplates": off, the game only gives plates to your target and units in combat.
 	local s = ns.db.style
