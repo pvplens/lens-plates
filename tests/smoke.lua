@@ -1076,5 +1076,61 @@ do
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
 end
 
+-- 0.3.73: your target's plate glides up target.lift pixels over target.liftTime, and back down.
+do
+  local ns = LensPlates
+  WORLD.units.nameplate18 = { enemy = true, name = "Lifted" }
+  local realIsUnit, realTime = UnitIsUnit, GetTime
+  local targeted = false
+  UnitIsUnit = function(a, b) if b == "target" then return targeted and a == "nameplate18" end return realIsUnit(a, b) end
+  local clock = 100
+  GetTime = function() return clock end
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate18")
+  local uf = p.UnitFrame
+  local function Y()
+    local last
+    for _, pt in ipairs(uf.points) do if pt[1] == "TOPLEFT" then last = pt[5] end end
+    return p.lensLiftY, last
+  end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
+  check((p.lensLiftY or 0) == 0, "lift: untargeted plate stays put")
+  targeted = true
+  fire("PLAYER_TARGET_CHANGED")
+  local drv = ns.Target.liftDriver
+  check(drv.shown, "lift: targeting starts the glide")
+  clock = clock + 0.2
+  drv.scripts.OnUpdate(drv)
+  local mid = Y()
+  check(mid > 0 and mid < 10, "lift: half-way through it is part-way up (" .. tostring(mid) .. ")")
+  clock = clock + 0.3
+  drv.scripts.OnUpdate(drv)
+  local y, pointY = Y()
+  check(y == 10 and pointY == 10 and not drv.shown, "lift: ends 10px up and stops updating")
+  targeted = false
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  check(Y() == 0, "lift: back down when no longer targeted")
+  ns.db.target.lift = 0
+  targeted = true
+  fire("PLAYER_TARGET_CHANGED")
+  check(Y() == 0 and not drv.shown, "lift 0: target stays where Blizzard puts it")
+  ns.db.target.lift = 10
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate18")
+  check(Y() == 0, "lift: a removed plate is put back")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
+  check(Y() == 10 and not drv.shown, "lift: a plate that appears already targeted is lifted at once")
+  targeted = false
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate18")
+  UnitIsUnit, GetTime = realIsUnit, realTime
+  WORLD.units.nameplate18 = nil
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

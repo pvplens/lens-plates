@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.72"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.73"
 
 local issecret = issecretvalue or function() return false end
 
@@ -143,6 +143,7 @@ ns.defaults = {
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
 		arrows = true, arrowPlace = "sides", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
+		lift = 10, liftTime = 400,
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },

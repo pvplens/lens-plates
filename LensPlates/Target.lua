@@ -142,7 +142,83 @@ function Target.Is(unit, which)
 	return readable(call(UnitIsUnit, unit, which), "boolean") == true
 end
 
+-- Lift: your target's whole plate (bar, name, cast bar, icons) eases up a few pixels when you
+-- target it and back down when you don't. Blizzard pins plate.UnitFrame to the plate with
+-- SetAllPoints when the plate is set up; we move those same two points by y, so the engine's
+-- own plate stays where it is (stacking, clicks on the unit are unchanged) and Blizzard's next
+-- SetAllPoints on a reused frame simply replaces ours.
+local lifting = {} -- plate -> { uf, from, to, start }
+local liftDriver = CreateFrame("Frame")
+liftDriver:Hide()
+Target.liftDriver = liftDriver
+
+local function PlaceAt(plate, uf, y)
+	if InCombatLockdown() and uf:IsProtected() then return false end
+	local ok
+	if y == 0 then
+		ok = pcall(uf.SetAllPoints, uf, plate)
+	else
+		ok = pcall(uf.SetPoint, uf, "TOPLEFT", plate, "TOPLEFT", 0, y)
+			and pcall(uf.SetPoint, uf, "BOTTOMRIGHT", plate, "BOTTOMRIGHT", 0, y)
+	end
+	if ok then plate.lensLiftY = y end
+	return ok
+end
+
+-- Smooth start and smooth stop (smoothstep), so it never jumps at either end.
+local function Ease(x) return x * x * (3 - 2 * x) end
+
+liftDriver:SetScript("OnUpdate", function(self)
+	local now = GetTime()
+	local any = false
+	for plate, a in pairs(lifting) do
+		if plate.UnitFrame ~= a.uf then
+			lifting[plate] = nil
+		else
+			local x = a.time > 0 and math.min(1, (now - a.start) / a.time) or 1
+			PlaceAt(plate, a.uf, a.from + (a.to - a.from) * Ease(x))
+			if x >= 1 then lifting[plate] = nil else any = true end
+		end
+	end
+	if not any then self:Hide() end
+end)
+
+-- Moves the plate toward goal pixels up; instant for plates that appear already targeted.
+function Target.Lift(plate, goal, instant)
+	local uf = plate.UnitFrame
+	if not uf then return end
+	if plate.lensLiftUF ~= uf then
+		-- A new or reused unit frame starts where Blizzard put it.
+		plate.lensLiftUF, plate.lensLiftY = uf, 0
+		lifting[plate] = nil
+		instant = true
+	end
+	local a = lifting[plate]
+	if a and a.to == goal then return end
+	local cur = plate.lensLiftY or 0
+	if not a and cur == goal then return end
+	local time = ((ns.db.target.liftTime or 400) / 1000)
+	if instant or time <= 0 then
+		lifting[plate] = nil
+		PlaceAt(plate, uf, goal)
+		return
+	end
+	-- A part-way lift turns round from where it is, at the same pace.
+	lifting[plate] = { uf = uf, from = cur, to = goal, start = GetTime(),
+		time = time * math.abs(goal - cur) / math.max(math.abs(goal - cur), ns.db.target.lift or 0, 1) }
+	liftDriver:Show()
+end
+
+function Target.ApplyLift(plate, unit)
+	local t = ns.db.target
+	local goal = (t.enabled and (t.lift or 0) > 0 and Target.Is(unit, "target")) and t.lift or 0
+	-- First time this plate is seen (just appeared on screen): no animation.
+	Target.Lift(plate, goal, plate.lensLiftUnit ~= unit)
+	plate.lensLiftUnit = unit
+end
+
 function Target.Apply(plate, unit, info)
+	Target.ApplyLift(plate, unit)
 	local p = Parts(plate)
 	if not p then return end
 	local s, t, f = ns.db.style, ns.db.target, ns.db.focus
@@ -188,6 +264,9 @@ function Target.Apply(plate, unit, info)
 end
 
 function Target.Clear(plate)
+	lifting[plate] = nil
+	plate.lensLiftUnit = nil
+	if plate.UnitFrame and (plate.lensLiftY or 0) ~= 0 and plate.lensLiftUF == plate.UnitFrame then PlaceAt(plate, plate.UnitFrame, 0) end
 	local p = plate.lensTarget
 	if p then p:Hide() end
 	local bar = ns.HealthBar(plate)

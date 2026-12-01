@@ -183,7 +183,9 @@ Options.TABS = {
 		owns = { "target", "focus", "style.targetScale", "style.nonTargetAlpha" },
 		rows = {
 			{ header = "Your target" },
-			{ "target.enabled", "Mark your target", "Border, arrows and bar height below. Off leaves your target as Blizzard draws it." },
+			{ "target.enabled", "Mark your target", "Border, arrows, bar height and lift below. Off leaves your target as Blizzard draws it." },
+			{ "target.lift", "Lift your target, pixels (0 = off)", "Your target's whole plate glides up this far when you target it, and back down when you stop.", min = 0, max = 40, step = 1, disabled = function() return not ns.db.target.enabled end },
+			{ "target.liftTime", "Lift time, milliseconds", "How long the glide up or down takes. Higher is slower and smoother.", min = 100, max = 1500, step = 50, disabled = function() return not ns.db.target.enabled or (ns.db.target.lift or 0) == 0 end },
 			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5 },
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
 			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
