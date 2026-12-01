@@ -99,7 +99,8 @@ local function Fonts()
 		for _, name in ipairs(LSM:List("font")) do
 			local path = LSM:Fetch("font", name, true)
 			local k = key(path)
-			if path and not seen[k] and ns.Style.FontWorks(path) then
+			-- Game fonts without Russian letters (Friz, Morpheus, Skurri) would blank Russian names.
+			if path and not seen[k] and not ns.Style.NO_CYRILLIC_FILES[k] and ns.Style.FontWorks(path) then
 				seen[k] = true
 				list[#list + 1] = { name, name }
 			end

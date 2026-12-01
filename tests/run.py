@@ -11,4 +11,6 @@ for f in files:
     chunk = L.eval("function(src, name) return assert(loadstring(src, name)) end")(open(os.path.join(root, "LensPlates", f)).read(), f)
     chunk("LensPlates", ns)
 smoke = L.eval("function(src) return assert(loadstring(src, 'smoke')) end")(open(os.path.join(root, "tests", "smoke.lua")).read())
-sys.exit(1 if smoke(ns) else 0)
+import subprocess
+fonts_failed = subprocess.call([sys.executable, os.path.join(root, "tests", "fonts.py")]) != 0
+sys.exit(1 if (smoke(ns) or fonts_failed) else 0)

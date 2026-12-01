@@ -19,6 +19,18 @@ Enum = { PvPUnitClassification = { FlagCarrierHorde = 0, FlagCarrierAlliance = 1
   OrbCarrierBlue = 7, OrbCarrierGreen = 8, OrbCarrierOrange = 9, OrbCarrierPurple = 10 } }
 C_Texture = { GetAtlasInfo = function(a) return {} end }
 GameFontNormal = { GetFont = function() return STANDARD_TEXT_FONT, 12, "" end }
+-- Font families (Blizzard's nameplate font: Friz for Latin, its Russian cut for Cyrillic).
+local function FontObj(file, h, flags) return { GetFont = function() return file, h, flags end } end
+local plateMembers = { roman = FontObj("Fonts\\FRIZQT__.TTF", 12, "SLUG"), russian = FontObj("Fonts\\FRIZQT___CYR.TTF", 12, "SLUG") }
+SystemFont_NamePlate = { GetName = function() return "SystemFont_NamePlate" end,
+  GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "SLUG" end,
+  GetFontObjectForAlphabet = function(self, a) return plateMembers[a] end }
+FONT_FAMILIES = {}
+function CreateFontFamily(name, members)
+  local fam = { name = name, members = members, GetFont = function() return members[1].file, members[1].height, members[1].flags end }
+  FONT_FAMILIES[name] = fam
+  return fam
+end
 hooksecurefunc = function(t, name, fn)
   local orig = t[name]
   t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
@@ -54,7 +66,11 @@ local function Region(kind)
   function m:SetDesaturated() end
   function m:AddMaskTexture() end
   function m:RemoveMaskTexture() end
-  function m:SetFont(f, s, o) self.font = { f, s, o } end
+  function m:SetFont(f, s, o) self.font = { f, s, o } self.fontObject = nil end
+  function m:SetFontObject(obj) self.fontObject = obj local f, s, o = obj.GetFont() self.font = { f, s, o } self.textColor = { 1, 1, 1 } end
+  function m:GetFontObject() return self.fontObject end
+  function m:SetTextHeight(h) self.textHeight = h end
+  function m:GetTextColor() return unpack(self.textColor or { 1, 1, 1 }) end
   function m:GetFont() return (self.font or {})[1] or STANDARD_TEXT_FONT, (self.font or {})[2] or 10, (self.font or {})[3] or "" end
   function m:SetText(t) self.text = t end
   function m:SetTextColor(r, g, b) self.textColor = { r, g, b } end

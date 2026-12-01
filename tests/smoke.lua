@@ -6,15 +6,17 @@ local function fire(e, a) handler(core, e, a) end
 -- /reload: the settings that must not change mid-game are written at logout.
 local function reload() fire("PLAYER_LOGOUT") ns.loggingOut = nil end
 local fails = 0
+-- Size a name is drawn at: SetTextHeight wins over the size given to SetFont, as in game.
+local function TextSize(t) return t.textHeight or (t.font and t.font[2]) end
 local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
 
-LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, style = { font = "ptsans" }, cast = { font = "PT Sans Narrow Bold" }, savedCVars = {} } -- a 0.1.x save
+LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, style = { font = "ptsans" }, cast = { font = "saira" }, savedCVars = {} } -- a 0.1.x save
 fire("ADDON_LOADED", "LensPlates")
 check(LensPlatesDB.profiles.Default.icons.size == 33 and LensPlatesDB.icons == nil, "old settings moved into the Default profile")
 check(ns.db == LensPlatesDB.profiles.Default and ns.db.friends.nameSize == 20, "Default active, old migrations still apply")
 ns.db.icons.size = 26
 check(ns.db.icons.enabled == true, "defaults loaded")
-check(ns.db.style.font == "robotocond" and ns.db.cast.font == "robotocond", "PT Sans (no longer shipped) saved settings move to Roboto Condensed")
+check(ns.db.style.font == "robotocond" and ns.db.cast.font == "tektur", "dropped fonts (PT Sans, Saira) move to their replacements")
 ns.db.style.font, ns.db.cast.font = "blizzard", "names"
 
 -- Arena: names readable, arena tokens readable by name, enemy class hidden, spec hidden.
@@ -42,7 +44,7 @@ check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):lower():
 check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
 check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly players shown as names")
-check(p2.UnitFrame.name.font and p2.UnitFrame.name.font[2] == 20, "friendly name enlarged")
+check(TextSize(p2.UnitFrame.name) == 20, "friendly name enlarged")
 check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
 check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
@@ -116,10 +118,10 @@ WORLD.units.nameplate4 = { player = true, peaceful = true, name = "Alliguy", cla
 fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
 local p4c = PLATES.nameplate4
 check(p4c.UnitFrame.healthBar.alpha == 0, "other-faction player's health bar hidden")
-check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
+check(TextSize(p4c.UnitFrame.name) == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
 ns.db.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 0, "hide bars on allies works without names-only")
-check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == ns.db.friends.nameSize, "ally name size applies to allies with the bar hidden")
+check(TextSize(p4c.UnitFrame.name) == ns.db.friends.nameSize, "ally name size applies to allies with the bar hidden")
 ns.db.friends.hideBars = false; ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 1, "hide bars off brings the bar back")
 ns.db.friends.hideBars = true
@@ -162,6 +164,11 @@ check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores f
 ns.db.style.enabled = true; ns.db.style.font = "arialn"; ns.RefreshAll()
 ns.db.style.font = "blizzard"; ns.RefreshAll()
 check(nm.font and not nm.font[1]:find("ARIALN"), "Blizzard default puts Blizzard's font back on a live plate")
+local fam = nm.fontObject
+local russian
+for _, m in ipairs(fam and fam.members or {}) do if m.alphabet == "russian" then russian = m end end
+check(russian and russian.file:find("FRIZQT___CYR") and russian.flags:find("OUTLINE"),
+  "Blizzard default keeps Blizzard's Russian font (font family), with our outline")
 ns.db.style.enabled = true; ns.db.style.font = "blizzard"; ns.db.style.shadow = false
 WORLD.units.nameplate5 = nil
 
@@ -652,10 +659,9 @@ do
   check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
   GetLocale = function() return "enUS" end
   check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
-  GetLocale = function() return "ruRU" end
-  check(ns.Style.FontPath("lens") ~= nil and ns.Style.FontPath("robotocond") ~= nil, "Cyrillic fonts kept on Russian clients")
-  check(ns.Style.FontPath("saira") == nil and ns.Style.FontPath("atkinson") == nil, "no Latin-only Saira/Atkinson on Russian clients")
   GetLocale = function() return "enUS" end
+  check(ns.Style.FontPath("saira"):find("Tektur") and ns.Style.FontPath("atkinson"):find("IBMPlexSansCondensed")
+    and ns.Style.FontPath("friz") == nil, "fonts without Russian letters fall back to their replacements")
   check(ns.Style.FontPath("ptsans"):find("RobotoCondensed") and ns.Style.FontPath("PT Sans Narrow Bold"):find("RobotoCondensed"),
     "old PT Sans settings draw Roboto Condensed")
   GetLocale = realLocale
@@ -712,7 +718,7 @@ ns.db.style.npcNameSize = 9; ns.db.style.hideNpcNames = true
 ns.db.style.targetScale = 150; ns.db.style.hideFriendlyNpcs = true; ns.db.style.healthText = "percent"
 ns.UpdateCVars(); ns.RefreshAll()
 local dn8 = PLATES.nameplate8.UnitFrame.name
-check(dn8.font and dn8.font[2] == 9, "NPC name size applies")
+check(TextSize(dn8) == 9, "NPC name size applies")
 check(dn8.alpha == 0, "NPC name hidden when not targeted")
 check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50", "target size CVar set")
 reload()
@@ -1082,9 +1088,9 @@ do
   local oldOpts = NamePlateSetupOptions
   NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
   local oF, oO, oP, oA = c.font, c.outline, c.iconPlace, c.textAlign
-  c.font, c.outline, c.iconPlace, c.textAlign = "saira", "THICKOUTLINE", "right", "LEFT"
+  c.font, c.outline, c.iconPlace, c.textAlign = "tektur", "THICKOUTLINE", "right", "LEFT"
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
-  check(bar.Text.font and tostring(bar.Text.font[1]):find("Saira") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
+  check(bar.Text.font and tostring(bar.Text.font[1]):find("Tektur") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
     "cast bar text uses its own font and outline")
   local tp = bar.Text.points[1]
   check(tp and tp[1] == "LEFT" and tp[2] == bar, "Left name stays on the bar with the icon outside on the right")

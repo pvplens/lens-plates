@@ -402,15 +402,25 @@ end
 
 local function SetTextSize(text, size)
 	if not text then return end
-	if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
+	if not text.lensOriginalFont then
+		local f, h, fl = text:GetFont()
+		text.lensOriginalFont = { f, h, fl, text.GetFontObject and text:GetFontObject() }
+	end
 	local original = text.lensOriginalFont
 	local path = Cast.FontPath()
 	local face = path or ns.Readable(original[1]) or STANDARD_TEXT_FONT
 	local outline = ns.db.cast.outline or "OUTLINE"
 	if (size and size > 0) or path or outline ~= "OUTLINE" then
-		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, Cast.Flags())
+		-- Blizzard's font: keep its family, so Russian target names still draw.
+		if path or not ns.Style.SetBlizzardFont(text, original[4], Cast.Flags()) then
+			text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, Cast.Flags())
+		end
 		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
 		text.lensFont = true
+	elseif text.lensFont and original[4] and text.SetFontObject then
+		text:SetFontObject(original[4])
+		ns.KeepTextHeight(text, nil)
+		text.lensFont = nil
 	elseif text.lensFont and original[1] then
 		text:SetFont(original[1], original[2], original[3] or "")
 		ns.KeepTextHeight(text, nil)
@@ -833,7 +843,7 @@ function Cast.Clear(plate)
 	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont
-			text:SetFont(o[1], o[2], o[3] or "")
+			if o[4] and text.SetFontObject then text:SetFontObject(o[4]) else text:SetFont(o[1], o[2], o[3] or "") end
 			ns.KeepTextHeight(text, nil)
 			text.lensFont = nil
 		end

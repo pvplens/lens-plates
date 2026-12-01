@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.75"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.76"
 
 local issecret = issecretvalue or function() return false end
 
@@ -1066,7 +1066,8 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				local st = type(profile) == "table" and profile.style
 				if type(st) == "table" and st.font == "lenstighter" then st.font = "lenstight" end
 				-- 0.3.71: PT Sans Narrow is no longer shipped; Roboto Condensed is the closest fit.
-				local gone = { ptsans = "robotocond", ["PT Sans Narrow Bold"] = "robotocond" }
+				-- 0.3.76: Saira and Atkinson (no Russian letters) and Friz/Morpheus/Skurri go too.
+				local gone = ns.Style.FONT_RENAMED
 				if type(st) == "table" and gone[st.font] then st.font = gone[st.font] end
 				local ca = type(profile) == "table" and profile.cast
 				if type(ca) == "table" and gone[ca.font] then ca.font = gone[ca.font] end
