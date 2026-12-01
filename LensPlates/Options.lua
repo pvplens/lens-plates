@@ -1344,7 +1344,9 @@ local function DrawPlate(p, sample, tabKey)
 	p.shield:SetStatusBarColor(ab.color.r, ab.color.g, ab.color.b, (ab.alpha or 60) / 100)
 
 	-- Name
-	local font = ns.Style.FontPath(ns.Style.FontKey()) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+	-- Blizzard default: the font Blizzard gives nameplate names, so the preview matches the game.
+	local plateFont = rawget(_G, "SystemFont_NamePlate") or GameFontNormal
+	local font = ns.Style.FontPath(ns.Style.FontKey()) or (plateFont and ns.Readable(plateFont:GetFont(), "string")) or STANDARD_TEXT_FONT
 	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 14)
 	p.name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 	ns.Style.SetShadow(p.name, s.shadow)

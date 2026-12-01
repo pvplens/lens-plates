@@ -3,7 +3,7 @@
 ## Notes: Focused PvP nameplates: class, spec and role icons, healer icons, arena numbers, flag and orb carriers, totems. /lensplates
 ## Author: PVP Lens
 ## IconTexture: Interface\AddOns\LensPlates\Media\Icon
-## Version: 0.3.69
+## Version: 0.3.70
 ## X-Website: https://pvplens.com
 ## Category: PvP
 ## X-License: All Rights Reserved

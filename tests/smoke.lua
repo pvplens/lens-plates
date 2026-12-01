@@ -139,6 +139,9 @@ local nm = PLATES.nameplate5.UnitFrame.name
 check(nm.font and nm.font[1]:find("ARIALN") and nm.shadow and nm.shadow[1] == 1, "font face and shadow applied to names")
 ns.db.style.enabled = false; ns.RefreshAll()
 check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores font and shadow")
+ns.db.style.enabled = true; ns.db.style.font = "arialn"; ns.RefreshAll()
+ns.db.style.font = "blizzard"; ns.RefreshAll()
+check(nm.font and not nm.font[1]:find("ARIALN"), "Blizzard default puts Blizzard's font back on a live plate")
 ns.db.style.enabled = true; ns.db.style.font = "blizzard"; ns.db.style.shadow = false
 WORLD.units.nameplate5 = nil
 

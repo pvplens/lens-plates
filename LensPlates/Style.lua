@@ -711,10 +711,13 @@ function Style.Apply(plate, unit, info)
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(Style.FontKey())
-		if face or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
+		-- Once we have set a font, "Blizzard default" must put Blizzard's back: the name's
+		-- current font is our last pick, so it comes from the copy taken before we changed it.
+		if face or name.lensOriginalFont or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
 			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
-			font = face or ns.Readable(font) or STANDARD_TEXT_FONT
+			local original = name.lensOriginalFont
+			font = face or ns.Readable(original[1], "string") or ns.Readable(font, "string") or STANDARD_TEXT_FONT
 			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
 			name:SetFont(font, size, ns.FontFlags(s.outline))
 			ns.KeepTextHeight(name, size)
