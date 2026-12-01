@@ -28,7 +28,7 @@ local TEST_KINDS = {
 	grounding = { kind = "generic", buff = "Interface\\Icons\\Spell_Nature_GroundingTotem", important = true },
 	healingStream = { kind = "generic", buff = "Interface\\Icons\\INV_Spear_04" },
 }
--- Glow around totem icons (Oliver's pick, 0.3.74): a bright edge hugging the icon, Blizzard's
+-- Glow around totem icons (Oliver's pick, 0.3.75): a bright edge hugging the icon, Blizzard's
 -- ability proc ring, drawn additively behind the icon. Important totems glow in their own colour.
 -- (Until 0.3.73 this was UI-ActionButton-Border at 1.9x, whose light sat under the icon border.)
 local GLOW_TEXTURE = "Interface\\SpellActivationOverlay\\IconAlert"

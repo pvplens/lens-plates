@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.74"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.75"
 
 local issecret = issecretvalue or function() return false end
 
@@ -1160,9 +1160,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			end
 			LensPlatesDB.migrated365 = true
 		end
-		-- 0.3.74: "Glow on important totems" (on/off) becomes Totem glow: off, important or all.
+		-- 0.3.75: "Glow on important totems" (on/off) becomes Totem glow: off, important or all.
 		-- Oliver asked for a glow on every totem, so profiles that had it on now glow on all.
-		if not LensPlatesDB.migrated374 then
+		if not LensPlatesDB.migrated375 then
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local t = type(profile) == "table" and profile.totems
 				if type(t) == "table" then
@@ -1170,7 +1170,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 					t.glow = nil
 				end
 			end
-			LensPlatesDB.migrated374 = true
+			LensPlatesDB.migrated375 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
