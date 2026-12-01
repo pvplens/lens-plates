@@ -536,6 +536,36 @@ do
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
 end
+-- 0.3.72: the target stands for the settings page that is open.
+do
+  WORLD.units.nameplate17 = { friend = true, name = "PvP Training Dummy" }
+  local realIsUnit, realTime = UnitIsUnit, GetTime
+  UnitIsUnit = function(a, b) if b == "target" then return a == "nameplate17" end return realIsUnit(a, b) end
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate17")
+  ns.previewTab = "totems"
+  local clock = 0
+  GetTime = function() return clock end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
+  local t = p.lensHolder.totem
+  check(t and t.shown and (t.tex.texture or ""):find("Psyfiend"), "test mode, Totems page: target is a Psyfiend")
+  check(t.cd and t.cd.shown, "test mode, Totems page: Psyfiend shows its time left")
+  check(not p.lensHolder.icon.shown, "test mode, Totems page: no class icon on the totem")
+  check(not (p.lensCastSample and p.lensCastSample.shown), "test mode, Totems page: no sample cast on the totem")
+  clock = ns.TEST_TOTEM_SECONDS * 2
+  ns.RefreshAll()
+  check(t.shown and t.sample and t.sample.shown and (t.sample.icon.texture or ""):find("Grounding"), "test mode, Totems page: Grounding buff with its glow")
+  ns.db.totems.important = false
+  ns.RefreshAll()
+  check(not t.sample.shown, "test mode, Totems page: important buffs off hides the Grounding sample")
+  ns.db.totems.important = true
+  ns.previewTab = "bgs"
+  ns.RefreshAll()
+  check(not t.shown and p.lensHolder.icon.shown, "test mode, Battlegrounds page: target is a player again, with a carrier icon")
+  ns.previewTab = nil
+  ns.RefreshAll()
+  UnitIsUnit, GetTime = realIsUnit, realTime
+  WORLD.units.nameplate17 = nil
+end
 SlashCmdList.LENSPLATES("test")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == namesOnlyBefore, "test mode off: allies still names only")
 check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode off: friendly NPC plates untouched")

@@ -416,12 +416,16 @@ local function ApplyTestData(unit, info)
 		info.sampleArena = true
 	end
 	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then info.carrier = (n % 8 == 0) and 7 or 0 end
+	-- On the Battlegrounds page your target carries a flag (an orb with flags switched off).
+	if info.testTarget and ns.previewTab == "bgs" and info.carrier == nil then
+		info.carrier = ns.db.carriers.flags and 0 or 7
+	end
 end
 
 -------------------------------------------------------------------------------
 
 function Icons.Apply(plate, unit, info)
-	if ns.testMode then ApplyTestData(unit, info) end
+	if ns.testMode and not info.testTotem then ApplyTestData(unit, info) end
 	local h = Holder(plate)
 	local icon = h.icon
 	local shown = false

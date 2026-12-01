@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.71"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.72"
 
 local issecret = issecretvalue or function() return false end
 
@@ -104,6 +104,16 @@ function ns.TestShowsCarriers()
 	if where == "arena" then return false end
 	if ns.previewTab == "bgs" then return true end
 	return not (ns.db and ns.db.arena and ns.db.arena.enabled)
+end
+
+-- On the Totems page, test mode turns your target into an enemy totem. It steps through each
+-- kind the page has settings for, a few seconds each: Psyfiend (purple, time left), Capacitor
+-- (blue), a totem with an important buff (Grounding, warm glow) and one with another buff.
+local TEST_TOTEMS = { "psyfiend", "capacitor", "grounding", "healingStream" }
+ns.TEST_TOTEM_SECONDS = 4
+function ns.TestTotem()
+	local step = math.floor(GetTime() / ns.TEST_TOTEM_SECONDS)
+	return TEST_TOTEMS[step % #TEST_TOTEMS + 1]
 end
 
 -------------------------------------------------------------------------------
@@ -796,7 +806,7 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy" }
+	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem" }
 local function Signature(info)
 	local parts = {}
 	for i, field in ipairs(SIG_FIELDS) do
@@ -821,10 +831,22 @@ local function ApplyPlate(unit, onlyIfChanged)
 	local info = ns.UnitInfo(unit)
 	-- Test mode: whatever you target (a player or a training dummy) is drawn as an enemy,
 	-- so enemy settings can be tuned anywhere (a city, a friendly zone).
-	if ns.testMode and not info.isEnemy and readable(call(UnitIsUnit, unit, "target"), "boolean") then
+	local isTarget = ns.testMode and readable(call(UnitIsUnit, unit, "target"), "boolean") == true
+	if isTarget and not info.isEnemy then
 		info.isEnemy, info.isFriend, info.testEnemy = true, false, true
 	end
 	ns.Data.Enrich(unit, info)
+	-- The target stands for the settings page that is open: on Totems it becomes an enemy
+	-- totem, cycling through the kinds that page can change (see ns.TestTotem).
+	if isTarget then
+		info.testTarget = true
+		local kind = ns.previewTab == "totems" and ns.TestTotem()
+		if kind then
+			info.testTotem, info.isEnemy, info.isFriend, info.testEnemy = kind, true, false, true
+			info.isPlayer, info.isMinion, info.isOthersPet, info.isGhost = false, true, false, false
+			info.class, info.role, info.specID, info.arenaIndex, info.partyIndex, info.carrier = nil, nil, nil, nil, nil, nil
+		end
+	end
 	local sig = Signature(info)
 	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
 	plate.lensSig, plate.lensSigUnit = sig, unit

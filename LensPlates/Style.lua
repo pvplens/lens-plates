@@ -680,7 +680,7 @@ function Style.Apply(plate, unit, info)
 	-- Test mode's stand-in enemy gets an enemy-coloured bar (class colour with that option on).
 	if bar then
 		local testColor
-		if info.testEnemy then
+		if info.testEnemy and not info.testTotem then
 			local cc = s.enemyClassBars and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 			testColor = cc and { cc.r, cc.g, cc.b } or { 0.9, 0.1, 0.1 }
 		end

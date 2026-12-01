@@ -806,7 +806,8 @@ function Cast.Apply(plate, unit, info)
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
-	local wantSample = ns.testMode and show and ns.Target and ns.Target.Is(unit, "target")
+	-- Not on the Totems page, where the target stands in for a totem.
+	local wantSample = ns.testMode and show and not info.testTotem and ns.Target and ns.Target.Is(unit, "target")
 	ok, err = pcall(DrawSample, plate, bar, wantSample)
 	if not ok then ns.LogError("Cast sample", err) end
 end

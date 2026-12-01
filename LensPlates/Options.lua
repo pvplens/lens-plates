@@ -884,7 +884,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)

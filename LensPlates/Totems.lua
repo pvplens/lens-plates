@@ -20,6 +20,14 @@ local KINDS = {
 	generic = { icon = GENERIC_ICON, color = { 0.55, 0.75, 0.55 } },
 }
 local IMPORTANT_COLOR = { 1, 0.35, 0.2 }
+-- Test mode's sample totems (Core.lua ns.TestTotem). Grounding and Healing Stream are plain
+-- totems whose buff icon covers the totem icon, as Blizzard's aura container draws it.
+local TEST_KINDS = {
+	psyfiend = { kind = "psyfiend" },
+	capacitor = { kind = "capacitor" },
+	grounding = { kind = "generic", buff = "Interface\\Icons\\Spell_Nature_GroundingTotem", important = true },
+	healingStream = { kind = "generic", buff = "Interface\\Icons\\INV_Spear_04" },
+}
 -- A soft square light around important totem icons, in the totem's colour.
 local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
 
@@ -137,6 +145,38 @@ local function SetAuras(t, unit)
 	end
 end
 
+-- Test mode's stand-in for a buff Blizzard's aura container would draw on a real totem.
+local function SetSampleBuff(t, sample)
+	local s = ns.db.totems
+	local want = sample and sample.buff and ((sample.important and s.important) or (not sample.important and s.otherBuffs))
+	if not want then
+		if t.sample then t.sample:Hide() end
+		return
+	end
+	local b = t.sample
+	if not b then
+		b = CreateFrame("Frame", nil, t)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetAllPoints()
+		b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		b.border = b:CreateTexture(nil, "BACKGROUND")
+		b.border:SetPoint("TOPLEFT", -2, 2)
+		b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+		b.border:SetColorTexture(unpack(IMPORTANT_COLOR))
+		b.glow = MakeGlow(b)
+		b.glow:SetVertexColor(unpack(IMPORTANT_COLOR))
+		t.sample = b
+	end
+	b:SetAllPoints(t)
+	b:SetFrameLevel(t:GetFrameLevel() + (sample.important and 4 or 3))
+	b.icon:SetTexture(sample.buff)
+	b.border:SetShown(sample.important and true or false)
+	local size = (s.size or 30) * 1.9
+	b.glow:SetSize(size, size)
+	b.glow:SetShown((sample.important and s.glow) and true or false)
+	b:Show()
+end
+
 -- Health bar tint that survives Blizzard's own colour updates.
 local function BarTexture(plate)
 	return ns.HealthBar(plate)
@@ -174,7 +214,10 @@ function Totems.Apply(plate, unit, info)
 	end
 	local t = TotemFrame(plate)
 	local kind = "generic"
-	if Has(UnitChannelInfo, unit) then
+	local sample = info.testTotem and TEST_KINDS[info.testTotem]
+	if sample then
+		kind = sample.kind
+	elseif Has(UnitChannelInfo, unit) then
 		kind = "psyfiend"
 	elseif Has(UnitCastingInfo, unit) then
 		kind = "capacitor"
@@ -198,8 +241,10 @@ function Totems.Apply(plate, unit, info)
 		end
 	end
 	-- First seen = summoned: the plate appears with the totem.
-	if plate.lensTotemUnit ~= unit then
-		plate.lensTotemUnit, plate.lensTotemSince = unit, GetTime()
+	-- A test totem counts as summoned each time the sample changes.
+	local seen = unit .. (info.testTotem or "")
+	if plate.lensTotemUnit ~= seen then
+		plate.lensTotemUnit, plate.lensTotemSince = seen, GetTime()
 	end
 	if t.cd then
 		if s.timer and k.duration then
@@ -210,7 +255,8 @@ function Totems.Apply(plate, unit, info)
 		end
 	end
 	t:Show()
-	SetAuras(t, kind == "generic" and unit or nil)
+	SetAuras(t, (kind == "generic" and not sample) and unit or nil)
+	SetSampleBuff(t, sample)
 	if s.colorBar then
 		TintBar(plate, important and IMPORTANT_COLOR or k.color)
 	else
@@ -224,6 +270,7 @@ function Totems.Clear(plate)
 	if h and h.totem then
 		h.totem:Hide()
 		SetAuras(h.totem, nil)
+		SetSampleBuff(h.totem, nil)
 	end
 	if plate.lensTotemColor then
 		plate.lensTotemColor = nil
