@@ -132,14 +132,31 @@ local KIND = {
 	standard = "interruptible", applyingcrafting = "interruptible", applyingtalents = "interruptible",
 }
 
-local function Paint(bar)
+local EndKick -- below, with the interrupted state
+
+local function Paint(bar, isFull)
 	if not bar.lensOn then return end
+	-- A new cast (Blizzard paints it with isFull false) or a live one ends the interrupted look.
+	if bar.lensKicked and (isFull == false or bar.casting or bar.channeling or bar.reverseChanneling) then
+		EndKick(bar)
+	end
 	local s = ns.db.cast
 	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or nil
 	if not path and not s.colors then return end
 	-- Blizzard's cast art is already coloured; own colours need a plain texture under them.
 	path = path or "Interface\\TargetingFrame\\UI-StatusBar"
 	local colors = Colors()
+	-- Interrupted (or failed). In PvP the bar type is hidden, so it can't say so; this flag,
+	-- set when Blizzard plays its interrupt animation, does. Without it the bar kept the colour
+	-- of the cast that was kicked.
+	if bar.lensKicked then
+		local c = colors.interrupted
+		bar:SetStatusBarTexture(path)
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		local fill = bar:GetStatusBarTexture()
+		if fill and fill.SetVertexColor then fill:SetVertexColor(c.r, c.g, c.b) end
+		return
+	end
 	local raw = bar.barType
 	local hidden = issecretvalue and issecretvalue(raw)
 	local barType = not hidden and (readable(raw, "string") or "standard") or nil
@@ -342,16 +359,23 @@ end
 
 -- Spell name, icon, target and the two highlights, each switched on the bar itself. Blizzard
 -- shows and hides them as casts come and go, so a hidden piece is hidden again after.
-local function HideAgain(self) if self.lensHidden then self:SetAlpha(0) end end
+-- While a bar shows who interrupted, the spell name shows even when switched off (it says
+-- "Interrupted") and the spell target can make way for the interrupter's name.
+local function Hidden(region)
+	return (region.lensHidden and not region.lensKickShow) or region.lensKickHide or false
+end
+local function HideAgain(self) if Hidden(self) then self:SetAlpha(0) end end
+local function HookHide(region)
+	if region.lensHideHooked then return end
+	region.lensHideHooked = true
+	hooksecurefunc(region, "Show", HideAgain)
+	hooksecurefunc(region, "SetAlpha", function(self, a) if Hidden(self) and a ~= 0 then self:SetAlpha(0) end end)
+end
 local function ShowPiece(region, on)
 	if not region then return end
 	region.lensHidden = not on or nil
-	if not region.lensHideHooked then
-		region.lensHideHooked = true
-		hooksecurefunc(region, "Show", HideAgain)
-		hooksecurefunc(region, "SetAlpha", function(self, a) if self.lensHidden and a ~= 0 then self:SetAlpha(0) end end)
-	end
-	region:SetAlpha(on and 1 or 0)
+	HookHide(region)
+	region:SetAlpha(Hidden(region) and 0 or 1)
 end
 
 local function ShowPieces(bar, s)
@@ -416,6 +440,139 @@ local function SetTextSize(text, size)
 		ns.KeepTextHeight(text, nil)
 		text.lensFont = nil
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Interrupted: when Blizzard plays its interrupt animation (a kick, a stun, or the caster
+-- moving), the bar takes the "Interrupted or failed" colour (Paint) and says who interrupted.
+-- The interrupter comes from Blizzard's own cast event, the same one Blizzard uses for its
+-- "Interrupted by" text. Where it goes is the "Who interrupted" setting:
+--   bar   "Interrupted by Name" on the bar (Blizzard's wording, name in class colour)
+--   under "Interrupted" on the bar, the name under it, on the spell target's side
+--   end   "Interrupted" on the bar, the name at the bar's right end
+--   off   "Interrupted" only
+-- Names are never cut: the name has no width limit.
+
+Cast.KICK_PLACES = { bar = true, under = true, ["end"] = true, off = true }
+
+-- Argument position of the interrupter in each cast event Blizzard's bar handles.
+local KICKER_ARG = { UNIT_SPELLCAST_INTERRUPTED = 4, UNIT_SPELLCAST_CHANNEL_STOP = 4, UNIT_SPELLCAST_EMPOWER_STOP = 5 }
+
+local function InterruptedText() return INTERRUPTED or "Interrupted" end
+
+-- The interrupter's name and class colour. Either can be hidden in PvP: a hidden name is still
+-- shown (the game draws it), a hidden class leaves the name white.
+local function Kicker(guid)
+	if type(guid) == "nil" or not UnitNameFromGUID then return nil end
+	local ok, name, color = pcall(function()
+		local n = UnitNameFromGUID(guid)
+		if type(n) == "nil" then return nil end
+		if readable(n, "string") == "" then return nil end
+		local class
+		if UnitClassFromGUID then class = select(2, UnitClassFromGUID(guid)) end
+		class = readable(class, "string")
+		return n, class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	end)
+	if ok then return name, color end
+end
+Cast.Kicker = Kicker
+
+local function KickLabel(bar)
+	local label = bar.lensKicker
+	if not label then
+		label = bar:CreateFontString(nil, "OVERLAY")
+		label:SetWordWrap(false)
+		bar.lensKicker = label
+	end
+	return label
+end
+
+-- Size, font and place of the interrupter's name, following the cast bar's text.
+function Cast.PlaceKicker(label, bar, place, targetSide, size)
+	label:SetFont(Cast.FontPath() or STANDARD_TEXT_FONT, size, Cast.Flags())
+	label:ClearAllPoints()
+	if place == "under" then
+		if targetSide == "left" then
+			label:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+			label:SetJustifyH("LEFT")
+		else
+			label:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
+			label:SetJustifyH("RIGHT")
+		end
+	else
+		label:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+		label:SetJustifyH("RIGHT")
+	end
+end
+
+local function KickPiece(region, show, hide)
+	if not region then return end
+	region.lensKickShow, region.lensKickHide = show or nil, hide or nil
+	HookHide(region)
+	region:SetAlpha(Hidden(region) and 0 or 1)
+end
+
+EndKick = function(bar)
+	bar.lensKicked, bar.lensKickPending = nil, nil
+	if bar.lensKicker then bar.lensKicker:Hide() end
+	KickPiece(bar.Text, false, false)
+	KickPiece(bar.CastTargetNameText, false, false)
+end
+Cast.EndKick = function(bar) return EndKick(bar) end
+
+local function ShowKick(bar, event, guid)
+	local s = ns.db.cast
+	local place = Cast.KICK_PLACES[s.kickName] and s.kickName or "under"
+	-- A failed cast keeps Blizzard's "Failed"; nobody interrupted it.
+	if event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_FAILED_QUIET" then
+		KickPiece(bar.Text, true, false)
+		return
+	end
+	local name, color
+	if place ~= "off" then name, color = Kicker(guid) end
+	local text = bar.Text
+	if text and (place ~= "bar" or not name) then
+		-- "bar" with a name keeps Blizzard's own "Interrupted by Name" (class coloured).
+		pcall(text.SetText, text, InterruptedText())
+	end
+	KickPiece(text, true, false)
+	if name and (place == "under" or place == "end") then
+		local label = KickLabel(bar)
+		local size = (s.textSize or 0) > 0 and s.textSize
+			or (text and readable(select(2, call(text.GetFont, text)), "number")) or 10
+		Cast.PlaceKicker(label, bar, place, s.targetPlace, size)
+		local ok = pcall(label.SetText, label, name)
+		if ok then
+			if color then label:SetTextColor(color.r, color.g, color.b) else label:SetTextColor(1, 1, 1) end
+			label:Show()
+			-- Under the bar the name takes the spell target's place.
+			if place == "under" then KickPiece(bar.CastTargetNameText, false, true) end
+		end
+	end
+end
+Cast.ShowKickForTest = ShowKick
+
+local function OnKickAnim(bar)
+	if not bar.lensOn then return end
+	bar.lensKicked, bar.lensKickPending = true, true
+	Paint(bar, true)
+end
+
+-- Runs after Blizzard's own handler: the interrupt animation has played (above) by now.
+local function OnCastEvent(bar, event, ...)
+	if not bar.lensKickPending then return end
+	bar.lensKickPending = nil
+	local at = KICKER_ARG[event]
+	local guid = at and select(at, ...)
+	local ok, err = pcall(ShowKick, bar, event, guid)
+	if not ok then ns.LogError("Cast interrupted", err) end
+end
+
+local function HookKicks(bar)
+	if bar.lensKickHooked or not bar.PlayInterruptAnims then return end
+	bar.lensKickHooked = true
+	hooksecurefunc(bar, "PlayInterruptAnims", OnKickAnim)
+	bar:HookScript("OnEvent", OnCastEvent)
 end
 
 -------------------------------------------------------------------------------
@@ -801,6 +958,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetSpark, bar, s.spark)
 
 	bar.lensOn = true
+	pcall(HookKicks, bar)
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
 		bar.lensPaintHooked = true
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
@@ -821,6 +979,7 @@ function Cast.Clear(plate)
 		plate.lensCastHidden = nil
 	end
 	bar.lensOn = nil
+	pcall(EndKick, bar)
 	if plate.lensCastSample then plate.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.lensWidth then pcall(KeepWidth, bar, 0) end
