@@ -8,12 +8,14 @@ local function reload() fire("PLAYER_LOGOUT") ns.loggingOut = nil end
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
 
-LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, savedCVars = {} } -- a 0.1.x save
+LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, style = { font = "ptsans" }, cast = { font = "PT Sans Narrow Bold" }, savedCVars = {} } -- a 0.1.x save
 fire("ADDON_LOADED", "LensPlates")
 check(LensPlatesDB.profiles.Default.icons.size == 33 and LensPlatesDB.icons == nil, "old settings moved into the Default profile")
 check(ns.db == LensPlatesDB.profiles.Default and ns.db.friends.nameSize == 20, "Default active, old migrations still apply")
 ns.db.icons.size = 26
 check(ns.db.icons.enabled == true, "defaults loaded")
+check(ns.db.style.font == "robotocond" and ns.db.cast.font == "robotocond", "PT Sans (no longer shipped) saved settings move to Roboto Condensed")
+ns.db.style.font, ns.db.cast.font = "blizzard", "names"
 
 -- Arena: names readable, arena tokens readable by name, enemy class hidden, spec hidden.
 WORLD.instance, WORLD.resting = "arena", false
@@ -440,9 +442,9 @@ do
   local _, b2 = ns.Profiles.PresetProfile("blitz")
   check(b2.target.arrowColor.r > 0.8, "editing a preset profile's colour leaves the preset alone")
   -- Match BG Lens: its active profile's bar texture and font are used, and followed live.
-  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "lensflat", font = "PT Sans Narrow Bold" } } } }
+  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "lensflat", font = "Inter SemiBold" } } } }
   ns.db.style.matchBGLens = true
-  check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "ptsans", "match BG Lens uses its bar and font")
+  check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "inter", "match BG Lens uses its bar and font")
   LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
   check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
   ns.db.style.matchBGLens = false
@@ -586,6 +588,12 @@ do
   check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
   GetLocale = function() return "enUS" end
   check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
+  GetLocale = function() return "ruRU" end
+  check(ns.Style.FontPath("lens") ~= nil and ns.Style.FontPath("robotocond") ~= nil, "Cyrillic fonts kept on Russian clients")
+  check(ns.Style.FontPath("saira") == nil and ns.Style.FontPath("atkinson") == nil, "no Latin-only Saira/Atkinson on Russian clients")
+  GetLocale = function() return "enUS" end
+  check(ns.Style.FontPath("ptsans"):find("RobotoCondensed") and ns.Style.FontPath("PT Sans Narrow Bold"):find("RobotoCondensed"),
+    "old PT Sans settings draw Roboto Condensed")
   GetLocale = realLocale
 end
 do
@@ -1010,9 +1018,9 @@ do
   local oldOpts = NamePlateSetupOptions
   NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
   local oF, oO, oP, oA = c.font, c.outline, c.iconPlace, c.textAlign
-  c.font, c.outline, c.iconPlace, c.textAlign = "ptsans", "THICKOUTLINE", "right", "LEFT"
+  c.font, c.outline, c.iconPlace, c.textAlign = "saira", "THICKOUTLINE", "right", "LEFT"
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
-  check(bar.Text.font and tostring(bar.Text.font[1]):find("PTSans") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
+  check(bar.Text.font and tostring(bar.Text.font[1]):find("Saira") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
     "cast bar text uses its own font and outline")
   local tp = bar.Text.points[1]
   check(tp and tp[1] == "LEFT" and tp[2] == bar, "Left name stays on the bar with the icon outside on the right")

@@ -78,7 +78,7 @@ end
 local function Fonts()
 	local list = {}
 	-- Only fonts that load, and each font file once: SharedMedia lists the game's fonts and
-	-- ours again under other names ("Friz Quadrata TT", "PT Sans Narrow Bold").
+	-- ours again under other names ("Friz Quadrata TT", "Lens Bold").
 	local seen = {}
 	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):match("([^\\]+)$") or path end
 	for _, entry in ipairs(ns.Style.FONTS) do

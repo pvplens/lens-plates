@@ -38,8 +38,11 @@ Style.FONTS = {
 	{ "blizzard", "Blizzard default" },
 	{ "lens", "Lens Bold", MEDIA .. "Montserrat-Bold.ttf" },
 	{ "lenstight", "Lens Bold, tight", MEDIA .. "LensTight-Bold.ttf" },
-	{ "ptsans", "PT Sans Narrow Bold", MEDIA .. "PTSansNarrow-Bold.ttf" },
 	{ "inter", "Inter SemiBold", MEDIA .. "Inter-SemiBold.ttf" },
+	-- 0.3.71: replace PT Sans Narrow (Oliver's pick from the 2026-12-01 mockup).
+	{ "robotocond", "Roboto Condensed Bold", MEDIA .. "RobotoCondensed-Bold.ttf" },
+	{ "saira", "Saira Semi Condensed Bold", MEDIA .. "SairaSemiCondensed-Bold.ttf", latinOnly = true },
+	{ "atkinson", "Atkinson Hyperlegible Bold", MEDIA .. "AtkinsonHyperlegible-Bold.ttf", latinOnly = true },
 	{ "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
 	{ "arialn", "Arial Narrow", "Fonts\\ARIALN.TTF" },
 	{ "morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },
@@ -72,18 +75,23 @@ function Style.FontWorks(path)
 end
 
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
--- The fonts we ship (Lens, PT Sans, Inter) have no Korean or Chinese letters: names would
--- show blank there, so those clients keep Blizzard's own font.
+-- None of the fonts we ship has Korean or Chinese letters, and Saira and Atkinson have no
+-- Russian ones: names would show blank there, so those clients keep Blizzard's own font.
 local NO_LATIN_ONLY = { koKR = true, zhCN = true, zhTW = true }
-local function Usable(path)
-	if path and NO_LATIN_ONLY[GetLocale and GetLocale() or ""] and path:find("LensPlates", 1, true) then return nil end
-	return path
+local function Usable(entry)
+	local locale = GetLocale and GetLocale() or ""
+	local ours = entry[3]:find("LensPlates", 1, true)
+	if ours and (NO_LATIN_ONLY[locale] or (entry.latinOnly and locale == "ruRU")) then return nil end
+	return entry[3]
 end
+
+-- Fonts we no longer ship, and the one that replaces each in saved settings.
+Style.FONT_RENAMED = { ptsans = "robotocond", ["PT Sans Narrow Bold"] = "robotocond" }
 
 function Style.FontPath(key)
 	if not key or key == "blizzard" then return nil end
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[1] == key then return Usable(entry[3]) end
+		if entry[1] == key then return entry[3] and Usable(entry) end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	local path = LSM and LSM:Fetch("font", key, true)
@@ -91,8 +99,11 @@ function Style.FontPath(key)
 	-- A font we ship, named the way other addons name it ("PT Sans Narrow Bold"), works
 	-- without the addon that registered it.
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[2] == key then return Usable(entry[3]) end
+		if entry[2] == key then return entry[3] and Usable(entry) end
 	end
+	-- A font we dropped (PT Sans Narrow, 0.3.71), e.g. named by BG Lens: use its replacement.
+	local renamed = Style.FONT_RENAMED[key]
+	if renamed then return Style.FontPath(renamed) end
 	return nil
 end
 
@@ -131,7 +142,7 @@ end
 
 -- BG Lens font names that Lens Plates ships itself (same files), so they work without SharedMedia.
 local BGLENS_FONTS = {
-	["Lens Bold"] = "lens", ["PT Sans Narrow Bold"] = "ptsans", ["Inter SemiBold"] = "inter",
+	["Lens Bold"] = "lens", ["Inter SemiBold"] = "inter",
 	["Friz Quadrata"] = "friz", ["Blizzard"] = "blizzard", [""] = "blizzard",
 }
 

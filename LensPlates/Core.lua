@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.70"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.71"
 
 local issecret = issecretvalue or function() return false end
 
@@ -261,7 +261,7 @@ ns.PRESETS = {
 		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
-	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, PT Sans names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
+	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, Roboto Condensed names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
 		["arena.enabled"] = false, ["carriers.size"] = 39, ["cast.height"] = 18, ["cast.showIcon"] = false,
 		["cast.textAlign"] = "LEFT", ["cast.textSize"] = 14, ["cast.texture"] = "lenssoft", ["cast.timer"] = false,
 		["friends.nameSize"] = 16, ["healer.glowColor"] = { r = 0.627, g = 0.933, b = 1 },
@@ -269,7 +269,7 @@ ns.PRESETS = {
 		["icons.borderColor"] = { r = 1, g = 0.737, b = 0.388 }, ["icons.borderSize"] = 3,
 		["icons.roleShow"] = "healers", ["icons.size"] = 43, ["icons.where"] = "always", ["icons.y"] = 7,
 		["style.barShade"] = 30, ["style.border"] = true, ["style.enemyClassBars"] = true,
-		["style.enemyHeight"] = 13, ["style.font"] = "ptsans", ["style.friendlyClassBars"] = true,
+		["style.enemyHeight"] = 13, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
 		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
 		["style.hideFriendlyNpcs"] = true, ["style.hideGhosts"] = true, ["style.hideNpcNames"] = true,
 		["style.nameSize"] = 16, ["style.shadow"] = true, ["style.stackBy"] = "bar", ["style.stackFriends"] = true,
@@ -291,7 +291,7 @@ ns.DEFAULT_PRESETS = {
 		["icons.enemy"] = true, ["icons.enemyKind"] = "class", ["icons.friendly"] = true,
 		["icons.friendlyKind"] = "class", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
 		["icons.where"] = "always", ["icons.y"] = 11, ["style.border"] = true, ["style.enemyClassBars"] = true,
-		["style.enemyHeight"] = 11, ["style.font"] = "PT Sans Narrow Bold", ["style.friendlyClassBars"] = true,
+		["style.enemyHeight"] = 11, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
 		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
 		["style.nameSize"] = 13, ["style.nonTargetAlpha"] = 50, ["style.plateWidth"] = 140,
 		["style.targetScale"] = 160, ["style.texture"] = "lensedge", ["target.arrowY"] = 2,
@@ -1008,6 +1008,11 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local st = type(profile) == "table" and profile.style
 				if type(st) == "table" and st.font == "lenstighter" then st.font = "lenstight" end
+				-- 0.3.71: PT Sans Narrow is no longer shipped; Roboto Condensed is the closest fit.
+				local gone = { ptsans = "robotocond", ["PT Sans Narrow Bold"] = "robotocond" }
+				if type(st) == "table" and gone[st.font] then st.font = gone[st.font] end
+				local ca = type(profile) == "table" and profile.cast
+				if type(ca) == "table" and gone[ca.font] then ca.font = gone[ca.font] end
 				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
 				local ic = type(profile) == "table" and profile.icons
 				if type(ic) == "table" then ic.bgSize = nil end
