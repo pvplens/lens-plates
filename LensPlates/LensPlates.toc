@@ -5,6 +5,7 @@
 ## IconTexture: Interface\AddOns\LensPlates\Media\Icon
 ## Version: 0.3.79
 ## X-Website: https://pvplens.com
+## X-Curse-Project-ID: 1842524
 ## Category: PvP
 ## X-License: All Rights Reserved
 ## SavedVariables: LensPlatesDB
