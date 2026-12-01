@@ -304,6 +304,40 @@ local function build()
     layout()
 end
 
+
+-------------------------------------------------------------------------------
+-- Stealth probe: can we see an enemy cast Stealth, Vanish, Prowl, Shadowmeld or Camouflage?
+-- Prints each one seen, and how many enemy casts the game hid. /ltb stealth for a summary.
+
+local STEALTH = {
+    [1784] = "Stealth", [1856] = "Vanish", [5215] = "Prowl", [58984] = "Shadowmeld",
+    [199483] = "Camouflage", [115191] = "Stealth", [11327] = "Vanish",
+}
+local probe = { seen = 0, hidden = 0, readable = 0 }
+local casts = CreateFrame("Frame")
+casts:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+casts:SetScript("OnEvent", function(_, _, unit, _, spellID)
+    if type(unit) ~= "string" or not unit:find("^nameplate") or not enemyPlayer(unit) then return end
+    if issecret(spellID) then
+        probe.hidden = probe.hidden + 1
+        return
+    end
+    probe.readable = probe.readable + 1
+    local name = STEALTH[spellID]
+    if name then
+        probe.seen = probe.seen + 1
+        local who = readable(call(UnitName, unit), "string") or unit
+        local plate = readable(call(UnitExists, unit), "boolean")
+        print(("|cff2fd5c5Lens Targeted By|r stealth probe: %s cast %s (%d); plate still there: %s"):format(
+            who, name, spellID, tostring(plate)))
+    end
+end)
+
+local function probeSummary()
+    print(("|cff2fd5c5Lens Targeted By|r stealth probe: %d stealth casts seen; enemy casts readable %d, hidden %d."):format(
+        probe.seen, probe.readable, probe.hidden))
+end
+
 -------------------------------------------------------------------------------
 -- Commands
 
@@ -312,6 +346,7 @@ local HELP = {
     "/ltb scale 50-300, /ltb size 6-40, /ltb gap 0-20",
     "/ltb unlit 0-100: how visible pips are when that enemy isn't targeting you (0 hides them)",
     "/ltb max 1-15: most pips; /ltb grow right|left|up|down; /ltb reset",
+    "/ltb stealth: stealth probe summary (enemy Stealth/Vanish/Prowl/Shadowmeld/Camouflage casts seen)",
 }
 
 local NUMBERS = { scale = { 50, 300 }, size = { 6, 40 }, gap = { 0, 20 }, unlit = { 0, 100 }, max = { 1, 15 } }
@@ -319,7 +354,10 @@ local NUMBERS = { scale = { 50, 300 }, size = { 6, 40 }, gap = { 0, 20 }, unlit 
 SLASH_LENSTARGETEDBY1 = "/ltb"
 SlashCmdList.LENSTARGETEDBY = function(text)
     local command, value = (text or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
-    if command == "test" or command == "move" then
+    if command == "stealth" then
+        probeSummary()
+        return
+    elseif command == "test" or command == "move" then
         setTesting(not testing)
         return
     elseif NUMBERS[command] and tonumber(value) then

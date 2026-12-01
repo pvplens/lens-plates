@@ -2,7 +2,7 @@
 ## Title: Lens Targeted By
 ## Notes: Test addon: class-coloured pips that light up when an enemy player targets you. /ltb
 ## Author: PVP Lens
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: LensTargetedByDB
 
 TargetedBy.lua
