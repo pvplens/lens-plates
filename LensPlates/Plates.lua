@@ -167,7 +167,7 @@ end
 -- parts: tex, mask, border, borderMask, disc, discMask. The caller places tex; the border and
 -- disc centre on it. Returns true when something was drawn.
 function Icons.DrawRole(parts, role, size)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	local style = s.roleStyle
 	local tex = parts.tex
 	tex:RemoveMaskTexture(parts.mask)
@@ -209,7 +209,7 @@ local function ResetTexture(tex)
 end
 
 local function IconSize()
-	return ns.db.icons.size
+	return ns.IconDB().size
 end
 Icons.Size = IconSize
 
@@ -217,7 +217,7 @@ Icons.Size = IconSize
 -- chosen shape; false for flag and orb carriers, drawn as they are. Role icons and healer
 -- crosses are placed unframed, then Icons.DrawRole adds their own border.
 local function LayoutIcon(icon, plate, size, x, y, framed)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	icon.disc:Hide()
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
@@ -259,7 +259,7 @@ local function DrawCarrier(icon, plate, info)
 	if not entry or (entry.kind == "flag" and not s.flags) or (entry.kind == "orb" and not s.orbs) then return false end
 	ResetTexture(icon.tex)
 	icon.tex:SetTexture(entry.icon)
-	LayoutIcon(icon, plate, s.size, ns.db.icons.x, ns.db.icons.y, false)
+	LayoutIcon(icon, plate, s.size, ns.IconDB().x, ns.IconDB().y, false)
 	return true
 end
 
@@ -270,7 +270,7 @@ local function DrawHealer(icon, plate, info)
 	ResetTexture(icon.tex)
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
 	local size = (s.size and s.size > 0) and s.size or IconSize()
-	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
+	LayoutIcon(icon, plate, size, ns.IconDB().x, ns.IconDB().y, false)
 	if not Icons.DrawRole(icon, "HEALER", size) then return false end
 	icon.isHealer = true
 	return true
@@ -283,14 +283,14 @@ local ROLE_SETS = {
 	healtank = { HEALER = true, TANK = true },
 	none = {},
 }
-function Icons.RoleShown(role)
-	local set = ROLE_SETS[ns.db.icons.roleShow] or ROLE_SETS.all
-	if role == nil then return ns.db.icons.roleShow == "all" or ROLE_SETS[ns.db.icons.roleShow] == nil end
+function Icons.RoleShown(role, preview)
+	local set = ROLE_SETS[ns.IconDB(preview).roleShow] or ROLE_SETS.all
+	if role == nil then return ns.IconDB(preview).roleShow == "all" or ROLE_SETS[ns.IconDB(preview).roleShow] == nil end
 	return set[role] and true or false
 end
 
 local function DrawIdentity(icon, plate, info)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	if not (s.enabled and info.isPlayer and ns.ShowsHere(s.where)) then return false end
 	if not SideAllowed(info, s.friendly, s.enemy) then return false end
 	local kind = info.isFriend and s.friendlyKind or s.enemyKind
@@ -355,7 +355,9 @@ local function ShowArenaNumber(h, plate, info)
 	else
 		index = info.arenaIndex
 	end
-	if not (s.enabled and index and (ns.context == "arena" or ns.testMode)) then
+	-- Arena only: real numbers need an arena, sample ones test mode outside battlegrounds.
+	local here = ns.context == "arena" and not info.sampleArena or ns.testMode and info.sampleArena
+	if not (s.enabled and index and here) then
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
 		h.number:Hide()
@@ -411,7 +413,7 @@ local function ApplyTestData(unit, info)
 	info.isPlayer = true
 	info.class = info.class or SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
 	if not info.role then info.role = (n % 3 == 0) and "HEALER" or "DAMAGER" end
-	if not info.arenaIndex then
+	if not info.arenaIndex and ns.TestShowsArenaNumbers() then
 		info.arenaIndex = (n - 1) % 3 + 1
 		info.sampleArena = true
 	end

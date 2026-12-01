@@ -44,6 +44,13 @@ local function AllyKindOff() local s = IconsGet() return not (s.enabled and s.fr
 local function EnemyKindOff() local s = IconsGet() return not (s.enabled and s.enemy) end
 local function IconSizeOff() local _, h = IconsGet() return IdentityOff() and (HealerOff() or (h.size or 0) > 0) end
 local function SlotOff() return NoIconArt() and not ns.db.carriers.enabled end
+local function ArenaIconsOff() return not ns.db.arena.iconsOwn end
+local function ArenaAllyKindOff() return ArenaIconsOff() or not ns.db.arena.iconFriendly end
+local function ArenaEnemyKindOff() return ArenaIconsOff() or not ns.db.arena.iconEnemy end
+local function ArenaRoleOff()
+	local a = ns.db.arena
+	return ArenaIconsOff() or not ((a.iconFriendly and a.iconFriendlyKind == "role") or (a.iconEnemy and a.iconEnemyKind == "role"))
+end
 local function HealerDisabled() return not ns.db.healer.enabled end
 local function HealerGlowOff() return not (ns.db.healer.enabled and ns.db.healer.glow) end
 
@@ -310,7 +317,7 @@ Options.TABS = {
 		owns = { "arena" },
 		rows = {
 			{ header = "Arena numbers" },
-			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents." },
+			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents. Arenas and Solo Shuffle only: never in battlegrounds, Blitz or the world (test mode's samples too)." },
 			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
 			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold." },
 			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
@@ -322,6 +329,16 @@ Options.TABS = {
 			{ "arena.allyX", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.allyY", "Vertical offset", nil, min = -30, max = 30, step = 1 },
 			{ note = "Size and class colour are shared with enemy numbers. The font is set on the Names tab." },
+			{ header = "Icons in arena" },
+			{ "arena.iconsOwn", "Own icons in arena", "Off: arenas use the Icons page like everywhere else. On: arenas use the settings below. Shape, border, role icon style and healer crosses stay on the Icons page." },
+			{ "arena.iconFriendly", "On your team", nil, disabled = ArenaIconsOff },
+			{ "arena.iconFriendlyKind", "Team icon", nil, choices = KINDS, disabled = ArenaAllyKindOff },
+			{ "arena.iconEnemy", "On enemies", nil, disabled = ArenaIconsOff },
+			{ "arena.iconEnemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS, disabled = ArenaEnemyKindOff },
+			{ "arena.iconRoleShow", "Role icons on", "Who gets a role icon when Team or Enemy icon is Role.", choices = ROLE_SHOW, disabled = ArenaRoleOff },
+			{ "arena.iconSize", "Size", "Healer crosses at size 0 (Icons page) follow this too.", min = 12, max = 64, step = 1, disabled = ArenaIconsOff },
+			{ "arena.iconX", "Horizontal offset", nil, min = -100, max = 100, step = 1, disabled = ArenaIconsOff },
+			{ "arena.iconY", "Vertical offset", nil, min = -50, max = 100, step = 1, disabled = ArenaIconsOff },
 		},
 	},
 	{
@@ -1059,7 +1076,7 @@ end
 
 local function DrawIcon(p, sample, tabKey)
 	local db = ns.db
-	local s, icon = db.icons, p.icon
+	local s, icon = ns.IconDB(tabKey == "arena"), p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
 	if not p.iconBorder then
@@ -1097,7 +1114,7 @@ local function DrawIcon(p, sample, tabKey)
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" and sample.role then
-			if not ns.Icons.RoleShown(sample.role) then return end
+			if not ns.Icons.RoleShown(sample.role, tabKey == "arena") then return end
 			role = sample.role
 			healGlow = role == "HEALER" and db.healer.glow
 		else

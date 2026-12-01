@@ -51,6 +51,17 @@ ns.db.arena.enabled = false; ns.db.healer.enabled = false; ns.RefreshAll()
 check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
 ns.db.arena.enabled = true; ns.db.healer.enabled = true
+-- Arena icons of their own: size and kind come from the Arena page, only in an arena.
+ns.db.healer.enabled = false
+ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 40; ns.RefreshAll()
+check(p1.lensHolder.icon.lensSize == 40, "own arena icons: arena icon size in arena")
+ns.db.arena.iconEnemy = false; ns.RefreshAll()
+check(not p1.lensHolder.icon.shown, "own arena icons: enemy icons off in arena hides them")
+ns.db.icons.where = "bgs"; ns.db.arena.iconEnemy = true; ns.RefreshAll()
+check(p1.lensHolder.icon.shown, "own arena icons show in arena whatever the Icons page's Show in")
+ns.db.arena.iconsOwn = false; ns.RefreshAll()
+check(not p1.lensHolder.icon.shown, "own arena icons off: Icons page rules again")
+ns.db.icons.where = "pvp"; ns.db.healer.enabled = true; ns.RefreshAll()
 
 -- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
 WORLD.instance = "pvp"
@@ -71,6 +82,13 @@ check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carri
 check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
 check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
 check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
+ns.testMode = true; ns.RefreshAll()
+for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end
+ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 50; ns.RefreshAll()
+check(PLATES.nameplate2.lensHolder.icon.lensSize ~= 50, "own arena icons don't apply in BGs")
+ns.previewTab = "arena"; ns.RefreshAll()
+for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode on Arena page in a BG: still no numbers (" .. u .. ")") end
+ns.previewTab = nil; ns.db.arena.iconsOwn = false; ns.testMode = false; ns.RefreshAll()
 -- Mid-match the scoreboard can come back empty or hidden, and zone/resting events fire
 -- inside the match: a healer once seen keeps the cross.
 do

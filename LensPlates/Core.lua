@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.73"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.74"
 
 local issecret = issecretvalue or function() return false end
 
@@ -95,6 +95,35 @@ function ns.ShowsHere(where)
 	return match[ns.context or ns.Context()] == true
 end
 
+-- Arena numbers only mean something in an arena (Solo Shuffle included). Test mode's sample
+-- numbers follow the same rule: never in a battleground or Blitz, nor on the Battlegrounds
+-- page; in an arena only the real numbers show.
+function ns.TestShowsArenaNumbers()
+	local where = ns.context
+	if where == "arena" or where == "bg" or where == "blitz" then return false end
+	return ns.previewTab ~= "bgs"
+end
+
+-- Arena icons (arena.icon*): in an arena, and in test mode while the Arena page is open, the
+-- icon slot reads these instead of the Icons page. Everything not listed falls through.
+local ARENA_ICON_KEYS = { friendly = "iconFriendly", friendlyKind = "iconFriendlyKind", enemy = "iconEnemy",
+	enemyKind = "iconEnemyKind", roleShow = "iconRoleShow", size = "iconSize", x = "iconX", y = "iconY" }
+local arenaIconView = setmetatable({}, { __index = function(_, k)
+	if k == "enabled" then return true end
+	if k == "where" then return "always" end
+	local a, key = ns.db.arena, ARENA_ICON_KEYS[k]
+	if key and a[key] ~= nil then return a[key] end
+	return ns.db.icons[k]
+end })
+-- preview: the settings page's own sample plates, drawn for the Arena page.
+function ns.IconDB(preview)
+	local a = ns.db and ns.db.arena
+	if a and a.iconsOwn and (preview or ns.context == "arena" or (ns.testMode and ns.previewTab == "arena")) then
+		return arenaIconView
+	end
+	return ns.db.icons
+end
+
 -- Test mode previews one kind of match. Flag and orb carriers belong to battlegrounds, so
 -- their samples show in a battleground or Blitz, on the Battlegrounds settings page, or when
 -- arena numbers are off. An arena setup (arena numbers on) previews arena numbers only.
@@ -160,6 +189,10 @@ ns.defaults = {
 		-- Your team's plates often have no health bar (names only), so their numbers have
 		-- their own position.
 		allies = true, allyMode = "prefix", allyX = 0, allyY = 0,
+		-- Icons of their own in arena (off: the Icons page applies everywhere). Shape, border,
+		-- role style and healer crosses stay on the Icons page.
+		iconsOwn = false, iconFriendly = true, iconFriendlyKind = "spec", iconEnemy = true,
+		iconEnemyKind = "spec", iconRoleShow = "all", iconSize = 26, iconX = 0, iconY = 4,
 	},
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
