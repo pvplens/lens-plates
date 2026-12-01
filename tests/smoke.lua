@@ -432,6 +432,13 @@ do
   check(hb.RightText.points[1][3] == "LEFT", "Blizzard re-anchoring the health number is undone")
   check(cb.Icon.points[1][1] == "RIGHT" and cb.Icon.points[1][3] == "LEFT", "cast icon outside the bar on the left")
   check(cb.Text.points[1][1] == "CENTER", "spell name centred on the cast bar")
+  -- Blizzard's over-absorb glow starts 4 px inside the bar's end and sticks out past it.
+  local glow = hb:CreateTexture()
+  hb.overAbsorbGlow = glow
+  glow:SetPoint("TOPLEFT", hb, "TOPRIGHT", -4, 1)
+  ns.Absorb.GlowsInside(p.UnitFrame)
+  check(#glow.points == 2 and glow.points[1][1] == "TOPRIGHT" and glow.points[1][3] == "TOPRIGHT" and glow.points[1][4] == 0,
+    "over-absorb glow kept inside the bar's right end")
   local sb = p.lensAbsorb
   check(sb and sb.shown ~= false and sb.value == 120, "shield bar shows the absorb amount: " .. tostring(sb and sb.value))
   ns.db.style.healthTextPos = "inside"; ns.RefreshAll()
