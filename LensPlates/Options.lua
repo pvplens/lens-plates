@@ -1436,7 +1436,7 @@ local function DrawPlate(p, sample, tabKey)
 	local a = db.arena
 	p.number:Hide()
 	local wantNumber = sample.friendly and a.allies or (not sample.friendly and not isTotem)
-	if wantNumber and a.enabled and (tabKey == "arena" or tabKey == "names") then
+	if wantNumber and a.enabled and tabKey == "arena" then
 		local mode, nx, ny = a.mode, a.x, a.y
 		if sample.friendly then mode, nx, ny = a.allyMode, a.allyX or 0, a.allyY or 0 end
 		p.number:SetFont(font, a.size, "OUTLINE")

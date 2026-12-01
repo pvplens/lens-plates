@@ -540,7 +540,12 @@ do
   p.UnitFrame.healthBar.SetStatusBarColor = function(self, r, g, b) tinted = { r, g, b } end
   fire("NAME_PLATE_UNIT_ADDED", "nameplate15")
   check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
-  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode: targeted ally gets an arena number")
+  check(not (PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown), "test mode: no arena number unless the Arena page is open")
+  ns.previewTab = "arena"; ns.RefreshAll()
+  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode on the Arena page: targeted ally gets an arena number")
+  ns.previewTab = "names"; ns.RefreshAll()
+  check(not PLATES.nameplate15.lensHolder.number.shown, "test mode: leaving the Arena page hides the sample arena numbers")
+  ns.previewTab = nil; ns.RefreshAll()
   check(PLATES.nameplate15.lensCastSample and PLATES.nameplate15.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
   -- The preview should honour the same resolved width, height and alignment as the live bar.
   local castSettings = ns.db.cast

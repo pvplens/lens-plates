@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.77"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.78"
 
 local issecret = issecretvalue or function() return false end
 
@@ -96,12 +96,12 @@ function ns.ShowsHere(where)
 end
 
 -- Arena numbers only mean something in an arena (Solo Shuffle included). Test mode's sample
--- numbers follow the same rule: never in a battleground or Blitz, nor on the Battlegrounds
--- page; in an arena only the real numbers show.
+-- numbers show only while the Arena settings page is open, and never in a battleground or
+-- Blitz; in an arena only the real numbers show.
 function ns.TestShowsArenaNumbers()
 	local where = ns.context
 	if where == "arena" or where == "bg" or where == "blitz" then return false end
-	return ns.previewTab ~= "bgs"
+	return ns.previewTab == "arena"
 end
 
 -- Arena icons (arena.icon*): in an arena, and in test mode while the Arena page is open, the
