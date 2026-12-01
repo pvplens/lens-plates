@@ -567,11 +567,27 @@ do
   local t = p.lensHolder.totem
   check(t and t.shown and (t.tex.texture or ""):find("Psyfiend"), "test mode, Totems page: target is a Psyfiend")
   check(t.cd and t.cd.shown, "test mode, Totems page: Psyfiend shows its time left")
+  check(ns.db.totems.glowWhich == "all" and t.glow.shown, "totem glow: Psyfiend glows")
+  ns.db.totems.glowWhich = "off"
+  ns.RefreshAll()
+  check(not t.glow.shown, "totem glow off: no glow")
+  ns.db.totems.glowWhich = "all"
+  ns.RefreshAll()
   check(not p.lensHolder.icon.shown, "test mode, Totems page: no class icon on the totem")
   check(not (p.lensCastSample and p.lensCastSample.shown), "test mode, Totems page: no sample cast on the totem")
   clock = ns.TEST_TOTEM_SECONDS * 2
   ns.RefreshAll()
   check(t.shown and t.sample and t.sample.shown and (t.sample.icon.texture or ""):find("Grounding"), "test mode, Totems page: Grounding buff with its glow")
+  check(t.sample.glow.shown and t.glow.shown, "totem glow all: Grounding glows (own colour on top)")
+  ns.db.totems.glowWhich = "important"
+  clock = ns.TEST_TOTEM_SECONDS * 3
+  ns.RefreshAll()
+  check(t.shown and not t.glow.shown, "totem glow important only: Healing Stream totem has no glow")
+  ns.db.totems.glowWhich = "all"
+  ns.RefreshAll()
+  check(t.glow.shown, "totem glow all: Healing Stream totem glows")
+  clock = ns.TEST_TOTEM_SECONDS * 2
+  ns.RefreshAll()
   ns.db.totems.important = false
   ns.RefreshAll()
   check(not t.sample.shown, "test mode, Totems page: important buffs off hides the Grounding sample")

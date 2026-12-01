@@ -57,6 +57,7 @@ local function HealerGlowOff() return not (ns.db.healer.enabled and ns.db.healer
 local function MatchingBGLens()
 	return ns.db.style.matchBGLens and ns.Style.HasBGLens and ns.Style.HasBGLens() and true or false
 end
+local TOTEM_GLOW = { { "off", "Off" }, { "important", "Important totems only" }, { "all", "All totems" } }
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
 -- One entry per texture file: SharedMedia lists the game's own bars again under other names
@@ -363,7 +364,9 @@ Options.TABS = {
 			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
 			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
 			{ "totems.colorBar", "Colour totem health bars" },
-			{ "totems.glow", "Glow on important totems", "A light around Psyfiend, Capacitor and totems with an important buff such as Grounding, in the totem's colour." },
+			{ "totems.glowWhich", "Totem glow", "A bright edge around totem icons. Psyfiend, Capacitor and totems with an important buff such as Grounding glow in their own colour.", choices = TOTEM_GLOW },
+			{ "totems.glowColor", "Glow colour, other totems", nil, disabled = function() return ns.db.totems.glowWhich ~= "all" end },
+			{ "totems.glowPulse", "Pulse the glow", "The glow slowly brightens and dims.", disabled = function() return (ns.db.totems.glowWhich or "off") == "off" end },
 			{ "totems.timer", "Time left on Psyfiend", "A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can't be read in Midnight." },
 			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
 			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
@@ -1094,7 +1097,7 @@ local function DrawIcon(p, sample, tabKey)
 	end
 	p.iconBorder:Hide()
 	p.iconDisc:Hide()
-	local healGlow, framed, role
+	local healGlow, framed, role, totemGlow
 	icon:RemoveMaskTexture(p.mask)
 	icon:SetTexCoord(0, 1, 0, 1)
 	local size, x, y = s.size, s.x, s.y
@@ -1106,6 +1109,7 @@ local function DrawIcon(p, sample, tabKey)
 		icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		size, x, y = db.totems.size, db.totems.x, db.totems.y
+		totemGlow = db.totems.glowWhich == "all"
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		role = "HEALER"
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
@@ -1148,6 +1152,11 @@ local function DrawIcon(p, sample, tabKey)
 	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
 	if not p.healGlow then p.healGlow = ns.Icons.MakeGlow(p) end
 	ns.Icons.ShowGlow(p.healGlow, icon, size, healGlow and true or false)
+	-- The sample Stoneclaw is an ordinary totem: it glows when "All totems" is chosen.
+	if not p.totemGlow then p.totemGlow = ns.Totems.MakeGlow(p, icon) end
+	p.totemGlow:ClearAllPoints()
+	p.totemGlow:SetPoint("CENTER", icon, "CENTER")
+	ns.Totems.ShowGlow(p.totemGlow, totemGlow and true or false, ns.Totems.OtherColor())
 end
 
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,

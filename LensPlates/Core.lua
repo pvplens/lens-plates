@@ -199,7 +199,8 @@ ns.defaults = {
 	},
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
-		important = true, otherBuffs = true, manageCVars = true, glow = true, timer = true,
+		important = true, otherBuffs = true, manageCVars = true, timer = true,
+		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 }, glowPulse = false,
 	},
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, raise = 0, nameSize = 14, outline = "OUTLINE", shadow = false,
@@ -1158,6 +1159,18 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				if type(t) == "table" and t.arrowPlace == "center" then t.arrowPlace, t.arrowX, t.arrowY = "sides", 0, 0 end
 			end
 			LensPlatesDB.migrated365 = true
+		end
+		-- 0.3.74: "Glow on important totems" (on/off) becomes Totem glow: off, important or all.
+		-- Oliver asked for a glow on every totem, so profiles that had it on now glow on all.
+		if not LensPlatesDB.migrated374 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local t = type(profile) == "table" and profile.totems
+				if type(t) == "table" then
+					if t.glowWhich == nil and t.glow ~= nil then t.glowWhich = t.glow and "all" or "off" end
+					t.glow = nil
+				end
+			end
+			LensPlatesDB.migrated374 = true
 		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
