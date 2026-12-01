@@ -288,6 +288,7 @@ Options.TABS = {
 		owns = { "icons", "healer" },
 		rows = {
 			{ header = "Class, spec and role icons" },
+			{ note = "Used everywhere, arenas included. To give arenas their own icons, turn on Own icons in arena on the Arena page." },
 			{ "icons.enabled", "Show icons", "One icon above player plates. Flag and orb carriers, then healer crosses, take the slot first." },
 			{ "icons.where", "Show in", nil, choices = ns.WHERE, disabled = IconsDisabled },
 			{ "icons.friendly", "On allies", nil, disabled = IconsDisabled },
@@ -319,6 +320,7 @@ Options.TABS = {
 		owns = { "arena" },
 		rows = {
 			{ header = "Arena numbers" },
+			{ banner = "Shown inside arenas and Solo Shuffle only. Never in battlegrounds, Blitz or the world." },
 			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents. Arenas and Solo Shuffle only: never in battlegrounds, Blitz or the world (test mode's samples too)." },
 			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
 			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold." },
@@ -326,12 +328,14 @@ Options.TABS = {
 			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
 			{ header = "Your team" },
+			{ banner = "Party numbers on your teammates, inside arenas and Solo Shuffle only." },
 			{ "arena.allies", "Numbers on your team", "Party numbers (1, 2) on your teammates' plates, placed on their own, since they are often names only with no health bar." },
 			{ "arena.allyMode", "Position", nil, choices = ARENA_MODES },
 			{ "arena.allyX", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.allyY", "Vertical offset", nil, min = -30, max = 30, step = 1 },
 			{ note = "Size and class colour are shared with enemy numbers. The font is set on the Names tab." },
 			{ header = "Icons in arena" },
+			{ banner = "Used inside arenas and Solo Shuffle when Own icons in arena is on. Everywhere else uses the Icons page." },
 			{ "arena.iconsOwn", "Own icons in arena", "Off: arenas use the Icons page like everywhere else. On: arenas use the settings below. Shape, border, role icon style and healer crosses stay on the Icons page." },
 			{ "arena.iconFriendly", "On your team", nil, disabled = ArenaIconsOff },
 			{ "arena.iconFriendlyKind", "Team icon", nil, choices = KINDS, disabled = ArenaAllyKindOff },
@@ -656,6 +660,33 @@ local function BuildPage(tab, parent)
 			fs:SetText(row.header)
 			fs:SetTextColor(unpack(C.accent))
 			y = y - 28
+		elseif row.banner then
+			-- An orange box under an arena-only section, so it's clear these settings are
+			-- used in arenas only (Oliver's pick, 2026-12-01).
+			local w = WIDTH - TABS_W - 80
+			local box = CreateFrame("Frame", nil, page)
+			box:SetPoint("TOPLEFT", 8, y - 2)
+			box:SetWidth(w)
+			local edge = box:CreateTexture(nil, "BACKGROUND", nil, 0)
+			edge:SetAllPoints()
+			edge:SetColorTexture(1, 0.55, 0.16, 1)
+			local fill = box:CreateTexture(nil, "BACKGROUND", nil, 1)
+			fill:SetPoint("TOPLEFT", 1, -1)
+			fill:SetPoint("BOTTOMRIGHT", -1, 1)
+			fill:SetColorTexture(0.27, 0.15, 0.04, 1)
+			local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			title:SetPoint("TOPLEFT", 10, -7)
+			title:SetText("ARENA ONLY")
+			title:SetTextColor(1, 0.55, 0.16)
+			local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			fs:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+			fs:SetWidth(w - 20)
+			fs:SetJustifyH("LEFT")
+			fs:SetText(row.banner)
+			local h = tonumber((fs.GetStringHeight and fs:GetStringHeight()) or 0) or 0
+			local boxH = math.max(42, h + 30)
+			box:SetHeight(boxH)
+			y = y - boxH - 10
 		elseif row.note then
 			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 			fs:SetPoint("TOPLEFT", 12, y - 4)
