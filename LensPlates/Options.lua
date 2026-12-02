@@ -11,6 +11,7 @@ ns.Options = Options
 local KINDS = { { "class", "Class" }, { "spec", "Spec (falls back to class)" }, { "role", "Role (falls back to class)" } }
 local STACK_BY = { { "name", "Bar and name" }, { "bar", "Bar only" }, { "plate", "Plate box (Blizzard's)" } }
 local ARROW_PLACE = { { "center", "One in the middle of the bar" }, { "sides", "One at each end" } }
+local ICON_PLACE = { { "left", "Left of the bar" }, { "right", "Right of the bar" }, { "inside", "On the bar (Blizzard's)" } }
 local TARGET_PLACE = { { "right", "Under the bar, right" }, { "left", "Under the bar, left" }, { "bar", "On the bar (Blizzard's)" } }
 local ROLE_STYLES = { { "ring", "Blizzard gold ring" }, { "dark", "Dark disc" }, { "plain", "Symbol only" } }
 local ROLE_SHOW = { { "all", "Everyone" }, { "healers", "Healers only" }, { "healtank", "Healers and tanks" }, { "none", "No one" } }
@@ -21,7 +22,7 @@ local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
-local CAST_ALIGN = { { "blizzard", "Blizzard's" }, { "CENTER", "Centred" }, { "LEFT", "Left" } }
+local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -43,12 +44,20 @@ local function AllyKindOff() local s = IconsGet() return not (s.enabled and s.fr
 local function EnemyKindOff() local s = IconsGet() return not (s.enabled and s.enemy) end
 local function IconSizeOff() local _, h = IconsGet() return IdentityOff() and (HealerOff() or (h.size or 0) > 0) end
 local function SlotOff() return NoIconArt() and not ns.db.carriers.enabled end
+local function ArenaIconsOff() return not ns.db.arena.iconsOwn end
+local function ArenaAllyKindOff() return ArenaIconsOff() or not ns.db.arena.iconFriendly end
+local function ArenaEnemyKindOff() return ArenaIconsOff() or not ns.db.arena.iconEnemy end
+local function ArenaRoleOff()
+	local a = ns.db.arena
+	return ArenaIconsOff() or not ((a.iconFriendly and a.iconFriendlyKind == "role") or (a.iconEnemy and a.iconEnemyKind == "role"))
+end
 local function HealerDisabled() return not ns.db.healer.enabled end
 local function HealerGlowOff() return not (ns.db.healer.enabled and ns.db.healer.glow) end
 
 local function MatchingBGLens()
 	return ns.db.style.matchBGLens and ns.Style.HasBGLens and ns.Style.HasBGLens() and true or false
 end
+local TOTEM_GLOW = { { "off", "Off" }, { "important", "Important totems only" }, { "all", "All totems" } }
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
 -- One entry per texture file: SharedMedia lists the game's own bars again under other names
@@ -77,7 +86,7 @@ end
 local function Fonts()
 	local list = {}
 	-- Only fonts that load, and each font file once: SharedMedia lists the game's fonts and
-	-- ours again under other names ("Friz Quadrata TT", "PT Sans Narrow Bold").
+	-- ours again under other names ("Friz Quadrata TT", "Lens Bold").
 	local seen = {}
 	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):match("([^\\]+)$") or path end
 	for _, entry in ipairs(ns.Style.FONTS) do
@@ -90,12 +99,20 @@ local function Fonts()
 		for _, name in ipairs(LSM:List("font")) do
 			local path = LSM:Fetch("font", name, true)
 			local k = key(path)
-			if path and not seen[k] and ns.Style.FontWorks(path) then
+			-- Game fonts without Russian letters (Friz, Morpheus, Skurri) would blank Russian names.
+			if path and not seen[k] and not ns.Style.NO_CYRILLIC_FILES[k] and ns.Style.FontWorks(path) then
 				seen[k] = true
 				list[#list + 1] = { name, name }
 			end
 		end
 	end
+	return list
+end
+
+-- Cast bar fonts: the Names tab's font by default, or any font of their own.
+local function CastFonts()
+	local list = { { "names", "Same as Names" } }
+	for _, entry in ipairs(Fonts()) do list[#list + 1] = entry end
 	return list
 end
 
@@ -112,7 +129,7 @@ Options.TABS = {
 			{ profile = true },
 			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (on new installs, a profile called Default). New copies the current profile; Rename keeps its settings." },
 			{ header = "Presets" },
-			{ note = "Each preset switches to a fresh profile of its own. Nothing is lost: your current profile stays, and if you already have a profile of that name you're asked first and it is kept as \"(old)\". Hover a preset to see what it sets." },
+			{ note = "Each preset has a profile of its own; pressing it switches to that profile. If you've changed it, you're asked whether to switch to your version or start it over (your version is then kept as \"(old)\"). Hover a preset to see what it sets." },
 			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() Options.ApplyPreset("minimal") end },
 			{ button = "Arena", tooltip = PresetText("arena"), click = function() Options.ApplyPreset("arena") end },
 			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() Options.ApplyPreset("blitz") end },
@@ -131,13 +148,13 @@ Options.TABS = {
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back. Shows after /reload." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ note = "/lens opens these settings (Options > AddOns > Lens Plates). /lens edit opens them in a small window you can drag aside to watch the real plates. /lens test, /lens cvars, /lens errors and /lens reset also work in chat." },
+			{ note = "/lensplates opens these settings (Options > AddOns > Lens Plates). /lensplates edit opens them in a small window you can drag aside to watch the real plates. /lensplates test, /lensplates cvars, /lensplates errors and /lensplates reset also work in chat." },
 		},
 	},
 	{
 		key = "bars", name = "Bars",
 		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.raise", "style.matchBGLens", "style.texture", "friends.hideBars",
-			"style.barShade", "style.brighten", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
+			"style.barShade", "style.solidBack", "style.brighten", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
 			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
 			"absorb" },
 		rows = {
@@ -150,6 +167,7 @@ Options.TABS = {
 			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Match BG Lens's bar and font is on.", choices = Textures, disabled = MatchingBGLens },
 			{ "style.barShade", "Empty bar brightness (0 = Blizzard's)", "Lightens the empty part of every health bar, so dark plates don't disappear against dark ground.", min = 0, max = 60, step = 5 },
+			{ "style.solidBack", "Solid empty bar", "The empty part of every health bar is solid dark instead of see-through, so the ground never shows through it.", disabled = function() return (ns.db.style.barShade or 0) > 0 end },
 			{ "style.brighten", "Brighten bar colours", "Lifts the colour of every bar a little, so dark class colours (warlock, death knight, priest grey) read at a glance.", min = 0, max = 50, step = 5 },
 			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars. Shows after /reload." },
@@ -174,13 +192,16 @@ Options.TABS = {
 		owns = { "target", "focus", "style.targetScale", "style.nonTargetAlpha" },
 		rows = {
 			{ header = "Your target" },
-			{ "target.enabled", "Mark your target", "Border, arrows and bar height below. Off leaves your target as Blizzard draws it." },
+			{ "target.enabled", "Mark your target", "Border, arrows, bar height and lift below. Off leaves your target as Blizzard draws it." },
+			{ "target.lift", "Lift your target, pixels (0 = off)", "Your target's whole plate glides up this far when you target it, and back down when you stop.", min = 0, max = 40, step = 1, disabled = function() return not ns.db.target.enabled end },
+			{ "target.liftTime", "Lift time, milliseconds", "How long the glide up or down takes. Higher is slower and smoother.", min = 100, max = 1500, step = 50, disabled = function() return not ns.db.target.enabled or (ns.db.target.lift or 0) == 0 end },
 			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5 },
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
 			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
 			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size. Also used for your focus.", min = 1, max = 8, step = 1 },
 			{ "target.borderColor", "Border colour" },
+			{ "target.outline", "Black outline on the border", "A thin black line inside and outside the border, so it still shows on light class colours (Warrior, Priest, Rogue, Paladin) and bright ground. Also used for your focus.", disabled = function() return not ns.db.target.border and not ns.db.focus.border end },
 			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
 			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
 			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
@@ -213,10 +234,12 @@ Options.TABS = {
 			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
 			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
-			{ "cast.textSize", "Text size (0 = Blizzard's)", "Uses the font from the Names tab.", min = 0, max = 20, step = 1 },
+			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
+			{ "cast.outline", "Outline", nil, choices = OUTLINES },
+			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
 			{ "cast.showIcon", "Spell icon" },
-			{ "cast.iconOutside", "Icon outside the bar, on the left" },
-			{ "cast.iconSize", "Icon size (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
+			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
+			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
 			{ "cast.timerSize", "Time left size", nil, min = 6, max = 20, step = 1 },
 			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
@@ -265,6 +288,7 @@ Options.TABS = {
 		owns = { "icons", "healer" },
 		rows = {
 			{ header = "Class, spec and role icons" },
+			{ note = "Used everywhere, arenas included. To give arenas their own icons, turn on Own icons in arena on the Arena page." },
 			{ "icons.enabled", "Show icons", "One icon above player plates. Flag and orb carriers, then healer crosses, take the slot first." },
 			{ "icons.where", "Show in", nil, choices = ns.WHERE, disabled = IconsDisabled },
 			{ "icons.friendly", "On allies", nil, disabled = IconsDisabled },
@@ -296,13 +320,31 @@ Options.TABS = {
 		owns = { "arena" },
 		rows = {
 			{ header = "Arena numbers" },
-			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents." },
+			{ banner = "Shown inside arenas and Solo Shuffle only. Never in battlegrounds, Blitz or the world." },
+			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents. Arenas and Solo Shuffle only: never in battlegrounds, Blitz or the world (test mode's samples too)." },
 			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
 			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold." },
 			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
 			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
-			{ note = "The font is set on the Names tab." },
+			{ header = "Your team" },
+			{ banner = "Party numbers on your teammates, inside arenas and Solo Shuffle only." },
+			{ "arena.allies", "Numbers on your team", "Party numbers (1, 2) on your teammates' plates, placed on their own, since they are often names only with no health bar." },
+			{ "arena.allyMode", "Position", nil, choices = ARENA_MODES },
+			{ "arena.allyX", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
+			{ "arena.allyY", "Vertical offset", nil, min = -30, max = 30, step = 1 },
+			{ note = "Size and class colour are shared with enemy numbers. The font is set on the Names tab." },
+			{ header = "Icons in arena" },
+			{ banner = "Used inside arenas and Solo Shuffle when Own icons in arena is on. Everywhere else uses the Icons page." },
+			{ "arena.iconsOwn", "Own icons in arena", "Off: arenas use the Icons page like everywhere else. On: arenas use the settings below. Shape, border, role icon style and healer crosses stay on the Icons page." },
+			{ "arena.iconFriendly", "On your team", nil, disabled = ArenaIconsOff },
+			{ "arena.iconFriendlyKind", "Team icon", nil, choices = KINDS, disabled = ArenaAllyKindOff },
+			{ "arena.iconEnemy", "On enemies", nil, disabled = ArenaIconsOff },
+			{ "arena.iconEnemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS, disabled = ArenaEnemyKindOff },
+			{ "arena.iconRoleShow", "Role icons on", "Who gets a role icon when Team or Enemy icon is Role.", choices = ROLE_SHOW, disabled = ArenaRoleOff },
+			{ "arena.iconSize", "Size", "Healer crosses at size 0 (Icons page) follow this too.", min = 12, max = 64, step = 1, disabled = ArenaIconsOff },
+			{ "arena.iconX", "Horizontal offset", nil, min = -100, max = 100, step = 1, disabled = ArenaIconsOff },
+			{ "arena.iconY", "Vertical offset", nil, min = -50, max = 100, step = 1, disabled = ArenaIconsOff },
 		},
 	},
 	{
@@ -327,7 +369,9 @@ Options.TABS = {
 			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
 			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
 			{ "totems.colorBar", "Colour totem health bars" },
-			{ "totems.glow", "Glow on important totems", "A light around Psyfiend, Capacitor and totems with an important buff such as Grounding, in the totem's colour." },
+			{ "totems.glowWhich", "Totem glow", "A bright edge around totem icons. Psyfiend, Capacitor and totems with an important buff such as Grounding glow in their own colour.", choices = TOTEM_GLOW },
+			{ "totems.glowColor", "Glow colour, other totems", nil, disabled = function() return ns.db.totems.glowWhich ~= "all" end },
+			{ "totems.glowPulse", "Pulse the glow", "The glow slowly brightens and dims.", disabled = function() return (ns.db.totems.glowWhich or "off") == "off" end },
 			{ "totems.timer", "Time left on Psyfiend", "A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can't be read in Midnight." },
 			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
 			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
@@ -616,6 +660,33 @@ local function BuildPage(tab, parent)
 			fs:SetText(row.header)
 			fs:SetTextColor(unpack(C.accent))
 			y = y - 28
+		elseif row.banner then
+			-- An orange box under an arena-only section, so it's clear these settings are
+			-- used in arenas only (Oliver's pick, 2026-12-01).
+			local w = WIDTH - TABS_W - 80
+			local box = CreateFrame("Frame", nil, page)
+			box:SetPoint("TOPLEFT", 8, y - 2)
+			box:SetWidth(w)
+			local edge = box:CreateTexture(nil, "BACKGROUND", nil, 0)
+			edge:SetAllPoints()
+			edge:SetColorTexture(1, 0.55, 0.16, 1)
+			local fill = box:CreateTexture(nil, "BACKGROUND", nil, 1)
+			fill:SetPoint("TOPLEFT", 1, -1)
+			fill:SetPoint("BOTTOMRIGHT", -1, 1)
+			fill:SetColorTexture(0.27, 0.15, 0.04, 1)
+			local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			title:SetPoint("TOPLEFT", 10, -7)
+			title:SetText("ARENA ONLY")
+			title:SetTextColor(1, 0.55, 0.16)
+			local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			fs:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+			fs:SetWidth(w - 20)
+			fs:SetJustifyH("LEFT")
+			fs:SetText(row.banner)
+			local h = tonumber((fs.GetStringHeight and fs:GetStringHeight()) or 0) or 0
+			local boxH = math.max(42, h + 30)
+			box:SetHeight(boxH)
+			y = y - boxH - 10
 		elseif row.note then
 			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 			fs:SetPoint("TOPLEFT", 12, y - 4)
@@ -762,14 +833,22 @@ local function Confirm(text, yes, onAccept)
 end
 Options.Confirm = Confirm
 
--- A preset only asks when a profile of its name already exists, since that one is what it
--- would start over (the old one is still kept as "(old)").
+-- Pressing a preset switches to its profile. Only a preset profile you have changed asks
+-- whether to keep your changes or start it over from the preset.
 function Options.ApplyPreset(key)
-	local name = ns.Profiles.PresetProfile(key)
+	local P = ns.Profiles
+	local name = P.PresetProfile(key)
 	if not name then return end
-	if not ns.state.profiles[name] then ns.Profiles.FromPreset(key) return end
-	Confirm("You already have a profile called " .. name .. ". Start it over from the preset?\n\nYour current " .. name
-		.. " settings are kept as a profile called \"" .. name .. " (old)\".", "Start over", function() ns.Profiles.FromPreset(key) end)
+	if not ns.state.profiles[name] or P.MatchesPreset(key) then P.FromPreset(key) return end
+	if not StaticPopupDialogs then P.FromPreset(key) return end
+	StaticPopupDialogs.LENSPLATES_PRESET = {
+		text = "Your " .. name .. " profile has changes of your own.\n\nSwitch to it as it is, or start it over from the preset? Starting over keeps your version as \"" .. name .. " (old)\" (replacing any earlier copy of that name).",
+		button1 = "Switch to it", button2 = CANCEL or "Cancel", button3 = "Start over",
+		timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+		OnAccept = function() P.FromPreset(key) end,
+		OnAlt = function() P.FromPreset(key, true) end,
+	}
+	StaticPopup_Show("LENSPLATES_PRESET")
 end
 
 function Options.ProfileRow(page, y)
@@ -833,6 +912,15 @@ local pages = {}   -- tab key -> page frame
 local active       -- the page being shown
 local category     -- Blizzard Settings category for the main page
 
+
+-- Which settings page is on screen (nil when none). Test mode uses it: the Battlegrounds
+-- page brings back the sample flag and orb carriers that an arena setup leaves out.
+local function SetPreviewTab(key)
+	if ns.previewTab == key then return end
+	ns.previewTab = key
+	if ns.testMode and ns.RefreshAll then pcall(ns.RefreshAll) end
+end
+
 local function BuildCanvas(tab, isMain)
 	local f = CreateFrame("Frame")
 	f:Hide()
@@ -850,7 +938,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate, and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
+	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -862,7 +950,7 @@ local function BuildCanvas(tab, isMain)
 	onScreen:SetSize(120, 22)
 	onScreen:SetPoint("RIGHT", test, "LEFT", -16, 0)
 	onScreen:SetText("Edit on screen")
-	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lens edit.")
+	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lensplates edit.")
 	onScreen:SetScript("OnClick", function() Options.OpenLive(tab.key) end)
 
 	local preview = CreateFrame("Frame", nil, f)
@@ -885,10 +973,14 @@ local function BuildCanvas(tab, isMain)
 		active = self
 		self.test:SetChecked(ns.testMode and true or false)
 		pcall(function() ns.state.optionsTab = tab.key end)
+		SetPreviewTab(tab.key)
 		Options.RefreshControls()
 		Options.UpdatePreview()
 	end)
-	f:SetScript("OnHide", function(self) if active == self then active = nil end end)
+	f:SetScript("OnHide", function(self)
+		if active == self then active = nil end
+		if ns.previewTab == tab.key then SetPreviewTab(nil) end
+	end)
 	-- Blizzard's Settings panel calls these on its own buttons.
 	f.OnCommit = function() end
 	f.OnRefresh = function() Options.RefreshControls() Options.UpdatePreview() end
@@ -1019,7 +1111,7 @@ end
 
 local function DrawIcon(p, sample, tabKey)
 	local db = ns.db
-	local s, icon = db.icons, p.icon
+	local s, icon = ns.IconDB(tabKey == "arena"), p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
 	if not p.iconBorder then
@@ -1037,7 +1129,7 @@ local function DrawIcon(p, sample, tabKey)
 	end
 	p.iconBorder:Hide()
 	p.iconDisc:Hide()
-	local healGlow, framed, role
+	local healGlow, framed, role, totemGlow
 	icon:RemoveMaskTexture(p.mask)
 	icon:SetTexCoord(0, 1, 0, 1)
 	local size, x, y = s.size, s.x, s.y
@@ -1049,6 +1141,7 @@ local function DrawIcon(p, sample, tabKey)
 		icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		size, x, y = db.totems.size, db.totems.x, db.totems.y
+		totemGlow = db.totems.glowWhich == "all"
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		role = "HEALER"
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
@@ -1057,7 +1150,7 @@ local function DrawIcon(p, sample, tabKey)
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" and sample.role then
-			if not ns.Icons.RoleShown(sample.role) then return end
+			if not ns.Icons.RoleShown(sample.role, tabKey == "arena") then return end
 			role = sample.role
 			healGlow = role == "HEALER" and db.healer.glow
 		else
@@ -1091,6 +1184,11 @@ local function DrawIcon(p, sample, tabKey)
 	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
 	if not p.healGlow then p.healGlow = ns.Icons.MakeGlow(p) end
 	ns.Icons.ShowGlow(p.healGlow, icon, size, healGlow and true or false)
+	-- The sample Stoneclaw is an ordinary totem: it glows when "All totems" is chosen.
+	if not p.totemGlow then p.totemGlow = ns.Totems.MakeGlow(p, icon) end
+	p.totemGlow:ClearAllPoints()
+	p.totemGlow:SetPoint("CENTER", icon, "CENTER")
+	ns.Totems.ShowGlow(p.totemGlow, totemGlow and true or false, ns.Totems.OtherColor())
 end
 
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,
@@ -1111,10 +1209,26 @@ function DrawCast(p, sample, tabKey)
 		bar.bg = bar:CreateTexture(nil, "BACKGROUND")
 		bar.bg:SetAllPoints()
 		bar.bg:SetColorTexture(0, 0, 0, 0.6)
-		bar.icon = bar:CreateTexture(nil, "ARTWORK")
+		bar.icon = bar:CreateTexture(nil, "OVERLAY", nil, 2) -- above the fill, as Blizzard's icon is
 		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.target = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.timer = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		-- The sample cast runs, so the edge marker can be seen moving along the bar.
+		bar.glow = bar:CreateTexture(nil, "OVERLAY")
+		bar.glow:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+		bar.glow:SetBlendMode("ADD")
+		bar.spark = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+		bar.spark:SetAtlas("ui-castingbar-pip")
+		bar.glow:SetPoint("CENTER", bar.spark, "CENTER", 0, 0)
+		bar:SetScript("OnUpdate", function(self, elapsed)
+			local length = self.length or 2.5
+			self.t = ((self.t or 0) + elapsed) % length
+			local done = self.t / length
+			self:SetValue(done)
+			self.spark:ClearAllPoints()
+			self.spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * done, 0)
+			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - self.t)) end
+		end)
 		p.cast = bar
 	end
 	local bar = p.cast
@@ -1151,23 +1265,30 @@ function DrawCast(p, sample, tabKey)
 	bar.icon:SetTexture(cs.icon)
 	bar.icon:SetSize(iconSize, iconSize)
 	bar.icon:ClearAllPoints()
-	if c.iconOutside then bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
-	else bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0) end
+	if c.iconPlace == "right" then bar.icon:SetPoint("LEFT", bar, "RIGHT", 2, 0)
+	elseif c.iconPlace == "inside" then bar.icon:SetPoint("LEFT", bar, "LEFT", 0, 0)
+	else bar.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0) end
 	bar.icon:SetShown(c.showIcon)
-	local font = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
+	local font = ns.Cast.FontPath() or STANDARD_TEXT_FONT
+	local flags = ns.Cast.Flags()
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
-	bar.text:SetFont(font, textSize, "OUTLINE")
+	bar.text:SetFont(font, textSize, flags)
 	bar.text:ClearAllPoints()
 	if c.textAlign == "CENTER" then bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconOutside or not c.showIcon) and 3 or iconSize + 3, 0) end
+	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconPlace ~= "inside" or not c.showIcon) and 3 or iconSize + 3, 0) end
 	bar.text:SetText(cs.spell)
 	bar.text:SetShown(c.showName)
-	bar.timer:SetFont(font, c.timerSize or 10, "OUTLINE")
+	bar.timer:SetFont(font, c.timerSize or 10, flags)
 	bar.timer:ClearAllPoints()
 	bar.timer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+	bar.length = tonumber(cs.left) or 2.5
 	bar.timer:SetText(cs.left)
+	local pipHeight = (c.spark == "pip" or c.spark == "glow") and height or height + 4
+	bar.spark:SetSize(4, pipHeight)
+	bar.glow:SetSize(28, height * 2.2)
+	bar.glow:SetShown(c.spark == "glow")
 	bar.timer:SetShown(c.timer)
-	bar.target:SetFont(font, textSize, "OUTLINE")
+	bar.target:SetFont(font, textSize, flags)
 	bar.target:ClearAllPoints()
 	if c.targetPlace == "left" then
 		bar.target:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
@@ -1187,9 +1308,8 @@ local ARROW = "Interface\\AddOns\\LensPlates\\Media\\Arrow"
 -- Border and arrows around the sample bar, as Target.lua draws them in game.
 function DrawFrame(p, asTarget, asFocus)
 	local db = ns.db
-	if not p.edges then
-		p.edges = {}
-		for i = 1, 4 do p.edges[i] = p:CreateTexture(nil, "OVERLAY", nil, 7) end
+	if not p.arrowL then
+		ns.Target.Edges(p)
 		p.arrowL = p:CreateTexture(nil, "OVERLAY")
 		p.arrowL:SetTexture(ARROW)
 		p.arrowR = p:CreateTexture(nil, "OVERLAY")
@@ -1200,22 +1320,13 @@ function DrawFrame(p, asTarget, asFocus)
 		p.arrowT:SetRotation(-math.pi / 2)
 	end
 	local s, t, f = db.style, db.target, db.focus
-	local size, color
+	local size, color, outlined
 	if s.border then size, color = s.borderSize, s.borderColor end
-	if asTarget and t.border then size, color = t.borderSize, t.borderColor
-	elseif asFocus and f.border then size, color = t.borderSize, f.borderColor end
-	local bar, e = p.bar, p.edges
+	if asTarget and t.border then size, color, outlined = t.borderSize, t.borderColor, t.outline
+	elseif asFocus and f.border then size, color, outlined = t.borderSize, f.borderColor, t.outline end
+	local bar = p.bar
 	local shown = bar:IsShown() and size and color
-	if shown then
-		size = ns.PixelSize(bar, size)
-		for i = 1, 4 do ns.NoSnap(e[i]) end
-		e[1]:ClearAllPoints() e[1]:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0) e[1]:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", size, 0) e[1]:SetHeight(size)
-		e[2]:ClearAllPoints() e[2]:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0) e[2]:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", size, 0) e[2]:SetHeight(size)
-		e[3]:ClearAllPoints() e[3]:SetPoint("TOPRIGHT", bar, "TOPLEFT") e[3]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT") e[3]:SetWidth(size)
-		e[4]:ClearAllPoints() e[4]:SetPoint("TOPLEFT", bar, "TOPRIGHT") e[4]:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT") e[4]:SetWidth(size)
-		for i = 1, 4 do e[i]:SetColorTexture(color.r, color.g, color.b, 1) end
-	end
-	for i = 1, 4 do e[i]:SetShown(shown and true or false) end
+	if shown then size = ns.Target.Border(p, size, color, outlined, bar) else ns.Target.Border(p) end
 	local arrows, asize, acolor
 	if asTarget and t.arrows then arrows, asize, acolor = true, t.arrowSize, t.arrowColor
 	elseif asFocus and f.arrows then arrows, asize, acolor = true, t.arrowSize, f.arrowColor end
@@ -1293,7 +1404,9 @@ local function DrawPlate(p, sample, tabKey)
 	p.shield:SetStatusBarColor(ab.color.r, ab.color.g, ab.color.b, (ab.alpha or 60) / 100)
 
 	-- Name
-	local font = ns.Style.FontPath(ns.Style.FontKey()) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+	-- Blizzard default: the font Blizzard gives nameplate names, so the preview matches the game.
+	local plateFont = rawget(_G, "SystemFont_NamePlate") or GameFontNormal
+	local font = ns.Style.FontPath(ns.Style.FontKey()) or (plateFont and ns.Readable(plateFont:GetFont(), "string")) or STANDARD_TEXT_FONT
 	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 14)
 	p.name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
 	ns.Style.SetShadow(p.name, s.shadow)
@@ -1319,20 +1432,23 @@ local function DrawPlate(p, sample, tabKey)
 	end
 	p.name:Show()
 
-	-- Arena number on the enemy.
+	-- Arena number on the enemy, party number on the ally (with its own position).
 	local a = db.arena
 	p.number:Hide()
-	if not sample.friendly and not isTotem and a.enabled and (tabKey == "arena" or tabKey == "names") then
+	local wantNumber = sample.friendly and a.allies or (not sample.friendly and not isTotem)
+	if wantNumber and a.enabled and tabKey == "arena" then
+		local mode, nx, ny = a.mode, a.x, a.y
+		if sample.friendly then mode, nx, ny = a.allyMode, a.allyX or 0, a.allyY or 0 end
 		p.number:SetFont(font, a.size, "OUTLINE")
 		p.number:SetText("1")
 		local cc = a.colorByClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
 		if cc then p.number:SetTextColor(cc.r, cc.g, cc.b) else p.number:SetTextColor(1, 0.82, 0) end
 		p.number:ClearAllPoints()
-		if a.mode == "replace" then
+		if mode == "replace" then
 			p.name:Hide()
-			p.number:SetPoint("BOTTOM", p.bar, "TOP", a.x, a.y + 2)
+			p.number:SetPoint("BOTTOM", p.bar, "TOP", nx, ny + 2)
 		else
-			p.number:SetPoint("RIGHT", p.name, "LEFT", a.x - 2, a.y)
+			p.number:SetPoint("RIGHT", p.name, "LEFT", nx - 2, ny)
 		end
 		p.number:Show()
 	end
@@ -1379,6 +1495,7 @@ local function LiveShowTab(key)
 	live.tab = tab
 	if live.pick.GenerateMenu then live.pick:GenerateMenu() end
 	pcall(function() ns.state.optionsTab = tab.key end)
+	if live:IsShown() then SetPreviewTab(tab.key) end
 	Options.RefreshControls()
 end
 
@@ -1457,8 +1574,10 @@ local function BuildLive()
 
 	f:SetScript("OnShow", function(self)
 		self.test:SetChecked(ns.testMode and true or false)
+		SetPreviewTab(live and live.tab and live.tab.key)
 		Options.RefreshControls()
 	end)
+	f:SetScript("OnHide", function() SetPreviewTab(nil) end)
 	f:Hide()
 	live = f
 	return f

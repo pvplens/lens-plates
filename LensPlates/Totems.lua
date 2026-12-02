@@ -20,17 +20,73 @@ local KINDS = {
 	generic = { icon = GENERIC_ICON, color = { 0.55, 0.75, 0.55 } },
 }
 local IMPORTANT_COLOR = { 1, 0.35, 0.2 }
--- A soft square light around important totem icons, in the totem's colour.
-local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
+-- Test mode's sample totems (Core.lua ns.TestTotem). Grounding and Healing Stream are plain
+-- totems whose buff icon covers the totem icon, as Blizzard's aura container draws it.
+local TEST_KINDS = {
+	psyfiend = { kind = "psyfiend" },
+	capacitor = { kind = "capacitor" },
+	grounding = { kind = "generic", buff = "Interface\\Icons\\Spell_Nature_GroundingTotem", important = true },
+	healingStream = { kind = "generic", buff = "Interface\\Icons\\INV_Spear_04" },
+}
+-- Glow around totem icons (Oliver's pick, 0.3.75): a bright edge hugging the icon, Blizzard's
+-- ability proc ring, drawn additively behind the icon. Important totems glow in their own colour.
+-- (Until 0.3.73 this was UI-ActionButton-Border at 1.9x, whose light sat under the icon border.)
+local GLOW_TEXTURE = "Interface\\SpellActivationOverlay\\IconAlert"
+local GLOW_COORDS = { 0.0078125, 0.5078125, 0.53515625, 0.78515625 } -- the white inner ring
+local GLOW_SCALE = 1.6 -- the ring's inner edge meets the icon's edge
 
-local function MakeGlow(parent, anchor)
+local function MakeGlow(parent, anchor, blend)
 	local g = parent:CreateTexture(nil, "BACKGROUND", nil, -1)
 	g:SetTexture(GLOW_TEXTURE)
-	g:SetBlendMode("ADD")
+	g:SetTexCoord(GLOW_COORDS[1], GLOW_COORDS[2], GLOW_COORDS[3], GLOW_COORDS[4])
+	g:SetBlendMode(blend or "ADD")
 	g:SetPoint("CENTER", anchor or parent, "CENTER")
+	-- Same slow pulse as the healer glow (Plates.lua Icons.MakeGlow).
+	local pulse = g:CreateAnimationGroup()
+	pulse:SetLooping("BOUNCE")
+	local fade = pulse:CreateAnimation("Alpha")
+	fade:SetFromAlpha(1)
+	fade:SetToAlpha(0.35)
+	fade:SetDuration(0.9)
+	fade:SetSmoothing("IN_OUT")
+	g.pulse = pulse
 	g:Hide()
 	return g
 end
+
+-- "off", "important" or "all".
+local function GlowWhich()
+	local w = ns.db.totems.glowWhich
+	return (w == "important" or w == "all") and w or "off"
+end
+
+local function ShowGlow(g, on, color)
+	if not g or (g.IsForbidden and g:IsForbidden()) then return end
+	if not on then
+		pcall(g.pulse.Stop, g.pulse)
+		pcall(g.Hide, g)
+		return
+	end
+	local size = (ns.db.totems.size or 30) * GLOW_SCALE
+	pcall(g.SetSize, g, size, size)
+	if color then pcall(g.SetVertexColor, g, color[1], color[2], color[3], 1) end
+	pcall(g.Show, g)
+	if ns.db.totems.glowPulse then
+		if not g.pulse:IsPlaying() then pcall(g.pulse.Play, g.pulse) end
+	else
+		pcall(g.pulse.Stop, g.pulse)
+		pcall(g.SetAlpha, g, 1)
+	end
+end
+
+-- The settings page's sample totem uses the same glow.
+Totems.MakeGlow, Totems.ShowGlow = MakeGlow, ShowGlow
+
+local function OtherColor()
+	local c = ns.db.totems.glowColor or { r = 1, g = 0.95, b = 0.8 }
+	return { c.r, c.g, c.b }
+end
+Totems.OtherColor = OtherColor
 
 -- Presence check only. Comparing a hidden value with nil is allowed; anything else is not.
 local function Has(fn, unit)
@@ -83,11 +139,9 @@ local function InitAuraIcon(auraFrame, t, important)
 		border:SetPoint("BOTTOMRIGHT", 2, -2)
 		border:SetColorTexture(unpack(IMPORTANT_COLOR))
 		-- Shown with the aura, so only totems with an important buff (Grounding) glow.
-		local glow = MakeGlow(auraFrame)
-		glow:SetVertexColor(unpack(IMPORTANT_COLOR))
-		local size = (ns.db.totems.size or 30) * 1.9
-		glow:SetSize(size, size)
-		glow:SetShown(ns.db.totems.glow and true or false)
+		-- Normal blend, not additive: it sits over the totem's own glow and replaces its colour.
+		local glow = MakeGlow(auraFrame, nil, "BLEND")
+		ShowGlow(glow, GlowWhich() ~= "off", IMPORTANT_COLOR)
 		-- Kept on our totem frame: Blizzard's aura frames can turn forbidden in PvP, and walking
 		-- the container's children then errors ("calling SetSize on bad self").
 		t.auraGlows = t.auraGlows or {}
@@ -137,6 +191,35 @@ local function SetAuras(t, unit)
 	end
 end
 
+-- Test mode's stand-in for a buff Blizzard's aura container would draw on a real totem.
+local function SetSampleBuff(t, sample)
+	local s = ns.db.totems
+	local want = sample and sample.buff and ((sample.important and s.important) or (not sample.important and s.otherBuffs))
+	if not want then
+		if t.sample then t.sample:Hide() end
+		return
+	end
+	local b = t.sample
+	if not b then
+		b = CreateFrame("Frame", nil, t)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetAllPoints()
+		b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		b.border = b:CreateTexture(nil, "BACKGROUND")
+		b.border:SetPoint("TOPLEFT", -2, 2)
+		b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+		b.border:SetColorTexture(unpack(IMPORTANT_COLOR))
+		b.glow = MakeGlow(b, nil, "BLEND")
+		t.sample = b
+	end
+	b:SetAllPoints(t)
+	b:SetFrameLevel(t:GetFrameLevel() + (sample.important and 4 or 3))
+	b.icon:SetTexture(sample.buff)
+	b.border:SetShown(sample.important and true or false)
+	ShowGlow(b.glow, sample.important and GlowWhich() ~= "off", IMPORTANT_COLOR)
+	b:Show()
+end
+
 -- Health bar tint that survives Blizzard's own colour updates.
 local function BarTexture(plate)
 	return ns.HealthBar(plate)
@@ -174,7 +257,10 @@ function Totems.Apply(plate, unit, info)
 	end
 	local t = TotemFrame(plate)
 	local kind = "generic"
-	if Has(UnitChannelInfo, unit) then
+	local sample = info.testTotem and TEST_KINDS[info.testTotem]
+	if sample then
+		kind = sample.kind
+	elseif Has(UnitChannelInfo, unit) then
 		kind = "psyfiend"
 	elseif Has(UnitCastingInfo, unit) then
 		kind = "capacitor"
@@ -187,19 +273,16 @@ function Totems.Apply(plate, unit, info)
 	local important = kind ~= "generic"
 	-- The border and glow take the totem's own colour (Psyfiend purple, Capacitor blue).
 	t.border:SetColorTexture(unpack(important and k.color or { 0, 0, 0 }))
-	local glowSize = s.size * 1.9
-	t.glow:SetSize(glowSize, glowSize)
-	t.glow:SetVertexColor(k.color[1], k.color[2], k.color[3], 1)
-	t.glow:SetShown(important and s.glow and true or false)
+	local which = GlowWhich()
+	ShowGlow(t.glow, which == "all" or (important and which == "important"), important and k.color or OtherColor())
 	for _, glow in ipairs(t.auraGlows or {}) do
-		if not (glow.IsForbidden and glow:IsForbidden()) then
-			pcall(glow.SetSize, glow, glowSize, glowSize)
-			pcall(glow.SetShown, glow, s.glow and true or false)
-		end
+		ShowGlow(glow, which ~= "off", IMPORTANT_COLOR)
 	end
 	-- First seen = summoned: the plate appears with the totem.
-	if plate.lensTotemUnit ~= unit then
-		plate.lensTotemUnit, plate.lensTotemSince = unit, GetTime()
+	-- A test totem counts as summoned each time the sample changes.
+	local seen = unit .. (info.testTotem or "")
+	if plate.lensTotemUnit ~= seen then
+		plate.lensTotemUnit, plate.lensTotemSince = seen, GetTime()
 	end
 	if t.cd then
 		if s.timer and k.duration then
@@ -210,7 +293,8 @@ function Totems.Apply(plate, unit, info)
 		end
 	end
 	t:Show()
-	SetAuras(t, kind == "generic" and unit or nil)
+	SetAuras(t, (kind == "generic" and not sample) and unit or nil)
+	SetSampleBuff(t, sample)
 	if s.colorBar then
 		TintBar(plate, important and IMPORTANT_COLOR or k.color)
 	else
@@ -224,6 +308,7 @@ function Totems.Clear(plate)
 	if h and h.totem then
 		h.totem:Hide()
 		SetAuras(h.totem, nil)
+		SetSampleBuff(h.totem, nil)
 	end
 	if plate.lensTotemColor then
 		plate.lensTotemColor = nil

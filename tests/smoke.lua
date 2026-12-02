@@ -6,14 +6,18 @@ local function fire(e, a) handler(core, e, a) end
 -- /reload: the settings that must not change mid-game are written at logout.
 local function reload() fire("PLAYER_LOGOUT") ns.loggingOut = nil end
 local fails = 0
+-- Size a name is drawn at: SetTextHeight wins over the size given to SetFont, as in game.
+local function TextSize(t) return t.textHeight or (t.font and t.font[2]) end
 local function check(cond, msg) if not cond then fails = fails + 1 print("FAIL: " .. msg) else print("ok:   " .. msg) end end
 
-LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, savedCVars = {} } -- a 0.1.x save
+LensPlatesDB = { icons = { size = 33 }, friends = { nameSize = 16 }, style = { font = "ptsans" }, cast = { font = "saira" }, savedCVars = {} } -- a 0.1.x save
 fire("ADDON_LOADED", "LensPlates")
 check(LensPlatesDB.profiles.Default.icons.size == 33 and LensPlatesDB.icons == nil, "old settings moved into the Default profile")
 check(ns.db == LensPlatesDB.profiles.Default and ns.db.friends.nameSize == 20, "Default active, old migrations still apply")
 ns.db.icons.size = 26
 check(ns.db.icons.enabled == true, "defaults loaded")
+check(ns.db.style.font == "robotocond" and ns.db.cast.font == "tektur", "dropped fonts (PT Sans, Saira) move to their replacements")
+ns.db.style.font, ns.db.cast.font = "blizzard", "names"
 
 -- Arena: names readable, arena tokens readable by name, enemy class hidden, spec hidden.
 WORLD.instance, WORLD.resting = "arena", false
@@ -40,7 +44,7 @@ check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):lower():
 check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
 check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly players shown as names")
-check(p2.UnitFrame.name.font and p2.UnitFrame.name.font[2] == 20, "friendly name enlarged")
+check(TextSize(p2.UnitFrame.name) == 20, "friendly name enlarged")
 check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
 check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
@@ -49,6 +53,17 @@ ns.db.arena.enabled = false; ns.db.healer.enabled = false; ns.RefreshAll()
 check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
 ns.db.arena.enabled = true; ns.db.healer.enabled = true
+-- Arena icons of their own: size and kind come from the Arena page, only in an arena.
+ns.db.healer.enabled = false
+ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 40; ns.RefreshAll()
+check(p1.lensHolder.icon.lensSize == 40, "own arena icons: arena icon size in arena")
+ns.db.arena.iconEnemy = false; ns.RefreshAll()
+check(not p1.lensHolder.icon.shown, "own arena icons: enemy icons off in arena hides them")
+ns.db.icons.where = "bgs"; ns.db.arena.iconEnemy = true; ns.RefreshAll()
+check(p1.lensHolder.icon.shown, "own arena icons show in arena whatever the Icons page's Show in")
+ns.db.arena.iconsOwn = false; ns.RefreshAll()
+check(not p1.lensHolder.icon.shown, "own arena icons off: Icons page rules again")
+ns.db.icons.where = "pvp"; ns.db.healer.enabled = true; ns.RefreshAll()
 
 -- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
 WORLD.instance = "pvp"
@@ -69,6 +84,13 @@ check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carri
 check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
 check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
 check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
+ns.testMode = true; ns.RefreshAll()
+for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end
+ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 50; ns.RefreshAll()
+check(PLATES.nameplate2.lensHolder.icon.lensSize ~= 50, "own arena icons don't apply in BGs")
+ns.previewTab = "arena"; ns.RefreshAll()
+for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode on Arena page in a BG: still no numbers (" .. u .. ")") end
+ns.previewTab = nil; ns.db.arena.iconsOwn = false; ns.testMode = false; ns.RefreshAll()
 -- Mid-match the scoreboard can come back empty or hidden, and zone/resting events fire
 -- inside the match: a healer once seen keeps the cross.
 do
@@ -96,10 +118,10 @@ WORLD.units.nameplate4 = { player = true, peaceful = true, name = "Alliguy", cla
 fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
 local p4c = PLATES.nameplate4
 check(p4c.UnitFrame.healthBar.alpha == 0, "other-faction player's health bar hidden")
-check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
+check(TextSize(p4c.UnitFrame.name) == 20 and p4c.UnitFrame.name.textColor, "other-faction player gets big class-coloured name")
 ns.db.friends.enabled = false; ns.UpdateCVars(); ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 0, "hide bars on allies works without names-only")
-check(p4c.UnitFrame.name.font and p4c.UnitFrame.name.font[2] == ns.db.friends.nameSize, "ally name size applies to allies with the bar hidden")
+check(TextSize(p4c.UnitFrame.name) == ns.db.friends.nameSize, "ally name size applies to allies with the bar hidden")
 ns.db.friends.hideBars = false; ns.RefreshAll()
 check(p4c.UnitFrame.healthBar.alpha == 1, "hide bars off brings the bar back")
 ns.db.friends.hideBars = true
@@ -139,6 +161,14 @@ local nm = PLATES.nameplate5.UnitFrame.name
 check(nm.font and nm.font[1]:find("ARIALN") and nm.shadow and nm.shadow[1] == 1, "font face and shadow applied to names")
 ns.db.style.enabled = false; ns.RefreshAll()
 check(nm.shadow[1] == 0 and not nm.font[1]:find("ARIALN"), "style off restores font and shadow")
+ns.db.style.enabled = true; ns.db.style.font = "arialn"; ns.RefreshAll()
+ns.db.style.font = "blizzard"; ns.RefreshAll()
+check(nm.font and not nm.font[1]:find("ARIALN"), "Blizzard default puts Blizzard's font back on a live plate")
+local fam = nm.fontObject
+local russian
+for _, m in ipairs(fam and fam.members or {}) do if m.alphabet == "russian" then russian = m end end
+check(russian and russian.file:find("FRIZQT___CYR") and russian.flags:find("OUTLINE"),
+  "Blizzard default keeps Blizzard's Russian font (font family), with our outline")
 ns.db.style.enabled = true; ns.db.style.font = "blizzard"; ns.db.style.shadow = false
 WORLD.units.nameplate5 = nil
 
@@ -319,7 +349,7 @@ do
   bar.ApplyStyleAndAnchoring = function() blizzCalled = true end
   bar.GetParent = function() return uf.CastBarsContainer end
   ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
-  ns.db.cast.width = 0; ns.db.cast.textAlign = "blizzard"; ns.db.cast.iconOutside = false; ns.RefreshAll()
+  ns.db.cast.width = 0; ns.db.cast.textAlign = "LEFT"; ns.db.cast.iconPlace = "inside"; ns.db.cast.showIcon = true; ns.RefreshAll()
   local tp = bar.Text.points[1]
   check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
     "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
@@ -354,7 +384,8 @@ do
   fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
   local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
-  check(t and t.edges[1].shown and t.top.shown and not t.left.shown, "target gets a border and one arrow on the bar")
+  check(t and t.edges[1].shown and t.left.shown and t.right.shown and not t.top.shown, "target gets a border and arrows at each end")
+  check(t.inner[1].shown and t.outer[4].shown and t.outer[1].color[1] == 0, "target border has a black outline inside and out")
   check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
   check(plates.nameplate16.UnitFrame.healthBar.selectedBorder.alpha == 0, "Blizzard's target outline hidden under ours")
   check(f and f.edges[1].shown and not f.left.shown, "focus gets its border, no arrows by default")
@@ -401,6 +432,13 @@ do
   check(hb.RightText.points[1][3] == "LEFT", "Blizzard re-anchoring the health number is undone")
   check(cb.Icon.points[1][1] == "RIGHT" and cb.Icon.points[1][3] == "LEFT", "cast icon outside the bar on the left")
   check(cb.Text.points[1][1] == "CENTER", "spell name centred on the cast bar")
+  -- Blizzard's over-absorb glow starts 4 px inside the bar's end and sticks out past it.
+  local glow = hb:CreateTexture()
+  hb.overAbsorbGlow = glow
+  glow:SetPoint("TOPLEFT", hb, "TOPRIGHT", -4, 1)
+  ns.Absorb.GlowsInside(p.UnitFrame)
+  check(#glow.points == 2 and glow.points[1][1] == "TOPRIGHT" and glow.points[1][3] == "TOPRIGHT" and glow.points[1][4] == 0,
+    "over-absorb glow kept inside the bar's right end")
   local sb = p.lensAbsorb
   check(sb and sb.shown ~= false and sb.value == 120, "shield bar shows the absorb amount: " .. tostring(sb and sb.value))
   ns.db.style.healthTextPos = "inside"; ns.RefreshAll()
@@ -409,10 +447,24 @@ do
   local name = ns.Profiles.FromPreset("arena")
   check(name == "Arena" and ns.Profiles.Current() == "Arena" and ns.db.icons.enemyKind == "spec" and ns.db.style.healthTextPos == "left",
     "Arena preset makes and switches to its own profile")
-  ns.db.icons.size = 41 -- the player's own change to the Arena profile
+  check(ns.Profiles.MatchesPreset("arena"), "an untouched preset profile matches its preset")
+  ns.Profiles.Use(before)
   ns.Profiles.FromPreset("arena")
+  check(ns.Profiles.Current() == "Arena" and not ns.state.profiles["Arena (old)"], "pressing a preset again just switches, no copy")
+  ns.db.icons.size = 41 -- the player's own change to the Arena profile
+  check(not ns.Profiles.MatchesPreset("arena"), "a changed preset profile no longer matches")
+  ns.Profiles.FromPreset("arena")
+  check(ns.db.icons.size == 41 and not ns.state.profiles["Arena (old)"], "switching keeps your changes")
+  ns.Profiles.FromPreset("arena", true)
   check(ns.state.profiles["Arena (old)"] and ns.state.profiles["Arena (old)"].icons.size == 41 and ns.db.icons.size ~= 41,
-    "clicking a preset again keeps the old profile with its changes")
+    "starting over keeps the old profile with its changes")
+  ns.db.icons.size = 42
+  ns.Profiles.FromPreset("arena", true)
+  check(ns.state.profiles["Arena (old)"].icons.size == 42 and not ns.state.profiles["Arena (old 2)"], "one (old) copy, never numbered")
+  ns.state.profiles["Arena (old)"] = nil
+  ns.state.profiles["Arena (old 2)"] = ns.Profiles.PresetProfile and select(2, ns.Profiles.PresetProfile("arena"))
+  local dropped = ns.Profiles.DropSameBackups()
+  check(#dropped == 1 and not ns.state.profiles["Arena (old 2)"], "identical backups are tidied away")
   ns.Profiles.Use(before); ns.Profiles.Delete("Arena"); ns.Profiles.Delete("Arena (old)")
   check(ns.Profiles.Current() == before, "previous profile kept")
   local bname, blitz = ns.Profiles.PresetProfile(ns.DEFAULT_PRESET)
@@ -422,9 +474,9 @@ do
   local _, b2 = ns.Profiles.PresetProfile("blitz")
   check(b2.target.arrowColor.r > 0.8, "editing a preset profile's colour leaves the preset alone")
   -- Match BG Lens: its active profile's bar texture and font are used, and followed live.
-  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "lensflat", font = "PT Sans Narrow Bold" } } } }
+  LensBattlegroundsDB = { active = "Main", profiles = { Main = { appearance = { barTexture = "lensflat", font = "Inter SemiBold" } } } }
   ns.db.style.matchBGLens = true
-  check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "ptsans", "match BG Lens uses its bar and font")
+  check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "inter", "match BG Lens uses its bar and font")
   LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
   check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
   ns.db.style.matchBGLens = false
@@ -495,7 +547,12 @@ do
   p.UnitFrame.healthBar.SetStatusBarColor = function(self, r, g, b) tinted = { r, g, b } end
   fire("NAME_PLATE_UNIT_ADDED", "nameplate15")
   check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
-  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode: targeted ally gets an arena number")
+  check(not (PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown), "test mode: no arena number unless the Arena page is open")
+  ns.previewTab = "arena"; ns.RefreshAll()
+  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode on the Arena page: targeted ally gets an arena number")
+  ns.previewTab = "names"; ns.RefreshAll()
+  check(not PLATES.nameplate15.lensHolder.number.shown, "test mode: leaving the Arena page hides the sample arena numbers")
+  ns.previewTab = nil; ns.RefreshAll()
   check(PLATES.nameplate15.lensCastSample and PLATES.nameplate15.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
   -- The preview should honour the same resolved width, height and alignment as the live bar.
   local castSettings = ns.db.cast
@@ -515,6 +572,52 @@ do
   check(PLATES.nameplate15.lensAbsorb == nil or (PLATES.nameplate15.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
+end
+-- 0.3.72: the target stands for the settings page that is open.
+do
+  WORLD.units.nameplate17 = { friend = true, name = "PvP Training Dummy" }
+  local realIsUnit, realTime = UnitIsUnit, GetTime
+  UnitIsUnit = function(a, b) if b == "target" then return a == "nameplate17" end return realIsUnit(a, b) end
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate17")
+  ns.previewTab = "totems"
+  local clock = 0
+  GetTime = function() return clock end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
+  local t = p.lensHolder.totem
+  check(t and t.shown and (t.tex.texture or ""):find("Psyfiend"), "test mode, Totems page: target is a Psyfiend")
+  check(t.cd and t.cd.shown, "test mode, Totems page: Psyfiend shows its time left")
+  check(ns.db.totems.glowWhich == "all" and t.glow.shown, "totem glow: Psyfiend glows")
+  ns.db.totems.glowWhich = "off"
+  ns.RefreshAll()
+  check(not t.glow.shown, "totem glow off: no glow")
+  ns.db.totems.glowWhich = "all"
+  ns.RefreshAll()
+  check(not p.lensHolder.icon.shown, "test mode, Totems page: no class icon on the totem")
+  check(not (p.lensCastSample and p.lensCastSample.shown), "test mode, Totems page: no sample cast on the totem")
+  clock = ns.TEST_TOTEM_SECONDS * 2
+  ns.RefreshAll()
+  check(t.shown and t.sample and t.sample.shown and (t.sample.icon.texture or ""):find("Grounding"), "test mode, Totems page: Grounding buff with its glow")
+  check(t.sample.glow.shown and t.glow.shown, "totem glow all: Grounding glows (own colour on top)")
+  ns.db.totems.glowWhich = "important"
+  clock = ns.TEST_TOTEM_SECONDS * 3
+  ns.RefreshAll()
+  check(t.shown and not t.glow.shown, "totem glow important only: Healing Stream totem has no glow")
+  ns.db.totems.glowWhich = "all"
+  ns.RefreshAll()
+  check(t.glow.shown, "totem glow all: Healing Stream totem glows")
+  clock = ns.TEST_TOTEM_SECONDS * 2
+  ns.RefreshAll()
+  ns.db.totems.important = false
+  ns.RefreshAll()
+  check(not t.sample.shown, "test mode, Totems page: important buffs off hides the Grounding sample")
+  ns.db.totems.important = true
+  ns.previewTab = "bgs"
+  ns.RefreshAll()
+  check(not t.shown and p.lensHolder.icon.shown, "test mode, Battlegrounds page: target is a player again, with a carrier icon")
+  ns.previewTab = nil
+  ns.RefreshAll()
+  UnitIsUnit, GetTime = realIsUnit, realTime
+  WORLD.units.nameplate17 = nil
 end
 SlashCmdList.LENSPLATES("test")
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == namesOnlyBefore, "test mode off: allies still names only")
@@ -568,6 +671,11 @@ do
   check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
   GetLocale = function() return "enUS" end
   check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
+  GetLocale = function() return "enUS" end
+  check(ns.Style.FontPath("saira"):find("Tektur") and ns.Style.FontPath("atkinson"):find("IBMPlexSansCondensed")
+    and ns.Style.FontPath("friz") == nil, "fonts without Russian letters fall back to their replacements")
+  check(ns.Style.FontPath("ptsans"):find("RobotoCondensed") and ns.Style.FontPath("PT Sans Narrow Bold"):find("RobotoCondensed"),
+    "old PT Sans settings draw Roboto Condensed")
   GetLocale = realLocale
 end
 do
@@ -597,7 +705,7 @@ do
   ns.db.style.targetScale = 5; ns.UpdateCVars()
   check(CVARS.nameplateSelectedScale == "0.80", "target size never below 80%")
   ns.db.style.targetScale = 0; ns.UpdateCVars()
-  check(#ns.cvarLog > 0, "game setting changes are logged for /lens cvars")
+  check(#ns.cvarLog > 0, "game setting changes are logged for /lensplates cvars")
 end
 do
   -- Blizzard sizes nameplate text with SetTextHeight; our size must win over it.
@@ -622,7 +730,7 @@ ns.db.style.npcNameSize = 9; ns.db.style.hideNpcNames = true
 ns.db.style.targetScale = 150; ns.db.style.hideFriendlyNpcs = true; ns.db.style.healthText = "percent"
 ns.UpdateCVars(); ns.RefreshAll()
 local dn8 = PLATES.nameplate8.UnitFrame.name
-check(dn8.font and dn8.font[2] == 9, "NPC name size applies")
+check(TextSize(dn8) == 9, "NPC name size applies")
 check(dn8.alpha == 0, "NPC name hidden when not targeted")
 check(C_CVar.GetCVar("nameplateSelectedScale") == "1.50", "target size CVar set")
 reload()
@@ -687,13 +795,13 @@ ColorPickerFrame = nil
 check(ns.Options.Build() == true, "settings pages register: " .. tostring((ns.state.errors or {})[1]))
 check(#registered == #ns.Options.TABS and registered.addon == registered[1] and registered[1].ID == "Lens Plates",
   "one page per tab under Options > AddOns > Lens Plates")
-check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lens opens the settings on a page")
+check(ns.Options.Open("cast") == true and opened == "Cast bars", "/lensplates opens the settings on a page")
 do
   -- In combat the game blocks opening its options window: wait for combat to end.
   local realCombat = InCombatLockdown
   opened = nil
   InCombatLockdown = function() return true end
-  check(ns.Options.Open("names") == true and opened == nil, "/lens in combat doesn't open the settings (blocked action)")
+  check(ns.Options.Open("names") == true and opened == nil, "/lensplates in combat doesn't open the settings (blocked action)")
   InCombatLockdown = realCombat
   fire("PLAYER_REGEN_ENABLED")
   check(opened == "Names", "settings open once combat ends")
@@ -749,7 +857,7 @@ do
   check(ns.db.style.nameSize == 20, "on-screen edit writes the setting")
   ns.Options.SetValue("style.nameSize", 14)
   SlashCmdList.LENSPLATES("edit")
-  check(not live.shown, "/lens edit toggles the on-screen editor")
+  check(not live.shown, "/lensplates edit toggles the on-screen editor")
   check(#(ns.state.errors or {}) == 0, "no errors in the on-screen editor: " .. tostring((ns.state.errors or {})[1]))
 end
 
@@ -760,6 +868,9 @@ do -- Visibility: lighter empty bar and brighter fill, both off at 0.
   check(bar.lensShade and bar.lensShade.shown and bar.lensLight and bar.lensLight.shown, "empty bar shade and bar light shown")
   LensPlates.Style.SetBarLightForTest(bar, 0, 0)
   check(not bar.lensShade.shown and not bar.lensLight.shown, "both gone at 0")
+  LensPlates.Style.SetBarLightForTest(bar, 0, 0, nil, true)
+  check(bar.lensShade.shown and bar.lensShade.color[4] == 1 and bar.lensShade.color[1] < 0.1, "solid empty bar is opaque and dark")
+  LensPlates.Style.SetBarLightForTest(bar, 0, 0)
 end
 
 do -- Spell target under the cast bar, uncut.
@@ -854,7 +965,7 @@ do
   ic.roleShow = "all"
   check(ns.Icons.RoleShown("DAMAGER") and ns.Icons.RoleShown(nil), "everyone, with class fallback")
   ic.roleShow = was
-  check(ns.defaults.target.arrowPlace == "center", "arrow defaults to the middle of the bar")
+  check(ns.defaults.target.arrowPlace == "sides", "arrows default to each end of the bar (0.3.65)")
 end
 
 -- 0.3.38: border widths are exact screen pixels.
@@ -900,6 +1011,177 @@ do
   local ok, anchor = pcall(ns.Anchor, p)
   check(ok and anchor ~= nil, "icon anchor works when the bar's alpha is hidden")
   bar.GetAlpha, name.GetAlpha, name.lensPlace = oldA, oldN, oldP
+end
+
+-- 0.3.60: with the spell name inside the bar, Blizzard anchors the bar to its container's top
+-- and bottom, so the container must take the height too or the bar stays tiny.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oldH = c.height
+  c.height = 18
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.h == 18 and container.h == 18, "cast bar height also sizes its container")
+  container:SetHeight(8) -- Blizzard's layout pass
+  bar:SetHeight(8)
+  check(bar.h == 18 and container.h == 18, "cast bar height survives Blizzard's layout")
+  NamePlateSetupOptions.spellNameInsideCastBar = false
+  container:SetHeight(18)
+  check(container.h == 28, "container keeps room for the icon row when the name is under the bar")
+  NamePlateSetupOptions.spellNameInsideCastBar = true
+  c.height = 0
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.h == 8 and container.h == 8, "height 0 gives Blizzard's size back")
+  c.height = oldH
+  NamePlateSetupOptions = oldOpts
+end
+
+-- 0.3.62: in PvP Blizzard's cast bar sizes are hidden; the height must still apply.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = SECRET, castIconHeight = SECRET, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oldH = c.height
+  c.height = 22
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  container:SetHeight(SECRET) -- Blizzard's layout pass with hidden sizes
+  check(bar.h == 22 and container.h == 22, "cast bar height applies when Blizzard's sizes are hidden (PvP)")
+  local okd, errd = pcall(LensPlates.Cast.Diagnose)
+  if not okd then print(errd) end
+  check(okd, "/lensplates cast runs with hidden sizes")
+  c.height = oldH
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
+end
+
+-- 0.3.63: the spell icon position is a choice (left, right, on the bar), not a left-only toggle.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  bar.Icon = bar.Icon or Region and Region("Texture") or bar:CreateTexture()
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local old = c.iconPlace
+  c.iconPlace = "right"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  local pt = bar.Icon.points[1]
+  check(pt and pt[1] == "LEFT" and pt[2] == bar and pt[3] == "RIGHT", "spell icon can sit right of the bar")
+  c.iconPlace = "left"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  pt = bar.Icon.points[1]
+  check(pt and pt[1] == "RIGHT" and pt[3] == "LEFT", "spell icon can sit left of the bar")
+  c.iconPlace = old
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
+  check(c.iconOutside == nil, "old icon toggle is gone from the profile")
+end
+
+-- 0.3.67: cast bar font and outline of their own; Left never puts the name outside the bar.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local container = plate.UnitFrame.CastBarsContainer
+  local bar = container.castBar
+  bar.parent = container
+  bar.Text = bar.Text or bar:CreateFontString()
+  bar.Icon = bar.Icon or bar:CreateTexture()
+  local oldOpts = NamePlateSetupOptions
+  NamePlateSetupOptions = { castBarHeight = 8, castIconHeight = 10, spellNameInsideCastBar = true, useClassicCastBar = false }
+  local oF, oO, oP, oA = c.font, c.outline, c.iconPlace, c.textAlign
+  c.font, c.outline, c.iconPlace, c.textAlign = "tektur", "THICKOUTLINE", "right", "LEFT"
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Text.font and tostring(bar.Text.font[1]):find("Tektur") and tostring(bar.Text.font[3]):find("THICKOUTLINE"),
+    "cast bar text uses its own font and outline")
+  local tp = bar.Text.points[1]
+  check(tp and tp[1] == "LEFT" and tp[2] == bar, "Left name stays on the bar with the icon outside on the right")
+  c.font, c.outline, c.iconPlace, c.textAlign = oF, oO, oP, oA
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  NamePlateSetupOptions = oldOpts
+end
+
+-- 0.3.69: icon size 0 follows the bar height, on real bars and the test-mode sample alike.
+do
+  local c = ns.db.cast
+  local plate = PLATES.nameplate1
+  local bar = plate.UnitFrame.CastBarsContainer.castBar
+  bar.Icon = bar.Icon or bar:CreateTexture()
+  local oS, oH = c.iconSize, c.height
+  c.iconSize, c.height = 0, 24
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Icon.w == 24 and bar.Icon.h == 24, "icon size 0 matches a custom bar height")
+  c.iconSize = 16
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+  check(bar.Icon.w == 16, "icon size setting wins")
+  c.iconSize, c.height = oS, oH
+  LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
+end
+
+-- 0.3.73: your target's plate glides up target.lift pixels over target.liftTime, and back down.
+do
+  local ns = LensPlates
+  WORLD.units.nameplate18 = { enemy = true, name = "Lifted" }
+  local realIsUnit, realTime = UnitIsUnit, GetTime
+  local targeted = false
+  UnitIsUnit = function(a, b) if b == "target" then return targeted and a == "nameplate18" end return realIsUnit(a, b) end
+  local clock = 100
+  GetTime = function() return clock end
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate18")
+  local uf = p.UnitFrame
+  local function Y()
+    local last
+    for _, pt in ipairs(uf.points) do if pt[1] == "TOPLEFT" then last = pt[5] end end
+    return p.lensLiftY, last
+  end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
+  check((p.lensLiftY or 0) == 0, "lift: untargeted plate stays put")
+  targeted = true
+  fire("PLAYER_TARGET_CHANGED")
+  local drv = ns.Target.liftDriver
+  check(drv.shown, "lift: targeting starts the glide")
+  clock = clock + 0.2
+  drv.scripts.OnUpdate(drv)
+  local mid = Y()
+  check(mid > 0 and mid < 10, "lift: half-way through it is part-way up (" .. tostring(mid) .. ")")
+  clock = clock + 0.3
+  drv.scripts.OnUpdate(drv)
+  local y, pointY = Y()
+  check(y == 10 and pointY == 10 and not drv.shown, "lift: ends 10px up and stops updating")
+  targeted = false
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  check(Y() == 0, "lift: back down when no longer targeted")
+  ns.db.target.lift = 0
+  targeted = true
+  fire("PLAYER_TARGET_CHANGED")
+  check(Y() == 0 and not drv.shown, "lift 0: target stays where Blizzard puts it")
+  ns.db.target.lift = 10
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate18")
+  check(Y() == 0, "lift: a removed plate is put back")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate18")
+  check(Y() == 10 and not drv.shown, "lift: a plate that appears already targeted is lifted at once")
+  targeted = false
+  fire("PLAYER_TARGET_CHANGED")
+  clock = clock + 1
+  drv.scripts.OnUpdate(drv)
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate18")
+  UnitIsUnit, GetTime = realIsUnit, realTime
+  WORLD.units.nameplate18 = nil
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

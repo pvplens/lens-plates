@@ -167,7 +167,7 @@ end
 -- parts: tex, mask, border, borderMask, disc, discMask. The caller places tex; the border and
 -- disc centre on it. Returns true when something was drawn.
 function Icons.DrawRole(parts, role, size)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	local style = s.roleStyle
 	local tex = parts.tex
 	tex:RemoveMaskTexture(parts.mask)
@@ -209,7 +209,7 @@ local function ResetTexture(tex)
 end
 
 local function IconSize()
-	return ns.db.icons.size
+	return ns.IconDB().size
 end
 Icons.Size = IconSize
 
@@ -217,7 +217,7 @@ Icons.Size = IconSize
 -- chosen shape; false for flag and orb carriers, drawn as they are. Role icons and healer
 -- crosses are placed unframed, then Icons.DrawRole adds their own border.
 local function LayoutIcon(icon, plate, size, x, y, framed)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	icon.disc:Hide()
 	icon:ClearAllPoints()
 	icon:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x or 0, y or 0)
@@ -259,7 +259,7 @@ local function DrawCarrier(icon, plate, info)
 	if not entry or (entry.kind == "flag" and not s.flags) or (entry.kind == "orb" and not s.orbs) then return false end
 	ResetTexture(icon.tex)
 	icon.tex:SetTexture(entry.icon)
-	LayoutIcon(icon, plate, s.size, ns.db.icons.x, ns.db.icons.y, false)
+	LayoutIcon(icon, plate, s.size, ns.IconDB().x, ns.IconDB().y, false)
 	return true
 end
 
@@ -270,7 +270,7 @@ local function DrawHealer(icon, plate, info)
 	ResetTexture(icon.tex)
 	-- Size 0 follows the class/role icon size, so healers match everyone else.
 	local size = (s.size and s.size > 0) and s.size or IconSize()
-	LayoutIcon(icon, plate, size, ns.db.icons.x, ns.db.icons.y, false)
+	LayoutIcon(icon, plate, size, ns.IconDB().x, ns.IconDB().y, false)
 	if not Icons.DrawRole(icon, "HEALER", size) then return false end
 	icon.isHealer = true
 	return true
@@ -283,14 +283,14 @@ local ROLE_SETS = {
 	healtank = { HEALER = true, TANK = true },
 	none = {},
 }
-function Icons.RoleShown(role)
-	local set = ROLE_SETS[ns.db.icons.roleShow] or ROLE_SETS.all
-	if role == nil then return ns.db.icons.roleShow == "all" or ROLE_SETS[ns.db.icons.roleShow] == nil end
+function Icons.RoleShown(role, preview)
+	local set = ROLE_SETS[ns.IconDB(preview).roleShow] or ROLE_SETS.all
+	if role == nil then return ns.IconDB(preview).roleShow == "all" or ROLE_SETS[ns.IconDB(preview).roleShow] == nil end
 	return set[role] and true or false
 end
 
 local function DrawIdentity(icon, plate, info)
-	local s = ns.db.icons
+	local s = ns.IconDB()
 	if not (s.enabled and info.isPlayer and ns.ShowsHere(s.where)) then return false end
 	if not SideAllowed(info, s.friendly, s.enemy) then return false end
 	local kind = info.isFriend and s.friendlyKind or s.enemyKind
@@ -346,38 +346,58 @@ end
 local function ShowArenaNumber(h, plate, info)
 	local s = ns.db.arena
 	local name = plate.UnitFrame and plate.UnitFrame.name
-	if not (s.enabled and info.arenaIndex and (ns.context == "arena" or ns.testMode)) then
+	-- Enemies show their arena1-3 number; your team shows its party number, with a position
+	-- of its own (their plates are often names only, with no health bar to sit beside).
+	local ally = info.isFriend and not info.isEnemy
+	local index
+	if ally then
+		index = s.allies and (info.partyIndex or (info.sampleArena and info.arenaIndex)) or nil
+	else
+		index = info.arenaIndex
+	end
+	-- Arena only: real numbers need an arena, sample ones test mode outside battlegrounds.
+	local here = ns.context == "arena" and not info.sampleArena or ns.testMode and info.sampleArena
+	if not (s.enabled and index and here) then
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
 		h.number:Hide()
 		return
 	end
+	local mode = ally and s.allyMode or s.mode
+	local x, y = s.x, s.y
+	if ally then x, y = s.allyX or 0, s.allyY or 0 end
 	local style = ns.db.style
 	local font = (style.enabled and ns.Style.FontPath(ns.Style.FontKey())) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	h.number:SetFont(font, s.size, ns.FontFlags("OUTLINE"))
 	ns.Style.SetShadow(h.number, style.enabled and style.shadow)
-	h.number:SetText(tostring(info.arenaIndex))
+	h.number:SetText(tostring(index))
 	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 	if color then h.number:SetTextColor(color.r, color.g, color.b) else h.number:SetTextColor(1, 0.82, 0) end
 	h.number:ClearAllPoints()
-	if s.mode == "replace" and name then
+	if mode == "replace" and name then
 		name:SetAlpha(0)
 		h.hidName = true
-		h.number:SetPoint("CENTER", name, "CENTER", s.x, s.y)
+		h.number:SetPoint("CENTER", name, "CENTER", x, y)
 	else
 		if h.hidName and name then name:SetAlpha(1) end
 		h.hidName = nil
 		-- Next to the name when it sits above the bar (its box is then as wide as the text);
 		-- a name inside the bar spans the whole bar, so the number goes left of the bar.
 		local bar = plate.UnitFrame and (plate.UnitFrame.HealthBarsContainer or ns.HealthBar(plate))
-		if name and name.lensPlace then
-			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
-		elseif bar and ns.Readable(ns.Call(bar.IsVisible, bar), "boolean") ~= false then
-			h.number:SetPoint("RIGHT", bar, "LEFT", s.x - 4, s.y)
+		-- A names-only teammate's name box can be far wider than the text, so measure the
+		-- text and sit just left of it (names are centred on their plate).
+		local barShown = bar and ns.Readable(ns.Call(bar.IsVisible, bar), "boolean") ~= false
+		local textWidth = ally and not barShown and name and ns.Readable(ns.Call(name.GetStringWidth, name), "number")
+		if textWidth and textWidth > 0 and ns.Readable(ns.Call(name.IsVisible, name), "boolean") ~= false then
+			h.number:SetPoint("RIGHT", name, "CENTER", -textWidth / 2 + x - 2, y)
+		elseif name and name.lensPlace then
+			h.number:SetPoint("RIGHT", name, "LEFT", x - 2, y)
+		elseif barShown then
+			h.number:SetPoint("RIGHT", bar, "LEFT", x - 4, y)
 		elseif name then
-			h.number:SetPoint("RIGHT", name, "LEFT", s.x - 2, s.y)
+			h.number:SetPoint("RIGHT", name, "LEFT", x - 2, y)
 		else
-			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
+			h.number:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", x, y)
 		end
 	end
 	h.number:Show()
@@ -393,17 +413,21 @@ local function ApplyTestData(unit, info)
 	info.isPlayer = true
 	info.class = info.class or SAMPLE_CLASSES[(n - 1) % #SAMPLE_CLASSES + 1]
 	if not info.role then info.role = (n % 3 == 0) and "HEALER" or "DAMAGER" end
-	if not info.arenaIndex then
+	if not info.arenaIndex and ns.TestShowsArenaNumbers() then
 		info.arenaIndex = (n - 1) % 3 + 1
 		info.sampleArena = true
 	end
-	if info.carrier == nil and n % 4 == 0 then info.carrier = (n % 8 == 0) and 7 or 0 end
+	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then info.carrier = (n % 8 == 0) and 7 or 0 end
+	-- On the Battlegrounds page your target carries a flag (an orb with flags switched off).
+	if info.testTarget and ns.previewTab == "bgs" and info.carrier == nil then
+		info.carrier = ns.db.carriers.flags and 0 or 7
+	end
 end
 
 -------------------------------------------------------------------------------
 
 function Icons.Apply(plate, unit, info)
-	if ns.testMode then ApplyTestData(unit, info) end
+	if ns.testMode and not info.testTotem then ApplyTestData(unit, info) end
 	local h = Holder(plate)
 	local icon = h.icon
 	local shown = false

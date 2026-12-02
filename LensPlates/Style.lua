@@ -38,13 +38,22 @@ Style.FONTS = {
 	{ "blizzard", "Blizzard default" },
 	{ "lens", "Lens Bold", MEDIA .. "Montserrat-Bold.ttf" },
 	{ "lenstight", "Lens Bold, tight", MEDIA .. "LensTight-Bold.ttf" },
-	{ "ptsans", "PT Sans Narrow Bold", MEDIA .. "PTSansNarrow-Bold.ttf" },
 	{ "inter", "Inter SemiBold", MEDIA .. "Inter-SemiBold.ttf" },
-	{ "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
+	-- Every font listed here must have the Russian alphabet and every accented letter WoW
+	-- names use: players from Russian realms turn up in EU battlegrounds on any client
+	-- (Oliver, 2026-12-01). tests/run.py checks the files we ship.
+	{ "robotocond", "Roboto Condensed Bold", MEDIA .. "RobotoCondensed-Bold.ttf" },
+	{ "tektur", "Tektur Bold", MEDIA .. "Tektur-Bold.ttf" },
+	{ "plexcond", "IBM Plex Sans Condensed Bold", MEDIA .. "IBMPlexSansCondensed-Bold.ttf" },
+	{ "plex", "IBM Plex Sans SemiBold", MEDIA .. "IBMPlexSans-SemiBold.ttf" },
+	-- Blizzard's Arial Narrow has Russian letters (Blizzard uses it for both). Friz Quadrata,
+	-- Morpheus and Skurri don't: Blizzard swaps in separate _CYR files for Russian, so they
+	-- aren't offered on their own (Friz is what Blizzard default draws, with its Russian cut).
 	{ "arialn", "Arial Narrow", "Fonts\\ARIALN.TTF" },
-	{ "morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },
-	{ "skurri", "Skurri", "Fonts\\SKURRI.TTF" },
 }
+
+-- Game font files without Russian letters, kept out of the list when SharedMedia offers them.
+Style.NO_CYRILLIC_FILES = { ["frizqt__.ttf"] = true, ["morpheus.ttf"] = true, ["skurri.ttf"] = true }
 
 -- Fonts SharedMedia lists that only make sense on Korean and Chinese clients: their Latin
 -- letters are a poor fit for names, so they're left out of the list.
@@ -72,18 +81,73 @@ function Style.FontWorks(path)
 end
 
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
--- The fonts we ship (Lens, PT Sans, Inter) have no Korean or Chinese letters: names would
--- show blank there, so those clients keep Blizzard's own font.
+-- The fonts we ship have no Korean or Chinese letters: names would show blank there, so
+-- those clients keep Blizzard's own font.
 local NO_LATIN_ONLY = { koKR = true, zhCN = true, zhTW = true }
-local function Usable(path)
-	if path and NO_LATIN_ONLY[GetLocale and GetLocale() or ""] and path:find("LensPlates", 1, true) then return nil end
-	return path
+local function Usable(entry)
+	local locale = GetLocale and GetLocale() or ""
+	if NO_LATIN_ONLY[locale] and entry[3]:find("LensPlates", 1, true) then return nil end
+	return entry[3]
+end
+
+-- Fonts we no longer offer, and the one that replaces each in saved settings.
+-- PT Sans went in 0.3.71; Saira and Atkinson (no Russian letters) and the game fonts
+-- without them in 0.3.76.
+Style.FONT_RENAMED = {
+	ptsans = "robotocond", ["PT Sans Narrow Bold"] = "robotocond",
+	saira = "tektur", atkinson = "plexcond",
+	friz = "blizzard", morpheus = "blizzard", skurri = "blizzard",
+}
+
+-- Blizzard's nameplate font is a font family: Friz Quadrata for Latin letters, its Russian cut
+-- for Cyrillic, and Korean and Chinese fonts. SetFont with one file drops the others, so
+-- Russian names drew blank under "Blizzard default". This builds the same family with the
+-- outline the player picked (one per outline), or nil where the game can't.
+local ALPHABETS = { "roman", "korean", "simplifiedchinese", "traditionalchinese", "russian" }
+local families, familyCount = {}, 0
+function Style.BlizzardFamily(base, flags)
+	base = base or rawget(_G, "SystemFont_NamePlate")
+	local create = rawget(_G, "CreateFontFamily")
+	if not (base and base.GetFontObjectForAlphabet and create) then return nil end
+	local id = tostring(base.GetName and base:GetName() or base) .. "|" .. (flags or "")
+	if families[id] ~= nil then return families[id] or nil end
+	local members = {}
+	for _, alphabet in ipairs(ALPHABETS) do
+		local ok, member = pcall(base.GetFontObjectForAlphabet, base, alphabet)
+		if ok and member and member.GetFont then
+			local file, height = member:GetFont()
+			file, height = ns.Readable(file, "string"), ns.Readable(height, "number")
+			if file then members[#members + 1] = { alphabet = alphabet, file = file, height = height or 12, flags = flags or "" } end
+		end
+	end
+	local font
+	if #members > 1 then
+		familyCount = familyCount + 1
+		local ok, made = pcall(create, "LensPlatesBlizzardName" .. familyCount, members)
+		font = ok and made or nil
+	end
+	families[id] = font or false
+	return font
+end
+
+-- Put Blizzard's font family (with this outline) on a text; false when the game can't.
+-- A font object brings its own colour, so the text keeps the one it had.
+function Style.SetBlizzardFont(text, base, flags)
+	local family = Style.BlizzardFamily(base, flags)
+	if not (family and text.SetFontObject) then return false end
+	local ok = pcall(function()
+		local r, g, b = text:GetTextColor()
+		text:SetFontObject(family)
+		r, g, b = ns.Readable(r, "number"), ns.Readable(g, "number"), ns.Readable(b, "number")
+		if r and g and b then text:SetTextColor(r, g, b) end
+	end)
+	return ok
 end
 
 function Style.FontPath(key)
 	if not key or key == "blizzard" then return nil end
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[1] == key then return Usable(entry[3]) end
+		if entry[1] == key then return entry[3] and Usable(entry) end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 	local path = LSM and LSM:Fetch("font", key, true)
@@ -91,8 +155,11 @@ function Style.FontPath(key)
 	-- A font we ship, named the way other addons name it ("PT Sans Narrow Bold"), works
 	-- without the addon that registered it.
 	for _, entry in ipairs(Style.FONTS) do
-		if entry[2] == key then return Usable(entry[3]) end
+		if entry[2] == key then return entry[3] and Usable(entry) end
 	end
+	-- A font we dropped, e.g. named by BG Lens or an old profile: use its replacement.
+	local renamed = Style.FONT_RENAMED[key]
+	if renamed then return Style.FontPath(renamed) end
 	return nil
 end
 
@@ -131,8 +198,8 @@ end
 
 -- BG Lens font names that Lens Plates ships itself (same files), so they work without SharedMedia.
 local BGLENS_FONTS = {
-	["Lens Bold"] = "lens", ["PT Sans Narrow Bold"] = "ptsans", ["Inter SemiBold"] = "inter",
-	["Friz Quadrata"] = "friz", ["Blizzard"] = "blizzard", [""] = "blizzard",
+	["Lens Bold"] = "lens", ["Inter SemiBold"] = "inter",
+	["Friz Quadrata"] = "blizzard", ["Blizzard"] = "blizzard", [""] = "blizzard",
 }
 
 function Style.BGLensLook()
@@ -214,8 +281,10 @@ Style.SetBarLightForTest = function(...) return SetBarLight(...) end
 
 -- Plates that stand out on dark ground: a lighter shade for the empty part of the bar, drawn
 -- over Blizzard's dark background, and a soft additive light over the coloured fill.
-function SetBarLight(bar, shade, brighten, path)
+function SetBarLight(bar, shade, brighten, path, solid)
 	shade, brighten = shade or 0, brighten or 0
+	-- Solid: Blizzard's empty-bar background is see-through; this one is opaque and dark.
+	if solid and shade <= 0 then shade = 6 end
 	if shade > 0 then
 		if not bar.lensShade then
 			bar.lensShade = bar:CreateTexture(nil, "BACKGROUND", nil, 7)
@@ -456,13 +525,33 @@ if NamePlateDriverFrame and NamePlateDriverFrame.UpdateNamePlateSize then
 	hooksecurefunc(NamePlateDriverFrame, "UpdateNamePlateSize", function() Style.ApplyWidth() end)
 end
 
--- /lens name: step-by-step check of name placement on the target's plate.
+-- /lensplates name: step-by-step check of name placement on the target's plate.
 function Style.Diagnose()
 	local P = ns.Print
+	if not UnitExists("target") then P("no target: target the player or NPC whose plate is missing first.") return end
+	local info = ns.UnitInfo("target")
+	local _, faction = ns.Call(UnitFactionGroup, "target")
+	P("target: player " .. tostring(info.isPlayer) .. ", friend " .. tostring(info.isFriend) .. ", attackable "
+		.. tostring(info.isEnemy) .. ", faction " .. tostring(ns.Readable(faction, "string")) .. ", ghost " .. tostring(info.isGhost))
 	local plate = ns.GetPlate("target")
-	if not plate then P("no target plate: target an NPC with a health bar first.") return end
+	if not plate then
+		-- Blizzard made no plate (or a protected one): nothing of ours is on it to hide it.
+		local any = C_NamePlate and ns.Call(C_NamePlate.GetNamePlateForUnit, "target", true)
+		P(any and "the game made a protected plate for your target: addons can't change it."
+			or "the game made no plate for your target (too far away, or its Nameplates settings don't show this kind of unit).")
+		for _, cvar in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowEnemies", "nameplateShowAll", "nameplateMaxDistance" }) do
+			P(cvar .. " = " .. tostring(ns.GetCVarValue(cvar)))
+		end
+		return
+	end
 	local uf = plate.UnitFrame
 	local name = uf and uf.name
+	local function alpha(region)
+		return region and tostring(ns.Readable(ns.Call(region.GetAlpha, region), "number")) or "none"
+	end
+	P("alpha: plate " .. alpha(plate) .. ", frame " .. alpha(uf) .. ", name " .. alpha(name)
+		.. ", bar " .. alpha(uf and (uf.HealthBarsContainer or uf.healthBar))
+		.. ", name hidden by us " .. tostring(name and name.lensNpcHidden == true))
 	P("plate ok, UnitFrame " .. tostring(uf ~= nil) .. ", name " .. tostring(name ~= nil)
 		.. ", container " .. tostring(uf and uf.HealthBarsContainer ~= nil))
 	if not name then return end
@@ -628,7 +717,7 @@ function Style.Apply(plate, unit, info)
 		local ok, err = pcall(SetBarTexture, bar, path)
 		if not ok then ns.LogError("Style texture", err) end
 		plate.lensTextured = path and true or nil
-		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path)
+		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path, s.solidBack)
 		if not ok2 then ns.LogError("Style visibility", err2) end
 	end
 
@@ -647,7 +736,7 @@ function Style.Apply(plate, unit, info)
 	-- Test mode's stand-in enemy gets an enemy-coloured bar (class colour with that option on).
 	if bar then
 		local testColor
-		if info.testEnemy then
+		if info.testEnemy and not info.testTotem then
 			local cc = s.enemyClassBars and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 			testColor = cc and { cc.r, cc.g, cc.b } or { 0.9, 0.1, 0.1 }
 		end
@@ -689,12 +778,21 @@ function Style.Apply(plate, unit, info)
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(Style.FontKey())
-		if face or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
+		-- Once we have set a font, "Blizzard default" must put Blizzard's back: the name's
+		-- current font is our last pick, so it comes from the copy taken before we changed it.
+		if face or name.lensOriginalFont or friendSize or (s.nameSize and s.nameSize > 0) or s.outline ~= "OUTLINE" then
 			local font, size = name:GetFont()
-			if not name.lensOriginalFont then name.lensOriginalFont = { font, size, select(3, name:GetFont()) } end
-			font = face or ns.Readable(font) or STANDARD_TEXT_FONT
+			if not name.lensOriginalFont then
+				name.lensOriginalFont = { font, size, select(3, name:GetFont()), name.GetFontObject and name:GetFontObject() }
+			end
+			local original = name.lensOriginalFont
 			size = friendSize or ((s.nameSize and s.nameSize > 0) and s.nameSize) or ns.Readable(size) or 10
-			name:SetFont(font, size, ns.FontFlags(s.outline))
+			if not face and Style.SetBlizzardFont(name, original[4], ns.FontFlags(s.outline)) then
+				ColorName(name)
+			else
+				font = face or ns.Readable(original[1], "string") or ns.Readable(font, "string") or STANDARD_TEXT_FONT
+				name:SetFont(font, size, ns.FontFlags(s.outline))
+			end
 			ns.KeepTextHeight(name, size)
 		end
 		local ok, err = pcall(SetShadow, name, s.shadow)
@@ -794,7 +892,11 @@ function Style.Clear(plate)
 	if uf.name then
 		uf.name.lensColor = nil
 		local original = uf.name.lensOriginalFont
-		if original and original[1] then uf.name:SetFont(original[1], original[2], original[3] or "") end
+		if original and original[4] and uf.name.SetFontObject then
+			uf.name:SetFontObject(original[4])
+		elseif original and original[1] then
+			uf.name:SetFont(original[1], original[2], original[3] or "")
+		end
 		if uf.name.lensTextHeight then ns.KeepTextHeight(uf.name, nil) end
 		SetShadow(uf.name, false)
 		SetNamePlace(uf, nil)

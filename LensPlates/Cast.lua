@@ -182,13 +182,63 @@ Cast.Paint = Paint
 -------------------------------------------------------------------------------
 -- Sizes Blizzard sets on each layout pass; ours are put back after.
 
+-- Blizzard anchors the bar to the top and bottom of its container when the spell name is
+-- inside the bar, so the bar's own height is ignored and the container sets it. The container
+-- is sized too (as BBP does): Blizzard's total (bar, plus the icon row when the name is under
+-- the bar) with our bar height in place of Blizzard's.
+local function BlizzBarHeight()
+	return NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
+end
+
+-- In PvP Blizzard's sizes in NamePlateSetupOptions come out as secret numbers (they are worked
+-- out from a nameplate setting the game hides there), so nothing here may depend on reading
+-- them: the container is our bar height, plus the icon row when the name sits under the bar.
+local function ContainerHeight(container)
+	local bar = container.castBar
+	if not (bar and bar.lensHeight) then return nil end
+	local opts = NamePlateSetupOptions
+	if opts and readable(opts.spellNameInsideCastBar, "boolean") == false then
+		local icon = readable(opts.castIconHeight, "number")
+			or (bar.Icon and readable(call(bar.Icon.GetHeight, bar.Icon), "number"))
+		-- Name under the bar: the bar has its own height there; without the icon row's size
+		-- the container is left alone rather than squeezing the icon and name.
+		if not icon then return nil end
+		return bar.lensHeight + icon
+	end
+	return bar.lensHeight
+end
+
+local function SizeContainer(container)
+	if not container or container.lensSizing then return end
+	local h = ContainerHeight(container)
+	if not h then return end
+	container.lensSizing = true
+	pcall(container.SetHeight, container, h)
+	container.lensSizing = nil
+end
+
 local function KeepHeight(bar, height)
 	local had = bar.lensHeight
 	bar.lensHeight = (height and height > 0) and height or nil
-	-- Back to Blizzard's height without a /reload.
+	local container = bar:GetParent()
+	if container and container.castBar ~= bar then container = nil end
+	-- Back to Blizzard's height without a /reload. Blizzard's value goes straight back in, even
+	-- when it is hidden (PvP); it is only read to add the icon row.
 	if had and not bar.lensHeight then
-		local blizz = NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")
-		if blizz then bar:SetHeight(blizz) end
+		local opts = NamePlateSetupOptions
+		local raw = opts and opts.castBarHeight
+		if raw then
+			pcall(bar.SetHeight, bar, raw)
+			if container then
+				local blizz = BlizzBarHeight()
+				if readable(opts.spellNameInsideCastBar, "boolean") == false then
+					local icon = readable(opts.castIconHeight, "number")
+					if blizz and icon then pcall(container.SetHeight, container, blizz + icon) end
+				else
+					pcall(container.SetHeight, container, raw)
+				end
+			end
+		end
 	end
 	if not bar.lensHeightHooked then
 		bar.lensHeightHooked = true
@@ -200,10 +250,15 @@ local function KeepHeight(bar, height)
 			end
 		end)
 	end
+	if container and not container.lensHeightHooked then
+		container.lensHeightHooked = true
+		hooksecurefunc(container, "SetHeight", SizeContainer)
+	end
 	if bar.lensHeight then
 		bar.lensSizing = true
 		bar:SetHeight(bar.lensHeight)
 		bar.lensSizing = nil
+		SizeContainer(container)
 	end
 end
 
@@ -310,7 +365,13 @@ end
 Cast.ShowPieces = ShowPieces
 
 local function KeepIconSize(icon, size)
+	local had = icon.lensSize
 	icon.lensSize = (size and size > 0) and size or nil
+	-- Back to Blizzard's size (its values go straight in, hidden or not).
+	if had and not icon.lensSize and NamePlateSetupOptions then
+		local w, h = NamePlateSetupOptions.castIconWidth, NamePlateSetupOptions.castIconHeight
+		if w and h then pcall(icon.SetSize, icon, w, h) end
+	end
 	if not icon.lensSizeHooked then
 		icon.lensSizeHooked = true
 		hooksecurefunc(icon, "SetSize", function(self)
@@ -328,15 +389,38 @@ local function KeepIconSize(icon, size)
 	end
 end
 
+-- Cast bar font and outline: "names" follows the Names tab's font, "blizzard" keeps the game's.
+function Cast.FontPath()
+	local key = ns.db.cast.font or "names"
+	if key == "names" then return ns.Style.FontPath(ns.Style.FontKey()) end
+	return ns.Style.FontPath(key)
+end
+
+function Cast.Flags()
+	return ns.FontFlags(ns.db.cast.outline or "OUTLINE")
+end
+
 local function SetTextSize(text, size)
 	if not text then return end
-	if not text.lensOriginalFont then text.lensOriginalFont = { text:GetFont() } end
+	if not text.lensOriginalFont then
+		local f, h, fl = text:GetFont()
+		text.lensOriginalFont = { f, h, fl, text.GetFontObject and text:GetFontObject() }
+	end
 	local original = text.lensOriginalFont
-	local face = ns.Style.FontPath(ns.Style.FontKey()) or ns.Readable(original[1]) or STANDARD_TEXT_FONT
-	if (size and size > 0) or ns.Style.FontPath(ns.Style.FontKey()) then
-		text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, ns.FontFlags("OUTLINE"))
+	local path = Cast.FontPath()
+	local face = path or ns.Readable(original[1]) or STANDARD_TEXT_FONT
+	local outline = ns.db.cast.outline or "OUTLINE"
+	if (size and size > 0) or path or outline ~= "OUTLINE" then
+		-- Blizzard's font: keep its family, so Russian target names still draw.
+		if path or not ns.Style.SetBlizzardFont(text, original[4], Cast.Flags()) then
+			text:SetFont(face, (size and size > 0) and size or ns.Readable(original[2]) or 10, Cast.Flags())
+		end
 		ns.KeepTextHeight(text, (size and size > 0) and size or nil)
 		text.lensFont = true
+	elseif text.lensFont and original[4] and text.SetFontObject then
+		text:SetFontObject(original[4])
+		ns.KeepTextHeight(text, nil)
+		text.lensFont = nil
 	elseif text.lensFont and original[1] then
 		text:SetFont(original[1], original[2], original[3] or "")
 		ns.KeepTextHeight(text, nil)
@@ -345,12 +429,13 @@ local function SetTextSize(text, size)
 end
 
 -------------------------------------------------------------------------------
--- Layout: spell icon outside the bar on the left, spell name centred on the bar.
+-- Layout: spell icon outside the bar (left or right), spell name centred on the bar.
 -- Blizzard places both on every layout pass; ours is put back after.
 
 local function PlaceIcon(icon)
 	local bar = icon.lensBar
-	if not bar or not bar.lensIconOutside or icon.lensPlacing then return end
+	local place = bar and bar.lensIconPlace
+	if not place or icon.lensPlacing then return end
 	-- With the spell name under the bar, Blizzard stacks the bar on top of the icon; anchoring
 	-- the icon to the bar then loops and breaks the whole plate's layout. Leave it there.
 	local opts = NamePlateSetupOptions
@@ -358,7 +443,8 @@ local function PlaceIcon(icon)
 	icon.lensPlacing = true
 	pcall(function()
 		icon:ClearAllPoints()
-		icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+		if place == "right" then icon:SetPoint("LEFT", bar, "RIGHT", 2, 0)
+		else icon:SetPoint("RIGHT", bar, "LEFT", -2, 0) end
 	end)
 	icon.lensPlacing = nil
 end
@@ -370,8 +456,15 @@ local function PlaceText(text)
 	pcall(function()
 		text:ClearAllPoints()
 		local align = bar.lensTextAlign
+		local icon = bar.Icon
 		if align == "LEFT" then
-			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+			-- Icon on the bar and shown: the name starts after it (as Blizzard's does); otherwise
+			-- at the bar's left end.
+			if icon and not bar.lensIconPlace and not icon.lensHidden then
+				text:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+			else
+				text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+			end
 		else
 			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		end
@@ -425,11 +518,14 @@ end
 
 Cast.SetTargetPlaceForTest = function(...) return SetTargetPlace(...) end
 
-local function SetLayout(bar, iconOutside, align)
+-- Icon position: "left" / "right" of the bar, or "inside" where Blizzard puts it.
+local function SetLayout(bar, iconPlace, align)
 	local icon, text = bar.Icon, bar.Text
-	local had = bar.lensIconOutside or bar.lensTextAlign
-	bar.lensIconOutside = iconOutside or nil
-	bar.lensTextAlign = (align == "LEFT" or align == "CENTER") and align or nil
+	local had = bar.lensIconPlace or bar.lensTextAlign
+	bar.lensIconPlace = (iconPlace == "left" or iconPlace == "right") and iconPlace or nil
+	-- "blizzard" (older profiles) is Left: Blizzard's own spot is the same, except with the icon
+	-- outside on the right, where Blizzard's would put the name outside the bar.
+	bar.lensTextAlign = align and (align == "CENTER" and "CENTER" or "LEFT") or nil
 	if icon then
 		icon.lensBar = bar
 		if not icon.lensPlaceHooked then
@@ -447,7 +543,7 @@ local function SetLayout(bar, iconOutside, align)
 		PlaceText(text)
 	end
 	-- Back to Blizzard's layout.
-	if had and not (bar.lensIconOutside or bar.lensTextAlign) then
+	if had and not (bar.lensIconPlace or bar.lensTextAlign) then
 		pcall(BlizzardAnchors, bar, "layout")
 	end
 end
@@ -541,8 +637,8 @@ local function SetTimer(bar, on, size)
 	local timer = bar.lensTimer
 	if not timer then return end
 	if on then
-		local face = ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT
-		timer:SetFont(face, size or 10, ns.FontFlags("OUTLINE"))
+		local face = Cast.FontPath() or STANDARD_TEXT_FONT
+		timer:SetFont(face, size or 10, Cast.Flags())
 		timer:Show()
 	else
 		timer:Hide()
@@ -583,7 +679,7 @@ local function DrawSample(plate, bar, on)
 		sample.bg = sample:CreateTexture(nil, "BACKGROUND")
 		sample.bg:SetAllPoints()
 		sample.bg:SetColorTexture(0, 0, 0, 0.6)
-		sample.icon = sample:CreateTexture(nil, "ARTWORK")
+		sample.icon = sample:CreateTexture(nil, "OVERLAY", nil, 2) -- above the fill, as Blizzard's icon is
 		sample.icon:SetTexture(136197) -- Shadow Bolt
 		sample.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		sample.text = sample:CreateFontString(nil, "OVERLAY")
@@ -625,7 +721,7 @@ local function DrawSample(plate, bar, on)
 		local c = Cast.DEFAULT_COLORS.interruptible
 		sample:SetStatusBarColor(c.r, c.g, c.b)
 	end
-	local iconSize = (s.iconSize or 0) > 0 and s.iconSize
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or bar.lensHeight
 		or (bar.Icon and readable(call(bar.Icon.GetWidth, bar.Icon), "number")) or height
 	if iconSize <= 0 then iconSize = height end
 	sample.icon:SetSize(iconSize, iconSize)
@@ -635,16 +731,17 @@ local function DrawSample(plate, bar, on)
 	sample.text:SetPoint("LEFT", sample.icon, "RIGHT", 2, 0)
 	-- Share the live helpers for the same alignment and icon placement.
 	sample.Icon, sample.Text = sample.icon, sample.text
-	sample.lensIconOutside = s.iconOutside
-	sample.lensTextAlign = s.textAlign
+	sample.lensIconPlace = (s.iconPlace == "left" or s.iconPlace == "right") and s.iconPlace or nil
+	sample.lensTextAlign = s.textAlign == "CENTER" and "CENTER" or "LEFT"
 	sample.icon.lensBar, sample.text.lensBar = sample, sample
+	sample.icon.lensHidden = not s.showIcon or nil
 	PlaceIcon(sample.icon)
 	PlaceText(sample.text)
 	local function CopyFont(dest, source, fallback)
 		local face, size, flags
 		if source then face, size, flags = call(source.GetFont, source) end
-		dest:SetFont(readable(face, "string") or ns.Style.FontPath(ns.Style.FontKey()) or STANDARD_TEXT_FONT,
-			readable(size, "number") or fallback, readable(flags, "string") or ns.FontFlags("OUTLINE"))
+		dest:SetFont(Cast.FontPath() or readable(face, "string") or STANDARD_TEXT_FONT,
+			readable(size, "number") or fallback, Cast.Flags())
 	end
 	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
 	sample.text:SetText("Shadow Bolt")
@@ -697,14 +794,19 @@ function Cast.Apply(plate, unit, info)
 	local ally = not info.isEnemy
 	local height = (ally and (s.friendlyHeight or 0) > 0) and s.friendlyHeight or s.height
 	local width = (ally and (s.friendlyWidth or 0) > 0) and s.friendlyWidth or s.width
-	pcall(KeepHeight, bar, height)
-	pcall(KeepWidth, bar, width)
-	if bar.Icon then pcall(KeepIconSize, bar.Icon, s.iconSize) end
+	local ok, err = pcall(KeepHeight, bar, height)
+	if not ok then ns.LogError("Cast height", err) end
+	ok, err = pcall(KeepWidth, bar, width)
+	if not ok then ns.LogError("Cast width", err) end
+	-- Icon size 0 = as tall as the bar when the bar has its own height (Blizzard's icon is
+	-- sized for Blizzard's bar), otherwise Blizzard's.
+	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or ((height or 0) > 0 and height) or 0
+	if bar.Icon then pcall(KeepIconSize, bar.Icon, iconSize) end
 	pcall(ShowPieces, bar, s)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, s.timerSize)
-	pcall(SetLayout, bar, s.iconOutside, s.textAlign)
+	pcall(SetLayout, bar, s.iconPlace, s.textAlign)
 	pcall(SetTargetPlace, bar, s.targetPlace)
 	pcall(SetSpark, bar, s.spark)
 
@@ -714,8 +816,9 @@ function Cast.Apply(plate, unit, info)
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
-	local wantSample = ns.testMode and show and ns.Target and ns.Target.Is(unit, "target")
-	local ok, err = pcall(DrawSample, plate, bar, wantSample)
+	-- Not on the Totems page, where the target stands in for a totem.
+	local wantSample = ns.testMode and show and not info.testTotem and ns.Target and ns.Target.Is(unit, "target")
+	ok, err = pcall(DrawSample, plate, bar, wantSample)
 	if not ok then ns.LogError("Cast sample", err) end
 end
 
@@ -740,7 +843,7 @@ function Cast.Clear(plate)
 	for _, text in ipairs({ bar.Text, bar.CastTargetNameText }) do
 		if text and text.lensFont and text.lensOriginalFont and text.lensOriginalFont[1] then
 			local o = text.lensOriginalFont
-			text:SetFont(o[1], o[2], o[3] or "")
+			if o[4] and text.SetFontObject then text:SetFontObject(o[4]) else text:SetFont(o[1], o[2], o[3] or "") end
 			ns.KeepTextHeight(text, nil)
 			text.lensFont = nil
 		end
@@ -780,6 +883,48 @@ function Cast.UpdateCVars()
 			if ns.pendingCVars[saveKey] == nil then db.savedBits[saveKey] = nil end
 		end
 	end
+end
+
+-- /lensplates cast: the cast bar sizes on your target's plate (or any plate), as the game reports
+-- them, to see what keeps a bar from taking its height.
+function Cast.Diagnose()
+	local function show(v)
+		if v == nil then return "nil" end
+		if issecretvalue and issecretvalue(v) then return "hidden" end
+		if type(v) == "number" then return string.format("%.1f", v) end
+		return tostring(v)
+	end
+	local opts = NamePlateSetupOptions or {}
+	ns.Print("cast: setting height " .. show(ns.db.cast.height) .. ", Blizzard bar height " .. show(opts.castBarHeight)
+		.. ", icon " .. show(opts.castIconHeight) .. ", name inside bar " .. show(opts.spellNameInsideCastBar)
+		.. ", classic " .. show(opts.useClassicCastBar))
+	local found
+	for unit, plate in pairs(ns.plates or {}) do
+		local isTarget = readable(call(UnitIsUnit, unit, "target"), "boolean")
+		if isTarget or not found then
+			local bar = CastBar(plate)
+			if bar then
+				local c = bar:GetParent() or {}
+				local _, bh = pcall(bar.GetHeight, bar)
+				local _, ch = pcall(c.GetHeight or function() end, c)
+				local points = {}
+				for i = 1, (readable(call(bar.GetNumPoints, bar), "number") or 0) do
+					local okp, p, rel, rp = pcall(bar.GetPoint, bar, i)
+					if okp then
+						local relName = rel == c and "container" or (rel == bar.Icon and "icon") or "other"
+						points[#points + 1] = show(p) .. ">" .. relName .. "." .. show(rp)
+					end
+				end
+				ns.Print("cast " .. unit .. (isTarget and " (target)" or "") .. ": ours " .. show(bar.lensHeight)
+					.. ", bar " .. show(bh) .. ", container " .. show(ch) .. ", on " .. show(bar.lensOn)
+					.. ", hooks " .. show(bar.lensHeightHooked) .. "/" .. show(c.lensHeightHooked)
+					.. ", points " .. table.concat(points, " "))
+				found = true
+				if isTarget then break end
+			end
+		end
+	end
+	if not found then ns.Print("cast: no plates to check.") end
 end
 
 ns.RegisterModule(Cast)

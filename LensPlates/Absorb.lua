@@ -46,7 +46,48 @@ local function Update(plate, unit)
 	pcall(sb.SetValue, sb, amount)
 end
 
+-- Blizzard's over-absorb glows (shield bigger than missing health, and heal absorb bigger than
+-- current health) are anchored 4 px inside the bar's end and then stick out past it. Blizzard's
+-- own wide border hides that; a thin border or target outline doesn't, so the glow pokes out of
+-- the bar. Keep both inside the bar, re-applied whenever Blizzard lays the plate out again.
+local GLOW_WIDTH = 8
+
+local function GlowsInside(uf)
+	local hb = uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar or uf.healthBar
+	if not hb then return end
+	local over = uf.overAbsorbGlow or hb.overAbsorbGlow
+	if over then
+		pcall(function()
+			over:ClearAllPoints()
+			over:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
+			over:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
+			over:SetWidth(GLOW_WIDTH)
+		end)
+	end
+	local heal = uf.overHealAbsorbGlow or hb.overHealAbsorbGlow
+	if heal then
+		pcall(function()
+			heal:ClearAllPoints()
+			heal:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
+			heal:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 0, 0)
+			heal:SetWidth(GLOW_WIDTH)
+		end)
+	end
+end
+Absorb.GlowsInside = GlowsInside
+
+local function KeepGlowsInside(plate)
+	local uf = plate.UnitFrame
+	if not uf then return end
+	if not uf.lensGlowHooked and uf.UpdateAnchors then
+		uf.lensGlowHooked = true
+		hooksecurefunc(uf, "UpdateAnchors", GlowsInside)
+	end
+	GlowsInside(uf)
+end
+
 function Absorb.Apply(plate, unit, info)
+	KeepGlowsInside(plate)
 	local s = ns.db.absorb
 	if not s.enabled then
 		Absorb.Clear(plate)

@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.59"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.79"
 
 local issecret = issecretvalue or function() return false end
 
@@ -95,6 +95,56 @@ function ns.ShowsHere(where)
 	return match[ns.context or ns.Context()] == true
 end
 
+-- Arena numbers only mean something in an arena (Solo Shuffle included). Test mode's sample
+-- numbers show only while the Arena settings page is open, and never in a battleground or
+-- Blitz; in an arena only the real numbers show.
+function ns.TestShowsArenaNumbers()
+	local where = ns.context
+	if where == "arena" or where == "bg" or where == "blitz" then return false end
+	return ns.previewTab == "arena"
+end
+
+-- Arena icons (arena.icon*): in an arena, and in test mode while the Arena page is open, the
+-- icon slot reads these instead of the Icons page. Everything not listed falls through.
+local ARENA_ICON_KEYS = { friendly = "iconFriendly", friendlyKind = "iconFriendlyKind", enemy = "iconEnemy",
+	enemyKind = "iconEnemyKind", roleShow = "iconRoleShow", size = "iconSize", x = "iconX", y = "iconY" }
+local arenaIconView = setmetatable({}, { __index = function(_, k)
+	if k == "enabled" then return true end
+	if k == "where" then return "always" end
+	local a, key = ns.db.arena, ARENA_ICON_KEYS[k]
+	if key and a[key] ~= nil then return a[key] end
+	return ns.db.icons[k]
+end })
+-- preview: the settings page's own sample plates, drawn for the Arena page.
+function ns.IconDB(preview)
+	local a = ns.db and ns.db.arena
+	if a and a.iconsOwn and (preview or ns.context == "arena" or (ns.testMode and ns.previewTab == "arena")) then
+		return arenaIconView
+	end
+	return ns.db.icons
+end
+
+-- Test mode previews one kind of match. Flag and orb carriers belong to battlegrounds, so
+-- their samples show in a battleground or Blitz, on the Battlegrounds settings page, or when
+-- arena numbers are off. An arena setup (arena numbers on) previews arena numbers only.
+function ns.TestShowsCarriers()
+	local where = ns.context
+	if where == "bg" or where == "blitz" then return true end
+	if where == "arena" then return false end
+	if ns.previewTab == "bgs" then return true end
+	return not (ns.db and ns.db.arena and ns.db.arena.enabled)
+end
+
+-- On the Totems page, test mode turns your target into an enemy totem. It steps through each
+-- kind the page has settings for, a few seconds each: Psyfiend (purple, time left), Capacitor
+-- (blue), a totem with an important buff (Grounding, warm glow) and one with another buff.
+local TEST_TOTEMS = { "psyfiend", "capacitor", "grounding", "healingStream" }
+ns.TEST_TOTEM_SECONDS = 4
+function ns.TestTotem()
+	local step = math.floor(GetTime() / ns.TEST_TOTEM_SECONDS)
+	return TEST_TOTEMS[step % #TEST_TOTEMS + 1]
+end
+
 -------------------------------------------------------------------------------
 -- Settings. Every feature can be switched off and customised.
 
@@ -111,7 +161,7 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, width = 0, friendlyHeight = 0, friendlyWidth = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true, spark = "pip",
-		iconOutside = true, textAlign = "CENTER", targetPlace = "right",
+		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", font = "names", outline = "OUTLINE",
 		colors = true,
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
@@ -120,8 +170,9 @@ ns.defaults = {
 		kickCheck = true, noKick = { r = 0.55, g = 0.55, b = 0.55 },
 	},
 	target = {
-		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 },
-		arrows = true, arrowPlace = "center", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
+		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
+		arrows = true, arrowPlace = "sides", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
+		lift = 10, liftTime = 400,
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
@@ -135,13 +186,21 @@ ns.defaults = {
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
+		-- Your team's plates often have no health bar (names only), so their numbers have
+		-- their own position.
+		allies = true, allyMode = "prefix", allyX = 0, allyY = 0,
+		-- Icons of their own in arena (off: the Icons page applies everywhere). Shape, border,
+		-- role style and healer crosses stay on the Icons page.
+		iconsOwn = false, iconFriendly = true, iconFriendlyKind = "spec", iconEnemy = true,
+		iconEnemyKind = "spec", iconRoleShow = "all", iconSize = 26, iconX = 0, iconY = 4,
 	},
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
 	},
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
-		important = true, otherBuffs = true, manageCVars = true, glow = true, timer = true,
+		important = true, otherBuffs = true, manageCVars = true, timer = true,
+		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 }, glowPulse = false,
 	},
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, raise = 0, nameSize = 14, outline = "OUTLINE", shadow = false,
@@ -155,7 +214,7 @@ ns.defaults = {
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
 		stackEnemies = true, stackFriends = false, overlapV = 0, stackBy = "name",
-		barShade = 0, brighten = 0,
+		barShade = 0, brighten = 0, solidBack = true,
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
@@ -247,7 +306,7 @@ ns.PRESETS = {
 		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
-	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, PT Sans names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
+	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, Roboto Condensed names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
 		["arena.enabled"] = false, ["carriers.size"] = 39, ["cast.height"] = 18, ["cast.showIcon"] = false,
 		["cast.textAlign"] = "LEFT", ["cast.textSize"] = 14, ["cast.texture"] = "lenssoft", ["cast.timer"] = false,
 		["friends.nameSize"] = 16, ["healer.glowColor"] = { r = 0.627, g = 0.933, b = 1 },
@@ -255,7 +314,7 @@ ns.PRESETS = {
 		["icons.borderColor"] = { r = 1, g = 0.737, b = 0.388 }, ["icons.borderSize"] = 3,
 		["icons.roleShow"] = "healers", ["icons.size"] = 43, ["icons.where"] = "always", ["icons.y"] = 7,
 		["style.barShade"] = 30, ["style.border"] = true, ["style.enemyClassBars"] = true,
-		["style.enemyHeight"] = 13, ["style.font"] = "ptsans", ["style.friendlyClassBars"] = true,
+		["style.enemyHeight"] = 13, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
 		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
 		["style.hideFriendlyNpcs"] = true, ["style.hideGhosts"] = true, ["style.hideNpcNames"] = true,
 		["style.nameSize"] = 16, ["style.shadow"] = true, ["style.stackBy"] = "bar", ["style.stackFriends"] = true,
@@ -277,7 +336,7 @@ ns.DEFAULT_PRESETS = {
 		["icons.enemy"] = true, ["icons.enemyKind"] = "class", ["icons.friendly"] = true,
 		["icons.friendlyKind"] = "class", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
 		["icons.where"] = "always", ["icons.y"] = 11, ["style.border"] = true, ["style.enemyClassBars"] = true,
-		["style.enemyHeight"] = 11, ["style.font"] = "PT Sans Narrow Bold", ["style.friendlyClassBars"] = true,
+		["style.enemyHeight"] = 11, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
 		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
 		["style.nameSize"] = 13, ["style.nonTargetAlpha"] = 50, ["style.plateWidth"] = 140,
 		["style.targetScale"] = 160, ["style.texture"] = "lensedge", ["target.arrowY"] = 2,
@@ -310,30 +369,70 @@ local function PresetProfile(key)
 end
 Profiles.PresetProfile = PresetProfile
 
--- A free name for keeping an old profile: "Blitz (old)", "Blitz (old 2)", ...
-local function KeepName(name)
-	local try, n = name .. " (old)", 2
-	while ns.state.profiles[try] do
-		try = name .. " (old " .. n .. ")"
-		n = n + 1
+-- True when every setting in want has the same value in have (colours within rounding).
+-- Settings have no longer uses (left over from older versions) don't count.
+local function SameSettings(want, have)
+	if type(want) ~= "table" then
+		if type(want) == "number" and type(have) == "number" then return math.abs(want - have) < 0.002 end
+		return want == have
 	end
-	return try
+	if type(have) ~= "table" then return false end
+	for k, v in pairs(want) do
+		if not SameSettings(v, have[k]) then return false end
+	end
+	return true
+end
+Profiles.SameSettings = SameSettings
+
+-- True when the preset's profile exists and still holds exactly what the preset sets.
+function Profiles.MatchesPreset(key)
+	local name, profile = PresetProfile(key)
+	local existing = name and ns.state.profiles[name]
+	if not existing then return false end
+	local merged = Copy(existing)
+	Merge(merged, ns.defaults)
+	return SameSettings(profile, merged)
 end
 
-function Profiles.FromPreset(key)
-	-- One profile per preset. A profile already using the preset's name is never thrown
-	-- away: it is kept under "<name> (old)" so nothing anyone set up can be lost.
+-- Pressing a preset switches to its profile. Only when that profile has been changed and
+-- you choose to start over is the changed one kept, as "<name> (old)", replacing any
+-- earlier "(old)" copy, so backups never pile up.
+function Profiles.FromPreset(key, startOver)
 	local name, profile = PresetProfile(key)
 	if not name then return false end
 	local existing = ns.state.profiles[name]
-	if existing then
-		local kept = KeepName(name)
+	if existing and not startOver then
+		Profiles.Use(name)
+		return name
+	end
+	if existing and not Profiles.MatchesPreset(key) then
+		local kept = name .. " (old)"
 		ns.state.profiles[kept] = existing
-		ns.Print("your previous " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
+		ns.Print("your changed " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
 	end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
 	return name
+end
+
+-- Backups ("Arena (old)", "Arena (old 2)") that hold exactly what their profile holds are
+-- clutter, not backups; they are removed unless a character uses one.
+function Profiles.DropSameBackups()
+	local profiles, used = ns.state.profiles, {}
+	for _, name in pairs(ns.state.chars or {}) do used[name] = true end
+	if ns.state.defaultProfile then used[ns.state.defaultProfile] = true end
+	local removed = {}
+	for name, profile in pairs(profiles) do
+		local base = type(name) == "string" and (name:match("^(.-) %(old%)$") or name:match("^(.-) %(old %d+%)$"))
+		if base and profiles[base] and not used[name] and type(profile) == "table" then
+			local a, b = Copy(profile), Copy(profiles[base])
+			Merge(a, ns.defaults)
+			Merge(b, ns.defaults)
+			if SameSettings(a, b) and SameSettings(b, a) then removed[#removed + 1] = name end
+		end
+	end
+	for _, name in ipairs(removed) do profiles[name] = nil end
+	return removed
 end
 
 function Profiles.New(name)
@@ -524,7 +623,7 @@ local function Wait(key, value)
 	end
 end
 
--- Every game setting Lens Plates changes, newest last, for /lens cvars.
+-- Every game setting Lens Plates changes, newest last, for /lensplates cvars.
 ns.cvarLog = {}
 local function SetCVarValue(name, value, why)
 	local old = GetCVarValue(name)
@@ -742,7 +841,7 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "carrier", "testEnemy" }
+	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem" }
 local function Signature(info)
 	local parts = {}
 	for i, field in ipairs(SIG_FIELDS) do
@@ -767,10 +866,22 @@ local function ApplyPlate(unit, onlyIfChanged)
 	local info = ns.UnitInfo(unit)
 	-- Test mode: whatever you target (a player or a training dummy) is drawn as an enemy,
 	-- so enemy settings can be tuned anywhere (a city, a friendly zone).
-	if ns.testMode and not info.isEnemy and readable(call(UnitIsUnit, unit, "target"), "boolean") then
+	local isTarget = ns.testMode and readable(call(UnitIsUnit, unit, "target"), "boolean") == true
+	if isTarget and not info.isEnemy then
 		info.isEnemy, info.isFriend, info.testEnemy = true, false, true
 	end
 	ns.Data.Enrich(unit, info)
+	-- The target stands for the settings page that is open: on Totems it becomes an enemy
+	-- totem, cycling through the kinds that page can change (see ns.TestTotem).
+	if isTarget then
+		info.testTarget = true
+		local kind = ns.previewTab == "totems" and ns.TestTotem()
+		if kind then
+			info.testTotem, info.isEnemy, info.isFriend, info.testEnemy = kind, true, false, true
+			info.isPlayer, info.isMinion, info.isOthersPet, info.isGhost = false, true, false, false
+			info.class, info.role, info.specID, info.arenaIndex, info.partyIndex, info.carrier = nil, nil, nil, nil, nil, nil
+		end
+	end
 	local sig = Signature(info)
 	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
 	plate.lensSig, plate.lensSigUnit = sig, unit
@@ -954,6 +1065,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local st = type(profile) == "table" and profile.style
 				if type(st) == "table" and st.font == "lenstighter" then st.font = "lenstight" end
+				-- 0.3.71: PT Sans Narrow is no longer shipped; Roboto Condensed is the closest fit.
+				-- 0.3.76: Saira and Atkinson (no Russian letters) and Friz/Morpheus/Skurri go too.
+				local gone = ns.Style.FONT_RENAMED
+				if type(st) == "table" and gone[st.font] then st.font = gone[st.font] end
+				local ca = type(profile) == "table" and profile.cast
+				if type(ca) == "table" and gone[ca.font] then ca.font = gone[ca.font] end
 				-- 0.3.23: one icon size everywhere; the separate battleground size is gone.
 				local ic = type(profile) == "table" and profile.icons
 				if type(ic) == "table" then ic.bgSize = nil end
@@ -1012,8 +1129,58 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			end
 			LensPlatesDB.migrated034 = true
 		end
+		-- 0.3.63: "Icon outside the bar, on the left" (on/off) becomes a position: on the bar,
+		-- left of the bar or right of the bar.
+		if not LensPlatesDB.migrated363 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local c = type(profile) == "table" and profile.cast
+				if type(c) == "table" then
+					if c.iconPlace == nil and c.iconOutside ~= nil then
+						c.iconPlace = c.iconOutside and "left" or "inside"
+					end
+					c.iconOutside = nil
+				end
+			end
+			LensPlatesDB.migrated363 = true
+		end
+		-- 0.3.67: spell name position "Blizzard's" and "Left" were the same; one "Left" stays.
+		if not LensPlatesDB.migrated367 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local c = type(profile) == "table" and profile.cast
+				if type(c) == "table" and c.textAlign == "blizzard" then c.textAlign = "LEFT" end
+			end
+			LensPlatesDB.migrated367 = true
+		end
+		-- 0.3.65: Oliver picked the outlined target look; it puts the arrows beside the bar,
+		-- because one arrow in the middle sat on the bar, white on pale class colours.
+		if not LensPlatesDB.migrated365 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local t = type(profile) == "table" and profile.target
+				-- Offsets were tuned for the single middle arrow, so they start fresh.
+				if type(t) == "table" and t.arrowPlace == "center" then t.arrowPlace, t.arrowX, t.arrowY = "sides", 0, 0 end
+			end
+			LensPlatesDB.migrated365 = true
+		end
+		-- 0.3.75: "Glow on important totems" (on/off) becomes Totem glow: off, important or all.
+		-- Oliver asked for a glow on every totem, so profiles that had it on now glow on all.
+		if not LensPlatesDB.migrated375 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local t = type(profile) == "table" and profile.totems
+				if type(t) == "table" then
+					if t.glowWhich == nil and t.glow ~= nil then t.glowWhich = t.glow and "all" or "off" end
+					t.glow = nil
+				end
+			end
+			LensPlatesDB.migrated375 = true
+		end
 		LensPlatesDB.chars = LensPlatesDB.chars or {}
 		ns.state = LensPlatesDB
+		-- 0.3.66: pressing a preset again used to make another "(old)" copy each time.
+		local dropped = Profiles.DropSameBackups()
+		if #dropped > 0 then
+			table.sort(dropped)
+			C_Timer.After(3, function() ns.Print("removed duplicate profile copies: " .. table.concat(dropped, ", ") .. " (each was identical to the profile it backed up).") end)
+		end
 		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
@@ -1052,8 +1219,7 @@ end)
 -------------------------------------------------------------------------------
 -- Slash commands
 
-SLASH_LENSPLATES1 = "/lens"
-SLASH_LENSPLATES2 = "/lensplates"
+SLASH_LENSPLATES1 = "/lensplates"
 SlashCmdList.LENSPLATES = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
@@ -1070,6 +1236,8 @@ SlashCmdList.LENSPLATES = function(msg)
 		ns.Print("debug " .. (ns.debug and "on" or "off"))
 	elseif msg == "name" then
 		if ns.Style and ns.Style.Diagnose then ns.Style.Diagnose() end
+	elseif msg == "cast" then
+		if ns.Cast and ns.Cast.Diagnose then ns.Cast.Diagnose() end
 	elseif msg == "errors" then
 		local list = ns.state.errors or {}
 		if #list == 0 then ns.Print("no errors recorded.") end
@@ -1089,7 +1257,7 @@ SlashCmdList.LENSPLATES = function(msg)
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
 		for key, value in pairs(ns.pendingCVars) do ns.Print("after /reload: " .. key .. " -> " .. tostring(value)) end
 	elseif msg == "edit" then
-		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lens errors says why.") end
+		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lensplates errors says why.") end
 	elseif msg == "reset" then
 		local name = ns.Profiles.Current()
 		local function reset()
@@ -1103,6 +1271,6 @@ SlashCmdList.LENSPLATES = function(msg)
 		end
 	else
 		if ns.Options and ns.Options.Open() then return end
-		ns.Print("/lens edit, /lens test, /lens cvars, /lens name, /lens errors, /lens reset, /lens debug")
+		ns.Print("/lensplates edit, /lensplates test, /lensplates cvars, /lensplates name, /lensplates cast, /lensplates errors, /lensplates reset, /lensplates debug")
 	end
 end

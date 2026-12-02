@@ -12,6 +12,7 @@ ns.Data = Data
 
 local roster = {}       -- name key -> { class, role, team }
 local arenaByKey = {}   -- name key -> arena index
+local partyByKey = {}   -- name key -> party index (your team in arena)
 local carrierByKey = {} -- name key -> PvP classification number
 local lastScoreRequest = 0
 -- Roles seen this match, by name key: { role, class }. The scoreboard and group roles can
@@ -62,6 +63,17 @@ end
 local function ReadArenaUnits(where)
 	wipe(arenaByKey)
 	wipe(carrierByKey)
+	wipe(partyByKey)
+	if where == "arena" then
+		-- Your team: party1, party2 ... numbered the way Blizzard's party frames are.
+		for index = 1, 4 do
+			local token = "party" .. index
+			if readable(call(UnitExists, token), "boolean") then
+				local key = ns.UnitKey(token)
+				if key then partyByKey[key] = index end
+			end
+		end
+	end
 	for index = 1, 5 do
 		local token = "arena" .. index
 		if readable(call(UnitExists, token), "boolean") then
@@ -90,6 +102,7 @@ function Data.OnZone()
 	wipe(confirmed)
 	wipe(arenaByKey)
 	wipe(carrierByKey)
+	wipe(partyByKey)
 	lastScoreRequest = 0
 end
 
@@ -193,6 +206,7 @@ function Data.Enrich(unit, info)
 	end
 	if key then
 		info.arenaIndex = arenaByKey[key]
+		info.partyIndex = partyByKey[key]
 		info.carrier = carrierByKey[key]
 	end
 	-- Outside groups and battlegrounds the game gives no role: use the tooltip spec.
