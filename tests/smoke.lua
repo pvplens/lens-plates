@@ -861,6 +861,27 @@ do
   check(#(ns.state.errors or {}) == 0, "no errors in the on-screen editor: " .. tostring((ns.state.errors or {})[1]))
 end
 
+do -- For other addons (BG Lens): sample plates drawn by the settings preview's own code.
+  local api = LensPlates.API
+  check(api and api.version == 1, "public API is there")
+  local holder = CreateFrame("Frame", nil, UIParent)
+  local enemy, ally = api.CreateSamplePlate(holder), api.CreateSamplePlate(holder)
+  check(api.DrawSamplePlate(enemy, "enemy") == true and api.DrawSamplePlate(ally, "ally") == true,
+    "sample plates draw: " .. tostring((ns.state.errors or {})[1]))
+  check(enemy.name.text == "Bladefury" and ally.name.text == "Healbot", "sample plates carry the sample names")
+  check(api.DrawSamplePlate({}, "enemy") == false, "a bad plate is refused, not an error")
+  local saved = { ns.db.style.texture, ns.db.style.font, ns.db.style.matchBGLens }
+  ns.db.style.texture, ns.db.style.font, ns.db.style.matchBGLens = "lenssoft", "robotocond", false
+  local look = api.Look()
+  check(look.texture == "Interface\\AddOns\\LensPlates\\Media\\LensSoft" and look.textureName == "Lens Soft", "API look: own texture by path and name")
+  check(look.font and look.font:find("RobotoCondensed") and look.fontName == "Roboto Condensed Bold" and look.syncing == false, "API look: own font by path and name")
+  ns.db.style.texture, ns.db.style.font = "blizzard", "blizzard"
+  look = api.Look()
+  check(look.texture == nil and look.font == nil and look.textureName == "Blizzard default", "API look: Blizzard's bar and font are nil")
+  ns.db.style.texture, ns.db.style.font, ns.db.style.matchBGLens = saved[1], saved[2], saved[3]
+  check(#(ns.state.errors or {}) == 0, "no errors drawing sample plates: " .. tostring((ns.state.errors or {})[1]))
+end
+
 do -- Visibility: lighter empty bar and brighter fill, both off at 0.
   local bar = CreateFrame("StatusBar")
   bar.barTexture = bar:CreateTexture()
