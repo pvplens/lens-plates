@@ -193,7 +193,7 @@ function Style.RaisePlate(uf, y)
 end
 
 -------------------------------------------------------------------------------
--- Match BG Lens: use the bar texture and font of the BG Lens profile in use. Read each time
+-- Sync Lens styling (with BG Lens): use the bar texture and font of the BG Lens profile in use. Read each time
 -- they are used, so a change in BG Lens shows here on the next plate update.
 
 -- BG Lens font names that Lens Plates ships itself (same files), so they work without SharedMedia.
