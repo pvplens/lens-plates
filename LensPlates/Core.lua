@@ -324,23 +324,24 @@ ns.PRESETS = {
 }
 -- What new installs start on. Not a button: it is the "Default" profile everyone begins with.
 ns.DEFAULT_PRESETS = {
+	-- Oliver's own "Dave" profile, taken on 2026-12-03 (the texture is Lens Edge when BG Lens
+	-- isn't installed; with it, "Match BG Lens" takes BG Lens's bar and font).
 	{ key = "default", name = "Default", set = {
-		["arena.enabled"] = false, ["carriers.size"] = 36, ["cast.channel"] = { r = 0.49, g = 1, b = 0.29 },
-		["cast.height"] = 20, ["cast.iconSize"] = 28, ["cast.interruptible"] = { r = 0, g = 1, b = 0.17 },
-		["cast.showIcon"] = false, ["cast.showName"] = false, ["cast.textSize"] = 11,
-		["cast.texture"] = "lenssoft", ["cast.timer"] = false,
-		["cast.uninterruptible"] = { r = 1, g = 0, b = 0.016 }, ["focus.enabled"] = false, ["friends.nameSize"] = 15,
-		["healer.glowPulse"] = false, ["healer.where"] = "always", ["icons.border"] = false,
-		["icons.borderColor"] = { r = 0.506, g = 0.655, b = 0.663 }, ["icons.borderSize"] = 1,
-		-- New installs see class icons on allies and enemies out of the box (Oliver, 2026-11-30).
-		["icons.enemy"] = true, ["icons.enemyKind"] = "class", ["icons.friendly"] = true,
-		["icons.friendlyKind"] = "class", ["icons.roleShow"] = "healtank", ["icons.size"] = 42,
-		["icons.where"] = "always", ["icons.y"] = 11, ["style.border"] = true, ["style.enemyClassBars"] = true,
-		["style.enemyHeight"] = 11, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
-		["style.friendlyHeight"] = 11, ["style.healthText"] = "none", ["style.hideFriendlyNpcs"] = true,
-		["style.nameSize"] = 13, ["style.nonTargetAlpha"] = 50, ["style.plateWidth"] = 140,
-		["style.targetScale"] = 160, ["style.texture"] = "lensedge", ["target.arrowY"] = 2,
-		["target.borderSize"] = 1, ["totems.where"] = "always",
+		["arena.allyMode"] = "replace", ["arena.iconEnemyKind"] = "class", ["arena.iconFriendly"] = false,
+		["arena.iconSize"] = 46, ["arena.iconY"] = 32, ["arena.iconsOwn"] = true, ["arena.size"] = 21, ["arena.y"] = 8,
+		["carriers.size"] = 49,
+		["cast.channel"] = { r = 0, g = 0.506, b = 0.043 }, ["cast.font"] = "blizzard", ["cast.height"] = 30,
+		["cast.iconPlace"] = "inside", ["cast.interruptible"] = { r = 0, g = 0.506, b = 0.043 },
+		["cast.noKick"] = { r = 0.439, g = 0.439, b = 0.439 }, ["cast.textAlign"] = "LEFT", ["cast.textSize"] = 16,
+		["cast.texture"] = "lensedge", ["cast.uninterruptible"] = { r = 0.439, g = 0.439, b = 0.439 },
+		["friends.nameSize"] = 18, ["healer.where"] = "always",
+		["icons.border"] = false, ["icons.enemy"] = false, ["icons.enemyKind"] = "role", ["icons.friendly"] = false,
+		["icons.friendlyKind"] = "role", ["icons.size"] = 64, ["icons.where"] = "always", ["icons.x"] = 1, ["icons.y"] = 9,
+		["style.border"] = true, ["style.enemyClassBars"] = true, ["style.enemyHeight"] = 10, ["style.font"] = "tektur",
+		["style.friendlyClassBars"] = true, ["style.matchBGLens"] = true, ["style.nameSize"] = 13, ["style.nameY"] = 8,
+		["style.plateWidth"] = 185, ["style.shadow"] = true, ["style.texture"] = "lensedge",
+		["target.arrowPlace"] = "center", ["target.arrowSize"] = 19, ["target.arrowY"] = 5, ["target.height"] = 15,
+		["totems.size"] = 43, ["totems.y"] = 17,
 	} },
 }
 ns.DEFAULT_PRESET = "default"
