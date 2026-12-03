@@ -27,7 +27,7 @@ local SIDES = { { "right", "From the right end" }, { "left", "From the left end"
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
 end
--- Match BG Lens's bar and font decides the texture and font while it is on (and BG Lens is there).
+-- Sync Lens styling decides the texture and font while it is on (and BG Lens is there).
 -- What greys out on the Icons page: a setting that can't change anything right now.
 local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
@@ -164,8 +164,8 @@ Options.TABS = {
 			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
 			{ "style.raise", "Raise plates above heads", "Moves every plate up by this many pixels, so bars sit clear of the character instead of over them.", min = 0, max = 60, step = 2 },
 			{ header = "Look" },
-			{ "style.matchBGLens", "Match BG Lens's bar and font", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed." },
-			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Match BG Lens's bar and font is on.", choices = Textures, disabled = MatchingBGLens },
+			{ "style.matchBGLens", "Sync Lens styling", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed. If BG Lens's Sync Lens styling is on too, BG Lens leads: Lens Plates follows it and BG Lens keeps its own bar and font." },
+			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Sync Lens styling is on.", choices = Textures, disabled = MatchingBGLens },
 			{ "style.barShade", "Empty bar brightness (0 = Blizzard's)", "Lightens the empty part of every health bar, so dark plates don't disappear against dark ground.", min = 0, max = 60, step = 5 },
 			{ "style.solidBack", "Solid empty bar", "The empty part of every health bar is solid dark instead of see-through, so the ground never shows through it.", disabled = function() return (ns.db.style.barShade or 0) > 0 end },
 			{ "style.brighten", "Brighten bar colours", "Lifts the colour of every bar a little, so dark class colours (warlock, death knight, priest grey) read at a glance.", min = 0, max = 50, step = 5 },
@@ -264,7 +264,7 @@ Options.TABS = {
 			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm", "style.hideEnemyRealm" },
 		rows = {
 			{ header = "Font" },
-			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Greyed out while Match BG Lens's bar and font (Bars page) is on.", choices = Fonts, disabled = MatchingBGLens },
+			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Greyed out while Sync Lens styling (Bars page) is on.", choices = Fonts, disabled = MatchingBGLens },
 			{ "style.outline", "Outline", nil, choices = OUTLINES },
 			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
 			{ header = "Size and colour" },
@@ -1471,6 +1471,49 @@ function Options.UpdatePreview()
 end
 
 -------------------------------------------------------------------------------
+-- For other addons: sample plates drawn by the same code as the preview above, so they always
+-- look like this page's samples. BG Lens shows them beside its test rosters while Sync Lens
+-- styling is on. Plain frames on whatever parent the caller gives: nothing secure, no secrets.
+--   LensPlates.API.Look()                                   -- the bar and font in use (below)
+--   local plate = LensPlates.API.CreateSamplePlate(parent)  -- 200 x 100, the caller anchors it
+--   LensPlates.API.DrawSamplePlate(plate, "enemy")          -- or "ally"; again after changes
+
+ns.API = ns.API or {}
+ns.API.version = 1
+
+-- The bar and font this character's plates use, as Lens Plates itself resolves them, so BG Lens
+-- never has to keep its own copy of Lens Plates' lists. texture nil = Blizzard's bar art;
+-- font nil = Blizzard's nameplate font. syncing = Lens Plates is following BG Lens's look.
+local function EntryName(list, key)
+	for _, entry in ipairs(list) do
+		if entry[1] == key then return entry[2] end
+	end
+	return key
+end
+
+function ns.API.Look()
+	if not ns.db then return end
+	local Style = ns.Style
+	local textureKey, fontKey = Style.BarTextureKey(), Style.FontKey()
+	return {
+		texture = textureKey ~= "blizzard" and Style.TexturePath(textureKey) or nil,
+		font = Style.FontPath(fontKey),
+		textureName = EntryName(Style.TEXTURES, textureKey),
+		fontName = EntryName(Style.FONTS, fontKey),
+		syncing = (ns.db.style.matchBGLens and Style.HasBGLens()) and true or false,
+	}
+end
+
+function ns.API.CreateSamplePlate(parent)
+	return FakePlate(parent)
+end
+
+function ns.API.DrawSamplePlate(plate, kind)
+	if type(plate) ~= "table" or not plate.bar or not ns.db then return false end
+	local ok, err = pcall(DrawPlate, plate, kind == "ally" and SAMPLE.ally or SAMPLE.enemy, nil)
+	if not ok then ns.LogError("sample plate", err) end
+	return ok
+end
 
 -------------------------------------------------------------------------------
 -- Edit on screen: the same settings in a small window you can drag aside, so the real
