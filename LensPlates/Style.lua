@@ -46,6 +46,8 @@ Style.FONTS = {
 	{ "tektur", "Tektur Bold", MEDIA .. "Tektur-Bold.ttf" },
 	{ "plexcond", "IBM Plex Sans Condensed Bold", MEDIA .. "IBMPlexSansCondensed-Bold.ttf" },
 	{ "plex", "IBM Plex Sans SemiBold", MEDIA .. "IBMPlexSans-SemiBold.ttf" },
+	{ "play", "Play Bold", MEDIA .. "Play-Bold.ttf" },
+	{ "firacond", "Fira Sans Condensed Bold", MEDIA .. "FiraSansCondensed-Bold.ttf" },
 	-- Blizzard's Arial Narrow has Russian letters (Blizzard uses it for both). Friz Quadrata,
 	-- Morpheus and Skurri don't: Blizzard swaps in separate _CYR files for Russian, so they
 	-- aren't offered on their own (Friz is what Blizzard default draws, with its Russian cut).
