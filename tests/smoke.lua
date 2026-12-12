@@ -1206,4 +1206,26 @@ do
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
+
+-- Auras (CC and defensives)
+do
+  check(ns.db.auras.enabled == false, "auras: off by default")
+  local errs = #(ns.state.errors or {})
+  ns.db.auras.enabled = true; ns.db.auras.where = "always"
+  ns.testMode = true; ns.RefreshAll()
+  local shown = 0
+  for u, plate in pairs(ns.plates) do
+    local h = plate.lensAuras
+    if h then for _, f in ipairs(h.samples) do if f:IsShown() then shown = shown + 1 end end end
+  end
+  check(shown > 0, "auras: test mode shows samples (" .. shown .. ")")
+  ns.db.auras.cc = false; ns.db.auras.place = "left"; ns.RefreshAll()
+  ns.testMode = false; ns.RefreshAll()
+  ns.db.auras.enabled = false; ns.RefreshAll()
+  for u, plate in pairs(ns.plates) do
+    local h = plate.lensAuras
+    if h then check(not h:IsShown(), "auras: off hides " .. u) end
+  end
+  check(#(ns.state.errors or {}) == errs, "auras: no errors")
+end
 return fails

@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.92"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.93"
 
 local issecret = issecretvalue or function() return false end
 
@@ -192,6 +192,12 @@ ns.defaults = {
 		-- role style and healer crosses stay on the Icons page.
 		iconsOwn = false, iconFriendly = true, iconFriendlyKind = "spec", iconEnemy = true,
 		iconEnemyKind = "spec", iconRoleShow = "all", iconSize = 26, iconX = 0, iconY = 4,
+	},
+	auras = {
+		-- Crowd control and defensives on player plates (Auras.lua). Off by default.
+		enabled = false, where = "pvp", enemy = true, friendly = false,
+		cc = true, big = true, external = true, purge = true,
+		size = 24, place = "right", x = 0, y = 0, timer = true,
 	},
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,

@@ -32,6 +32,7 @@ end
 -- What greys out on the Icons page: a setting that can't change anything right now.
 local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
+local function AurasOff() return not ns.db.auras.enabled end
 local function HealerOff() local _, h = IconsGet() return not (h.enabled and (h.friendly or h.enemy)) end
 local function RoleKindOff()
 	local s = IconsGet()
@@ -349,6 +350,28 @@ Options.TABS = {
 			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
 			{ "totems.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
 			{ "totems.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
+		},
+	},
+	{
+		key = "auras", name = "CC and defensives",
+		owns = { "auras" },
+		rows = {
+			{ header = "Crowd control and defensives" },
+			{ "auras.enabled", "Show CC and defensives", "One group of icons on player plates, with the time left. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
+			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
+			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
+			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
+			{ header = "Kinds" },
+			{ "auras.cc", "Crowd control (red)", "Stuns, fears, polymorphs, roots and other loss of control.", disabled = AurasOff },
+			{ "auras.big", "Big defensives (orange)", "Their own big cooldowns, such as Ice Block or Divine Shield.", disabled = AurasOff },
+			{ "auras.external", "External defensives (green)", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.", disabled = AurasOff },
+			{ "auras.purge", "Purgeable buffs (blue)", "Buffs your group can dispel or purge, such as Blessing of Freedom or Power Word: Shield.", disabled = AurasOff },
+			{ header = "Size and position" },
+			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
+			{ "auras.size", "Icon size", nil, min = 12, max = 48, step = 1, disabled = AurasOff },
+			{ "auras.place", "Position", nil, choices = ns.Auras.PLACES, disabled = AurasOff },
+			{ "auras.x", "Horizontal offset", nil, min = -100, max = 100, step = 1, disabled = AurasOff },
+			{ "auras.y", "Vertical offset", nil, min = -60, max = 100, step = 1, disabled = AurasOff },
 		},
 	},
 }
