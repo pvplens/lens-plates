@@ -256,6 +256,7 @@ local function DrawCarrier(icon, plate, info)
 	ResetTexture(icon.tex)
 	icon.tex:SetTexture(entry.icon)
 	LayoutIcon(icon, plate, s.size, ns.IconDB().x, ns.IconDB().y, false)
+	icon.isCarrier = true
 	return true
 end
 
@@ -412,10 +413,14 @@ local function ApplyTestData(unit, info)
 		info.arenaIndex = (n - 1) % 3 + 1
 		info.sampleArena = true
 	end
-	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then info.carrier = (n % 8 == 0) and 7 or 0 end
+	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then
+		info.carrier = (n % 8 == 0) and 7 or 0
+		info.sampleStacks = (n % 8 == 0) and 6 or 3
+	end
 	-- On the Battlegrounds page your target carries a flag (an orb with flags switched off).
 	if info.testTarget and ns.previewTab == "bgs" and info.carrier == nil then
 		info.carrier = ns.db.carriers.flags and 0 or 7
+		info.sampleStacks = 4
 	end
 end
 
@@ -427,11 +432,18 @@ function Icons.Apply(plate, unit, info)
 	local icon = h.icon
 	local shown = false
 	icon.isHealer = false
+	icon.isCarrier = false
 	local ghostHidden = info.isGhost and info.isPlayer and ns.db.style.hideGhosts
 	if not info.isMinion and not ghostHidden then
 		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
 	end
 	icon:SetShown(shown)
+	-- Stack count of the carrier's debuff (Orb of Power, Focused/Brutal Assault).
+	if shown and icon.isCarrier then
+		ns.Stacks.Show(icon, unit, icon.lensSize, info.sampleStacks)
+	else
+		ns.Stacks.Hide(icon)
+	end
 	-- Optional glow behind healer crosses.
 	local glow = shown and ns.db.healer.glow and icon.isHealer
 	Icons.ShowGlow(icon.glow, icon, icon.lensSize or IconSize(), glow and true or false)

@@ -83,6 +83,15 @@ fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
 check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carrier icon via arena unit name match")
 check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
 check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
+do
+  local st = PLATES.nameplate1.lensHolder.icon.lensStacks
+  check(st and st.shown and st.container and st.container.unit == "nameplate1" and st.container.enabled, "carrier stacks: container on the enemy flag carrier")
+  check(not PLATES.nameplate2.lensHolder.icon.lensStacks or not PLATES.nameplate2.lensHolder.icon.lensStacks.shown, "carrier stacks: none on a healer icon")
+  ns.db.carriers.stacks = false; ns.RefreshAll()
+  check(not st.shown and not st.container.enabled, "carrier stacks: off hides them")
+  ns.db.carriers.stacks = true; ns.RefreshAll()
+  check(st.shown and st.container.enabled, "carrier stacks: back on")
+end
 check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
 ns.testMode = true; ns.RefreshAll()
 for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end

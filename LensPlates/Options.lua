@@ -330,6 +330,8 @@ Options.TABS = {
 			{ "carriers.flags", "Flags" },
 			{ "carriers.orbs", "Orbs" },
 			{ "carriers.size", "Size", nil, min = 12, max = 64, step = 1 },
+			{ "carriers.stacks", "Show stacks", "Stack count of the carrier's debuff on the icon: Orb of Power on orb carriers, Focused and Brutal Assault on flag carriers (each stack is +10% damage taken). Higher number, faster kill." },
+			{ "carriers.stackSize", "Stack text size", "0 follows the icon size.", min = 0, max = 40, step = 1, disabled = function() return not ns.db.carriers.stacks end },
 			{ note = "Carrier icons use the icon slot's offsets (Icons tab)." },
 		},
 	},
@@ -1130,6 +1132,7 @@ local function DrawIcon(p, sample, tabKey)
 	local s, icon = ns.IconDB(tabKey == "arena"), p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
+	if p.stacks then p.stacks:Hide() end
 	if not p.iconBorder then
 		p.iconBorder = p:CreateTexture(nil, "BACKGROUND", nil, 1)
 		p.iconBorderMask = p:CreateMaskTexture()
@@ -1197,6 +1200,18 @@ local function DrawIcon(p, sample, tabKey)
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
 	icon:Show()
+	-- A sample stack count on the carrier, drawn the way Stacks.lua draws it.
+	if tabKey == "bgs" and not sample.friendly and db.carriers.enabled and db.carriers.stacks then
+		if not p.stacks then p.stacks = p:CreateFontString(nil, "OVERLAY") end
+		local style = db.style
+		local font = (style.enabled and ns.Style.FontPath(ns.Style.FontKey())) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
+		p.stacks:SetFont(font, ns.Stacks.TextSize(size), ns.FontFlags("THICKOUTLINE"))
+		p.stacks:SetTextColor(1, 1, 1, 1)
+		p.stacks:ClearAllPoints()
+		p.stacks:SetPoint("CENTER", icon, "CENTER", 0, 1)
+		p.stacks:SetText("4")
+		p.stacks:Show()
+	end
 	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
 	if not p.healGlow then p.healGlow = ns.Icons.MakeGlow(p) end
 	ns.Icons.ShowGlow(p.healGlow, icon, size, healGlow and true or false)

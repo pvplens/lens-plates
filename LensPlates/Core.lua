@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.93"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.94"
 
 local issecret = issecretvalue or function() return false end
 
@@ -200,7 +200,7 @@ ns.defaults = {
 		size = 24, place = "right", x = 0, y = 0, timer = true,
 	},
 	carriers = {
-		enabled = true, flags = true, orbs = true, size = 34,
+		enabled = true, flags = true, orbs = true, size = 34, stacks = true, stackSize = 0,
 	},
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
