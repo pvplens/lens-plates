@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.91"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.92"
 
 local issecret = issecretvalue or function() return false end
 
@@ -873,6 +873,20 @@ local function ApplyPlate(unit, onlyIfChanged)
 	if not plate then return end
 	ns.plates[unit] = plate
 	plate.lensUnit = unit
+	-- Mind control, duels and other reaction changes: Blizzard redoes the plate from
+	-- UNIT_FACTION (OnUnitFactionChanged). Redo ours right after it, and again a moment later
+	-- (see ns.RecheckReaction), or a plate styled while the unit was friendly stays friendly.
+	local uf = plate.UnitFrame
+	if uf.OnUnitFactionChanged and not uf.lensFactionHooked then
+		uf.lensFactionHooked = true
+		hooksecurefunc(uf, "OnUnitFactionChanged", function()
+			local u = plate.lensUnit
+			if u then
+				ns.RefreshUnit(u)
+				ns.RecheckReaction(u)
+			end
+		end)
+	end
 	-- Your own plate (the personal resource display) is left entirely to Blizzard.
 	if readable(call(UnitIsUnit, unit, "player"), "boolean") then
 		for _, module in ipairs(ns.modules) do
@@ -910,6 +924,35 @@ local function ApplyPlate(unit, onlyIfChanged)
 		local ok, err = pcall(module.Apply, plate, unit, info)
 		if not ok then ns.LogError(module.name, err) end
 	end
+end
+
+-- Friend or foe can be read a moment before the game has caught up (mind control ending,
+-- a duel starting): UNIT_FACTION and UNIT_FLAGS fire, the plate is redone, and the unit still
+-- reads as friendly. So the plate is checked again 0.2 s and 1 s later (BBP does the same at
+-- 0.2 s). One pair of checks per unit at a time; a newer change restarts them.
+local recheckToken = {}
+function ns.RecheckReaction(unit)
+	local token = (recheckToken[unit] or 0) + 1
+	recheckToken[unit] = token
+	C_Timer.After(0.2, function()
+		if recheckToken[unit] == token and ns.plates[unit] then ApplyPlate(unit, true) end
+	end)
+	C_Timer.After(1, function()
+		if recheckToken[unit] ~= token then return end
+		recheckToken[unit] = nil
+		local plate = ns.plates[unit]
+		if not plate then return end
+		ApplyPlate(unit, true)
+		-- Blizzard's own friend/enemy flag drives names-only mode. If it still disagrees with
+		-- the game a second later, note it (/lensplates errors) so it can be told apart from ours.
+		local uf = plate.UnitFrame
+		local blizzFriend = uf and readable(uf.isFriend, "boolean")
+		local friend = readable(call(UnitIsFriend, "player", unit), "boolean")
+		if blizzFriend ~= nil and friend ~= nil and blizzFriend ~= friend then
+			ns.LogError("Reaction", "Blizzard's plate still shows " .. (blizzFriend and "friendly" or "hostile")
+				.. " after a reaction change (game says " .. (friend and "friendly" or "hostile") .. ")")
+		end
+	end)
 end
 
 local function ClearPlate(unit)
@@ -1235,16 +1278,28 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED",
 			"NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE", "ARENA_OPPONENT_UPDATE",
 			"GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_UPDATE_RESTING",
-			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_FLAGS", "PLAYER_LOGOUT" }) do
+			"PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_FLAGS", "UNIT_FACTION",
+			"PLAYER_LOGOUT" }) do
 			self:RegisterEvent(e)
 		end
 		if ns.Options then ns.Options.Build() end
 		StartTicker()
-	elseif event == "UNIT_FLAGS" then
-		if type(arg1) == "string" and arg1:find("^nameplate") then ns.RefreshUnit(arg1) end
+	elseif event == "UNIT_FLAGS" or event == "UNIT_FACTION" then
+		-- A plate's unit turning friend or foe (mind control on or off, duels, PvP flag).
+		if type(arg1) == "string" and arg1:find("^nameplate") then
+			if ns.plates[arg1] then
+				ns.RefreshUnit(arg1)
+				ns.RecheckReaction(arg1)
+			end
+		elseif arg1 == "player" and event == "UNIT_FACTION" then
+			-- Your own side changed (PvP flag, faction): every plate is checked.
+			ns.RefreshAll(true)
+		end
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		ns.context = ns.context or ns.Context()
 		ApplyPlate(arg1)
+		-- A plate handed out while a reaction is changing can read the old side.
+		if ns.plates[arg1] then ns.RecheckReaction(arg1) end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" then
 		ClearPlate(arg1)
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_UPDATE_RESTING" then
