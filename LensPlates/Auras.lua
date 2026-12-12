@@ -18,8 +18,10 @@ Auras.KINDS = {
 		sample = "Interface\\Icons\\Spell_Holy_DivineShield" },
 	{ key = "external", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = { 0.24, 0.86, 0.35 },
 		sample = "Interface\\Icons\\Spell_Holy_PainSupression" },
+	-- Short buffs only: without a cap every hour-long buff (Mark of the Wild, Fortitude,
+	-- Arcane Intellect) shows, and those crowd out what is worth a purge.
 	{ key = "purge", filter = "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = { 0.2, 0.55, 1 },
-		sample = "Interface\\Icons\\Spell_Holy_SealOfValor" },
+		candidates = { maxDuration = 60 }, sample = "Interface\\Icons\\Spell_Holy_SealOfValor" },
 }
 local BORDER = 2
 local GAP = 2
@@ -117,13 +119,20 @@ local function Container(h, p)
 		elementWidth = size, elementHeight = size, maximumLineSize = math.huge }
 	for _, kind in ipairs(Auras.KINDS) do
 		if s[kind.key] then
-			local added = pcall(c.AddAuraGroup, c, kind.key, kind.filter, {
+			local opts = {
 				maxFrameCount = MAX_PER_KIND,
 				sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or nil,
 				sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or nil,
 				layout = layout,
+				candidateFilters = kind.candidates,
 				initializeFrame = function(auraFrame) InitFrame(auraFrame, kind, size) end,
-			})
+			}
+			local added = pcall(c.AddAuraGroup, c, kind.key, kind.filter, opts)
+			-- A game version without that candidate filter: the group without it beats no group.
+			if not added and opts.candidateFilters then
+				opts.candidateFilters = nil
+				added = pcall(c.AddAuraGroup, c, kind.key, kind.filter, opts)
+			end
 			if added and c.SetAuraGroupLayout then pcall(c.SetAuraGroupLayout, c, kind.key, layout) end
 			if not added then ns.LogError("Auras", "aura group " .. kind.key .. " could not be made") end
 		end

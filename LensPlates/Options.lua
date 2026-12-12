@@ -365,7 +365,7 @@ Options.TABS = {
 			{ "auras.cc", "Crowd control (red)", "Stuns, fears, polymorphs, roots and other loss of control.", disabled = AurasOff },
 			{ "auras.big", "Big defensives (orange)", "Their own big cooldowns, such as Ice Block or Divine Shield.", disabled = AurasOff },
 			{ "auras.external", "External defensives (green)", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.", disabled = AurasOff },
-			{ "auras.purge", "Purgeable buffs (blue)", "Buffs your group can dispel or purge, such as Blessing of Freedom or Power Word: Shield.", disabled = AurasOff },
+			{ "auras.purge", "Purgeable buffs (blue)", "Buffs your group can dispel or purge that last a minute or less, such as Blessing of Freedom or Power Word: Shield. Long buffs (Mark of the Wild, Fortitude) are left out.", disabled = AurasOff },
 			{ header = "Size and position" },
 			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
 			{ "auras.size", "Icon size", nil, min = 12, max = 48, step = 1, disabled = AurasOff },
