@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.81"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.91"
 
 local issecret = issecretvalue or function() return false end
 
@@ -118,9 +118,7 @@ end })
 -- preview: the settings page's own sample plates, drawn for the Arena page.
 function ns.IconDB(preview)
 	local a = ns.db and ns.db.arena
-	if a and a.iconsOwn and (preview or ns.context == "arena" or (ns.testMode and ns.previewTab == "arena")) then
-		return arenaIconView
-	end
+	-- 0.3.91: arenas use the Icons page like everywhere else ("Own icons in arena" removed).
 	return ns.db.icons
 end
 
@@ -167,7 +165,8 @@ ns.defaults = {
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 		channel = { r = 0.2, g = 0.75, b = 0.25 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
-		kickCheck = true, noKick = { r = 0.55, g = 0.55, b = 0.55 },
+		kickCheck = true, noKick = { r = 0.6, g = 0.35, b = 0.9 },
+		immuneCheck = true, immune = { r = 0.35, g = 0.75, b = 1 },
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
@@ -214,7 +213,7 @@ ns.defaults = {
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
 		stackEnemies = true, stackFriends = false, overlapV = 0, stackBy = "name",
-		barShade = 0, brighten = 0, solidBack = true,
+		barShade = 0, brighten = 0, solidBack = true, contrast = "solid",
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
@@ -313,7 +312,7 @@ ns.PRESETS = {
 		["healer.glowPulse"] = false, ["healer.size"] = 49, ["healer.where"] = "always", ["icons.border"] = false,
 		["icons.borderColor"] = { r = 1, g = 0.737, b = 0.388 }, ["icons.borderSize"] = 3,
 		["icons.roleShow"] = "healers", ["icons.size"] = 43, ["icons.where"] = "always", ["icons.y"] = 7,
-		["style.barShade"] = 30, ["style.border"] = true, ["style.enemyClassBars"] = true,
+		["style.contrast"] = "brighter", ["style.border"] = true, ["style.enemyClassBars"] = true,
 		["style.enemyHeight"] = 13, ["style.font"] = "robotocond", ["style.friendlyClassBars"] = true,
 		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
 		["style.hideFriendlyNpcs"] = true, ["style.hideGhosts"] = true, ["style.hideNpcNames"] = true,
@@ -327,12 +326,12 @@ ns.DEFAULT_PRESETS = {
 	-- Oliver's own "Dave" profile, taken on 2026-12-03 (the texture is Lens Edge when BG Lens
 	-- isn't installed; with it, "Match BG Lens" takes BG Lens's bar and font).
 	{ key = "default", name = "Default", set = {
-		["arena.allyMode"] = "replace", ["arena.iconEnemyKind"] = "class", ["arena.iconFriendly"] = false,
-		["arena.iconSize"] = 46, ["arena.iconY"] = 32, ["arena.iconsOwn"] = true, ["arena.size"] = 21, ["arena.y"] = 8,
+		["arena.allyMode"] = "replace",
+		["arena.size"] = 21, ["arena.y"] = 8,
 		["carriers.size"] = 49,
 		["cast.channel"] = { r = 0, g = 0.506, b = 0.043 }, ["cast.font"] = "blizzard", ["cast.height"] = 30,
 		["cast.iconPlace"] = "inside", ["cast.interruptible"] = { r = 0, g = 0.506, b = 0.043 },
-		["cast.noKick"] = { r = 0.439, g = 0.439, b = 0.439 }, ["cast.textAlign"] = "LEFT", ["cast.textSize"] = 16,
+		["cast.noKick"] = { r = 0.6, g = 0.35, b = 0.9 }, ["cast.textAlign"] = "LEFT", ["cast.textSize"] = 16,
 		["cast.texture"] = "lensedge", ["cast.uninterruptible"] = { r = 0.439, g = 0.439, b = 0.439 },
 		["friends.nameSize"] = 18, ["healer.where"] = "always",
 		["icons.border"] = false, ["icons.enemy"] = false, ["icons.enemyKind"] = "role", ["icons.friendly"] = false,
@@ -739,6 +738,17 @@ function ns.UnitInfo(unit)
 	info.isPlayer = readable(call(UnitIsPlayer, unit), "boolean") == true
 	info.isFriend = readable(call(UnitIsFriend, "player", unit), "boolean") == true
 	info.isEnemy = readable(call(UnitCanAttack, "player", unit), "boolean") == true
+	-- In arenas and battlegrounds a player is only an ally when the game says so. "Can't attack"
+	-- alone can be true for a moment on an enemy (a plate just shown, a passing state), and an
+	-- enemy styled as an ally flashes up with the big ally name and no bar.
+	if info.isPlayer and not info.isEnemy then
+		local where = ns.context or ns.Context()
+		if where == "arena" or where == "bg" or where == "blitz" then
+			local friend = readable(call(UnitIsFriend, "player", unit), "boolean")
+			local enemy = readable(call(UnitIsEnemy, "player", unit), "boolean")
+			if friend == false or enemy == true then info.isEnemy = true end
+		end
+	end
 	info.isMinion = readable(call(UnitIsMinion, unit), "boolean") == true
 	info.isOthersPet = readable(call(UnitIsOtherPlayersPet, unit), "boolean") == true
 	-- Dead and released players: ghosts are invisible to the living but keep their plate.
@@ -790,7 +800,12 @@ function ns.PixelSize(frame, px)
 		local ok, s = pcall(frame.GetEffectiveScale, frame)
 		scale = ok and readable(s, "number")
 	end
-	if not scale and UIParent and UIParent.GetEffectiveScale then scale = readable(UIParent:GetEffectiveScale(), "number") end
+	local ui = UIParent and UIParent.GetEffectiveScale and readable(UIParent:GetEffectiveScale(), "number")
+	if not scale then scale = ui end
+	-- A plate's scale can be tiny for a moment (just shown, or mid-animation); a border sized
+	-- then came out many times too thick and stayed that way until the next update. Plates are
+	-- never drawn below 75% of the UI scale, so a smaller reading is treated as that.
+	if scale and ui and ui > 0 and scale < ui * 0.75 then scale = ui * 0.75 end
 	local h = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
 	h = readable(h, "number")
 	if not (scale and scale > 0 and h and h > 0) then return px end
@@ -842,7 +857,8 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem" }
+	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem",
+	"sigTarget", "sigFocus" }
 local function Signature(info)
 	local parts = {}
 	for i, field in ipairs(SIG_FIELDS) do
@@ -883,6 +899,10 @@ local function ApplyPlate(unit, onlyIfChanged)
 			info.class, info.role, info.specID, info.arenaIndex, info.partyIndex, info.carrier = nil, nil, nil, nil, nil, nil
 		end
 	end
+	-- Target and focus are part of what a plate looks like, so changing target redoes only
+	-- the old and new target's plates, not every plate on screen.
+	info.sigTarget = readable(call(UnitIsUnit, unit, "target"), "boolean") == true
+	info.sigFocus = readable(call(UnitIsUnit, unit, "focus"), "boolean") == true
 	local sig = Signature(info)
 	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
 	plate.lensSig, plate.lensSigUnit = sig, unit
@@ -938,7 +958,9 @@ local function StartTicker()
 		local where = ns.context
 		if ns.testMode or where == "arena" or where == "bg" or where == "blitz" then
 			ticks = ticks + 1
-			ns.RefreshAll(ticks % 4 ~= 0)
+			-- Only plates whose signature changed. (Up to 0.3.89 every plate was fully restyled
+			-- every 2 seconds as a safety net; Blizzard resets are caught by hooks instead.)
+			ns.RefreshAll(true)
 		end
 	end)
 end
@@ -1044,12 +1066,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			end
 			LensPlatesDB.migrated038 = true
 		end
-		-- 0.3.17: name sizes run from 13 to 30 (smaller wasn't readable); 0 no longer means Blizzard's.
+		-- 0.3.17: name sizes are kept in range; 0 no longer means Blizzard's. 0.3.82: the minimum is 8 (was 13).
 		if LensPlatesDB.profiles then
 			local function clamp(v, fallback)
 				v = tonumber(v) or 0
 				if v <= 0 then v = fallback end
-				return math.max(13, math.min(30, v))
+				return math.max(8, math.min(30, v))
 			end
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local st = type(profile) == "table" and profile.style
@@ -1117,6 +1139,32 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				local fo = type(profile) == "table" and profile.focus
 				if type(fo) == "table" then fo.borderSize, fo.arrowSize = nil, nil end
 			end
+		end
+		-- 0.3.91: three bar settings (empty bar brightness, solid empty bar, brighten colours)
+		-- become one "Bar contrast" choice; each profile keeps the look closest to its own.
+		if not LensPlatesDB.migrated0391 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local st = type(profile) == "table" and profile.style
+				if type(st) == "table" and st.contrast == nil then
+					if (tonumber(st.barShade) or 0) > 0 or (tonumber(st.brighten) or 0) > 0 then st.contrast = "brighter"
+					elseif st.solidBack == false then st.contrast = "blizzard"
+					else st.contrast = "solid" end
+				end
+			end
+			LensPlatesDB.migrated0391 = true
+		end
+		-- 0.3.83: "Kick not ready" was the same grey as "Can't be interrupted"; it gets its own colour.
+		if not LensPlatesDB.migrated0383 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local c = type(profile) == "table" and profile.cast
+				local nk = type(c) == "table" and c.noKick
+				if type(nk) == "table" then
+					local u = type(c.uninterruptible) == "table" and c.uninterruptible or { r = 0.55, g = 0.55, b = 0.55 }
+					local grey = nk.r == nk.g and nk.g == nk.b
+					if grey or (nk.r == u.r and nk.g == u.g and nk.b == u.b) then c.noKick = nil end
+				end
+			end
+			LensPlatesDB.migrated0383 = true
 		end
 		-- 0.3.4: cast bars green when kickable, grey when not (the old defaults were Blizzard-like).
 		if not LensPlatesDB.migrated034 then
@@ -1213,7 +1261,9 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		ns.UpdateCVars()
 		if ns.Style and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	else
-		ns.RefreshAll()
+		-- Scoreboard, arena opponents, group roles, target and focus: redo only the plates
+		-- these changed (their signature), not every plate on screen.
+		ns.RefreshAll(true)
 	end
 end)
 

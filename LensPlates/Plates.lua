@@ -106,12 +106,8 @@ function Icons.ShowGlow(glow, anchor, size, on)
 	glow:SetSize(size * 2, size * 2)
 	glow:SetVertexColor(c.r, c.g, c.b, 1)
 	glow:Show()
-	if h.glowPulse then
-		if not glow.pulse:IsPlaying() then glow.pulse:Play() end
-	else
-		glow.pulse:Stop()
-		glow:SetAlpha(1)
-	end
+	glow.pulse:Stop()
+	glow:SetAlpha(1)
 end
 
 local function Holder(plate)
@@ -365,7 +361,6 @@ local function ShowArenaNumber(h, plate, info)
 	end
 	local mode = ally and s.allyMode or s.mode
 	local x, y = s.x, s.y
-	if ally then x, y = s.allyX or 0, s.allyY or 0 end
 	local style = ns.db.style
 	local font = (style.enabled and ns.Style.FontPath(ns.Style.FontKey())) or (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	h.number:SetFont(font, s.size, ns.FontFlags("OUTLINE"))

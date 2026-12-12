@@ -71,12 +71,8 @@ local function ShowGlow(g, on, color)
 	pcall(g.SetSize, g, size, size)
 	if color then pcall(g.SetVertexColor, g, color[1], color[2], color[3], 1) end
 	pcall(g.Show, g)
-	if ns.db.totems.glowPulse then
-		if not g.pulse:IsPlaying() then pcall(g.pulse.Play, g.pulse) end
-	else
-		pcall(g.pulse.Stop, g.pulse)
-		pcall(g.SetAlpha, g, 1)
-	end
+	pcall(g.pulse.Stop, g.pulse)
+	pcall(g.SetAlpha, g, 1)
 end
 
 -- The settings page's sample totem uses the same glow.

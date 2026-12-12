@@ -19,13 +19,19 @@ Cast.DEFAULT_COLORS = {
 	uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 	channel = { r = 0.2, g = 0.75, b = 0.25 },
 	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
-	noKick = { r = 0.55, g = 0.55, b = 0.55 },
+	noKick = { r = 0.6, g = 0.35, b = 0.9 },
+	immune = { r = 0.35, g = 0.75, b = 1 },
 }
 
+-- 0.3.91: always our colours (the "Own colours" switch is gone); the defaults are close to Blizzard's.
 local function Colors()
-	local s = ns.db.cast
-	if s.colors then return s end
-	return Cast.DEFAULT_COLORS
+	return ns.db.cast
+end
+
+-- Time left follows the cast text size (its own slider is gone).
+function Cast.TimerSize()
+	local t = ns.db.cast.textSize or 0
+	return t > 0 and math.max(8, t - 2) or 10
 end
 
 local function CastBar(plate)
@@ -104,23 +110,61 @@ function Cast.UpdateKick()
 end
 
 kickCD.cooldown:HookScript("OnCooldownDone", function() Cast.UpdateKick() end)
+
+-- Precognition and similar can land mid-cast: repaint that unit's bar when its buffs change.
+local auraWatch = CreateFrame("Frame")
+auraWatch:RegisterEvent("UNIT_AURA")
+auraWatch:SetScript("OnEvent", function(_, _, unit)
+	if not (ns.db and ns.db.cast.immuneCheck ~= false) or type(unit) ~= "string" then return end
+	if unit:sub(1, 9) ~= "nameplate" then return end
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and call(C_NamePlate.GetNamePlateForUnit, unit)
+	local bar = plate and CastBar(plate)
+	if bar and bar.lensOn and (bar.casting or bar.channeling) then Cast.Paint(bar) end
+end)
 kickCD:RegisterEvent("PLAYER_ENTERING_WORLD")
 kickCD:RegisterEvent("SPELLS_CHANGED")
 kickCD:RegisterEvent("PLAYER_TALENT_UPDATE")
 kickCD:RegisterEvent("TRAIT_CONFIG_UPDATED")
 kickCD:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 kickCD:RegisterUnitEvent("UNIT_PET", "player")
-kickCD:SetScript("OnEvent", function(_, event)
+kickCD:SetScript("OnEvent", function(_, event, spellID, baseID)
 	if not (ns.db and ns.db.cast.kickCheck) then return end
+	-- Cooldown updates fire for every spell you cast; only your kick's matter (as BBP does).
+	-- An update without a spell (a bulk refresh) is still checked.
+	if event == "SPELL_UPDATE_COOLDOWN" then
+		spellID, baseID = readable(spellID, "number"), readable(baseID, "number")
+		if kick and spellID and spellID ~= kick and baseID ~= kick then return end
+	end
 	if event ~= "SPELL_UPDATE_COOLDOWN" then Cast.FindKick() end
 	Cast.UpdateKick()
 end)
 
--- The colour for a cast you could kick: "Kick not ready" while your kick is down, on enemies.
+-- Immune to interrupts: buffs that stop any kick landing whatever the cast is (Precognition).
+-- Read only where the game lets the aura through as a plain value; in a match it may be
+-- secret, and then this returns false and the cast keeps its usual colour.
+local IMMUNE_AURAS = { 377362 } -- Precognition
+local function Immune(unit)
+	local get = C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
+	if not get then return false end
+	for _, id in ipairs(IMMUNE_AURAS) do
+		local ok, aura = pcall(get, unit, id)
+		if ok and aura ~= nil and not (issecretvalue and issecretvalue(aura)) and type(aura) == "table" then
+			return true
+		end
+	end
+	return false
+end
+
+-- The colour for a cast you could kick, on enemies: "Immune to kicks" while they have a
+-- buff like Precognition, "Kick not ready" while your kick is down.
 local function KickColor(bar, yes)
 	local s = ns.db.cast
-	if not s.kickCheck or kickReady ~= false or not bar.unit then return yes end
+	if not bar.unit then return yes end
 	if readable(call(UnitCanAttack, "player", bar.unit), "boolean") ~= true then return yes end
+	if s.immuneCheck ~= false and Immune(bar.unit) then
+		return s.immune or Cast.DEFAULT_COLORS.immune
+	end
+	if not s.kickCheck or kickReady ~= false then return yes end
 	return s.noKick or Cast.DEFAULT_COLORS.noKick
 end
 
@@ -132,14 +176,30 @@ local KIND = {
 	standard = "interruptible", applyingcrafting = "interruptible", applyingtalents = "interruptible",
 }
 
+local PaintNow
 local function Paint(bar)
-	if not bar.lensOn then return end
+	if not bar.lensOn or bar.lensPainting then return end
+	bar.lensPainting = true
+	local ok, err = pcall(PaintNow, bar)
+	bar.lensPainting = nil
+	if not ok then ns.LogError("Cast paint", err) end
+end
+
+function PaintNow(bar)
 	local s = ns.db.cast
 	local path = s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture) or nil
-	if not path and not s.colors then return end
 	-- Blizzard's cast art is already coloured; own colours need a plain texture under them.
 	path = path or "Interface\\TargetingFrame\\UI-StatusBar"
 	local colors = Colors()
+	-- Immune to kicks wins over everything but the interrupted flash: the game may also mark
+	-- the cast as can't-be-interrupted then, and immune says why.
+	if bar.unit and s.immuneCheck ~= false and readable(bar.barType, "string") ~= "interrupted" and Immune(bar.unit)
+		and readable(call(UnitCanAttack, "player", bar.unit), "boolean") == true then
+		local c = s.immune or Cast.DEFAULT_COLORS.immune
+		if path then bar:SetStatusBarTexture(path) end
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		return
+	end
 	local raw = bar.barType
 	local hidden = issecretvalue and issecretvalue(raw)
 	local barType = not hidden and (readable(raw, "string") or "standard") or nil
@@ -457,23 +517,60 @@ local function PlaceText(text)
 		text:ClearAllPoints()
 		local align = bar.lensTextAlign
 		local icon = bar.Icon
+		-- Both ends are pinned inside the bar, so a long spell name can never run past the
+		-- plate: it is shrunk to fit (FitText), and cut with "..." if it still doesn't.
+		local iconOnBar = icon and not bar.lensIconPlace and not icon.lensHidden
 		if align == "LEFT" then
 			-- Icon on the bar and shown: the name starts after it (as Blizzard's does); otherwise
 			-- at the bar's left end.
-			if icon and not bar.lensIconPlace and not icon.lensHidden then
+			if iconOnBar then
 				text:SetPoint("LEFT", icon, "RIGHT", 2, 0)
 			else
 				text:SetPoint("LEFT", bar, "LEFT", 3, 0)
 			end
 		else
-			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
 		end
+		text:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		if text.SetWordWrap then text:SetWordWrap(false) end
 		if text.SetJustifyH then
 			if text.lensJustify == nil and text.GetJustifyH then text.lensJustify = text:GetJustifyH() or false end
 			text:SetJustifyH(align)
 		end
 	end)
 	text.lensPlacing = nil
+	Cast.FitText(text)
+end
+
+-- Shrink the spell name until it fits the bar, down to 70% of its size; past that it is cut
+-- with "...". Only where the game lets us measure: a hidden spell name (secret text in some
+-- PvP casts) can't be measured, and is cut to the bar instead.
+local MIN_TEXT_SCALE = 0.7
+function Cast.FitText(text)
+	if not (text and text.SetTextScale and text.GetUnboundedStringWidth) then return end
+	local bar = text.lensBar
+	if not bar or not bar.lensTextAlign then
+		if text.lensScaled then text:SetTextScale(1) text.lensScaled = nil end
+		return
+	end
+	pcall(function()
+		text:SetTextScale(1)
+		text.lensScaled = nil
+		local need = readable(text:GetUnboundedStringWidth(), "number")
+		-- In a match the bar's width can be hidden; then use the width we gave it, or the plate's.
+		local plateWidth = ns.db.style.enabled and (ns.db.style.plateWidth or 0) > 0 and ns.db.style.plateWidth or nil
+		local barWidth = readable(bar:GetWidth(), "number") or bar.lensWidth or plateWidth
+		if not (need and need > 0 and barWidth and barWidth > 0) then return end
+		local room = barWidth - 6
+		local icon = bar.Icon
+		if bar.lensTextAlign == "LEFT" and icon and not bar.lensIconPlace and not icon.lensHidden then
+			room = room - (readable(icon:GetWidth(), "number") or 0) - 2
+		end
+		if room > 0 and need > room then
+			text:SetTextScale(math.max(MIN_TEXT_SCALE, room / need))
+			text.lensScaled = true
+		end
+	end)
 end
 
 -- Spell target: on the bar it shares the space with the spell name and gets cut short, so
@@ -539,6 +636,8 @@ local function SetLayout(bar, iconPlace, align)
 		if not text.lensPlaceHooked then
 			text.lensPlaceHooked = true
 			hooksecurefunc(text, "SetPoint", PlaceText)
+			-- A new spell name: fit it to the bar.
+			hooksecurefunc(text, "SetText", function(self) if not self.lensPlacing then Cast.FitText(self) end end)
 		end
 		PlaceText(text)
 	end
@@ -712,7 +811,7 @@ local function DrawSample(plate, bar, on)
 	-- Run the same fill painter on an independent, non-secret sample.
 	-- Never simulate a cast by changing Blizzard's protected bar state.
 	sample.lensOn, sample.barType = true, "standard"
-	if s.colors or (s.texture ~= "blizzard" and ns.Style.TexturePath(s.texture)) then
+	if true then
 		Paint(sample)
 	else
 		-- Native artwork is state-specific; use a neutral fallback rather
@@ -747,7 +846,7 @@ local function DrawSample(plate, bar, on)
 	sample.text:SetText("Shadow Bolt")
 	sample.text:SetShown(s.showName and true or false)
 	sample.icon:SetShown(s.showIcon and true or false)
-	CopyFont(sample.timer, bar.lensTimer, s.timerSize or 10)
+	CopyFont(sample.timer, bar.lensTimer, Cast.TimerSize())
 	sample.timer:ClearAllPoints()
 	sample.timer:SetPoint("RIGHT", sample, "RIGHT", -3, 0)
 	sample.timer:SetJustifyH("RIGHT")
@@ -792,8 +891,7 @@ function Cast.Apply(plate, unit, info)
 
 	-- Allies can have their own size; 0 follows the enemy setting.
 	local ally = not info.isEnemy
-	local height = (ally and (s.friendlyHeight or 0) > 0) and s.friendlyHeight or s.height
-	local width = (ally and (s.friendlyWidth or 0) > 0) and s.friendlyWidth or s.width
+	local height, width = s.height, s.width
 	local ok, err = pcall(KeepHeight, bar, height)
 	if not ok then ns.LogError("Cast height", err) end
 	ok, err = pcall(KeepWidth, bar, width)
@@ -805,7 +903,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(ShowPieces, bar, s)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
-	pcall(SetTimer, bar, s.timer, s.timerSize)
+	pcall(SetTimer, bar, s.timer, Cast.TimerSize())
 	pcall(SetLayout, bar, s.iconPlace, s.textAlign)
 	pcall(SetTargetPlace, bar, s.targetPlace)
 	pcall(SetSpark, bar, s.spark)
@@ -814,6 +912,19 @@ function Cast.Apply(plate, unit, info)
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
 		bar.lensPaintHooked = true
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
+		-- Blizzard also swaps the fill art outside UpdateBarFillTexture (cast start, the
+		-- interruptible flag changing), which put its own art back until something else
+		-- repainted, so one cast changed colour halfway through. Paint again after any swap.
+		hooksecurefunc(bar, "SetStatusBarTexture", function(self)
+			if self.casting or self.channeling then Paint(self) end
+		end)
+		-- As BBP does: after Blizzard handles each of the bar's own events (cast start, the
+		-- interruptible flag changing, delays), paint straight away, in the same frame, so the
+		-- wrong colour never shows even for a moment.
+		bar:HookScript("OnEvent", function(self)
+			if self.IsForbidden and self:IsForbidden() then return end
+			if self.casting or self.channeling then Paint(self) end
+		end)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
 	-- Not on the Totems page, where the target stands in for a totem.
