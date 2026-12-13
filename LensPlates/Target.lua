@@ -108,7 +108,7 @@ local function SetArrows(p, size, color, gap, place)
 		local h = math.floor(size * 0.6 + 0.5)
 		p.top:ClearAllPoints()
 		local t = ns.db.target
-		p.top:SetPoint("CENTER", p, "CENTER", t.arrowX or 0, t.arrowY or 0)
+		p.top:SetPoint("CENTER", p, "CENTER", 0, 0)
 		p.top:SetSize(h, size)
 		p.top:SetVertexColor(color.r, color.g, color.b, 1)
 		p.top:Show()
@@ -125,7 +125,7 @@ local function SetArrows(p, size, color, gap, place)
 	local right = (gap or 2) + (text == "right" and clear or 0)
 	-- Offsets: x moves both arrows outward (minus: inward), y moves both up.
 	local t = ns.db.target
-	local ox, oy = t.arrowX or 0, t.arrowY or 0
+	local ox, oy = 0, 0
 	p.left:ClearAllPoints()
 	p.left:SetPoint("RIGHT", p, "LEFT", -left - ox, oy)
 	p.right:ClearAllPoints()
@@ -197,7 +197,7 @@ function Target.Lift(plate, goal, instant)
 	if a and a.to == goal then return end
 	local cur = plate.lensLiftY or 0
 	if not a and cur == goal then return end
-	local time = ((ns.db.target.liftTime or 400) / 1000)
+	local time = 0.4
 	if instant or time <= 0 then
 		lifting[plate] = nil
 		PlaceAt(plate, uf, goal)

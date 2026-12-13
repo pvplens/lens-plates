@@ -283,6 +283,14 @@ Style.SetBarLightForTest = function(...) return SetBarLight(...) end
 
 -- Plates that stand out on dark ground: a lighter shade for the empty part of the bar, drawn
 -- over Blizzard's dark background, and a soft additive light over the coloured fill.
+-- "Bar contrast" (0.3.91): Blizzard's see-through empty bar, solid dark, or brighter (a
+-- lighter empty bar and lifted colours, for dark class colours on dark ground).
+local CONTRAST = { blizzard = { 0, 0, false }, solid = { 0, 0, true }, brighter = { 30, 20, false } }
+function Style.Contrast(s)
+	local c = CONTRAST[s.contrast] or CONTRAST.solid
+	return c[1], c[2], c[3]
+end
+
 function SetBarLight(bar, shade, brighten, path, solid)
 	shade, brighten = shade or 0, brighten or 0
 	-- Solid: Blizzard's empty-bar background is see-through; this one is opaque and dark.
@@ -690,7 +698,7 @@ function SetStackBounds(plate, mode)
 			plate.lensStackZone = zone
 		end
 		local s = ns.db.style
-		local above = (s.nameAbove and (s.nameY or 0) or 0) + math.max(s.nameSize or 14, 13) + 4
+		local above = (s.nameAbove and (s.nameY or 0) or 0) + math.max(s.nameSize or 14, 8) + 4
 		zone:ClearAllPoints()
 		zone:SetPoint("BOTTOMLEFT", hbc, "BOTTOMLEFT", 0, 0)
 		zone:SetPoint("TOPRIGHT", hbc, "TOPRIGHT", 0, above)
@@ -719,7 +727,7 @@ function Style.Apply(plate, unit, info)
 		local ok, err = pcall(SetBarTexture, bar, path)
 		if not ok then ns.LogError("Style texture", err) end
 		plate.lensTextured = path and true or nil
-		local ok2, err2 = pcall(SetBarLight, bar, s.barShade, s.brighten, path, s.solidBack)
+		local ok2, err2 = pcall(function() local shade, bright, solid = Style.Contrast(s) SetBarLight(bar, shade, bright, path, solid) end)
 		if not ok2 then ns.LogError("Style visibility", err2) end
 	end
 
