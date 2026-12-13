@@ -1,0 +1,23 @@
+# Publishes Lens Plates to CurseForge when a version tag (e.g. 0.3.92) is pushed.
+# Needs the repository secret CF_API_KEY: a CurseForge API token from
+# https://authors.curseforge.com/account/api-tokens
+# The project ID comes from X-Curse-Project-ID in LensPlates.toc; .pkgmeta decides what ships.
+name: Release to CurseForge
+
+on:
+  push:
+    tags:
+      - "*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -p 1842524
