@@ -217,6 +217,17 @@ function PaintNow(bar)
 	-- from the cast itself (UnitCastingInfo / UnitChannelInfo), so every hidden cast gets our
 	-- texture and colours instead of falling back to Blizzard's art.
 	local i, u = colors.interruptible, colors.uninterruptible
+	-- The game said mid-cast that the cast's state changed (an interrupt immunity like
+	-- Precognition started or ended). The event's own name says which, as a plain value; the
+	-- cast info can still give the old state then, which left kickable casts grey to the end.
+	-- Blizzard's bar goes by the event too.
+	if bar.lensNotInt ~= nil and bar.unit then
+		local channel = bar.channeling and true or false
+		local c = bar.lensNotInt and u or KickColor(bar, channel and colors.channel or i)
+		if path then bar:SetStatusBarTexture(path) end
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		return
+	end
 	local probe = bar:GetStatusBarTexture()
 	if probe and probe.SetVertexColorFromBoolean and CreateColor and bar.unit then
 		pcall(function()
@@ -921,8 +932,26 @@ function Cast.Apply(plate, unit, info)
 		-- As BBP does: after Blizzard handles each of the bar's own events (cast start, the
 		-- interruptible flag changing, delays), paint straight away, in the same frame, so the
 		-- wrong colour never shows even for a moment.
-		bar:HookScript("OnEvent", function(self)
+		-- A plate handed to another unit starts with no remembered state (Blizzard calls its
+		-- own OnEvent directly then, so the hook below doesn't see it).
+		if bar.SetUnit then
+			hooksecurefunc(bar, "SetUnit", function(self)
+				self.lensNotInt = nil
+				if self.lensOn and (self.casting or self.channeling) then Paint(self) end
+			end)
+		end
+		bar:HookScript("OnEvent", function(self, event)
 			if self.IsForbidden and self:IsForbidden() then return end
+			-- Remember a mid-cast change of the interruptible state for this cast only.
+			if event == "UNIT_SPELLCAST_INTERRUPTIBLE" then
+				self.lensNotInt = false
+			elseif event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
+				self.lensNotInt = true
+			elseif type(event) == "string" and (event:find("_START", 1, true) or event:find("_STOP", 1, true)
+				or event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED"
+				or event == "PLAYER_ENTERING_WORLD") then
+				self.lensNotInt = nil
+			end
 			if self.casting or self.channeling then Paint(self) end
 		end)
 	end
