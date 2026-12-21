@@ -854,7 +854,7 @@ local function DrawSample(plate, bar, on)
 			readable(size, "number") or fallback, Cast.Flags())
 	end
 	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
-	sample.text:SetText("Shadow Bolt")
+	sample.text:SetText(ns.L["Shadow Bolt"])
 	sample.text:SetShown(s.showName and true or false)
 	sample.icon:SetShown(s.showIcon and true or false)
 	CopyFont(sample.timer, bar.lensTimer, Cast.TimerSize())
@@ -865,7 +865,7 @@ local function DrawSample(plate, bar, on)
 	if not sample.target then sample.target = sample:CreateFontString(nil, "OVERLAY") end
 	sample.CastTargetNameText = sample.target
 	CopyFont(sample.target, bar.CastTargetNameText, (s.textSize or 0) > 0 and s.textSize or 10)
-	sample.target:SetText("Target")
+	sample.target:SetText(ns.L["Target"])
 	sample.target:ClearAllPoints()
 	sample.target:SetPoint("LEFT", sample.text, "RIGHT", 2, 0)
 	sample.target:SetPoint("RIGHT", sample, "RIGHT", -4, 0)

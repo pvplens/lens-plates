@@ -57,8 +57,42 @@ Style.FONTS = {
 -- Game font files without Russian letters, kept out of the list when SharedMedia offers them.
 Style.NO_CYRILLIC_FILES = { ["frizqt__.ttf"] = true, ["morpheus.ttf"] = true, ["skurri.ttf"] = true }
 
+-- Chinese and Korean clients: only the game's language decides this, never the font in use
+-- (UI addons such as ElvUI swap STANDARD_TEXT_FONT on English clients too). The fonts we ship,
+-- and Arial Narrow, have no Chinese or Korean letters, so names would draw as blanks there.
+local NATIVE_FONT_LOCALES = { koKR = true, zhCN = true, zhTW = true }
+Style.usesNativeFont = NATIVE_FONT_LOCALES[ns.locale or (GetLocale and GetLocale()) or ""] == true
+
+-- Those clients get the game's own fonts for their language instead, listed after ours and
+-- named the way BG Lens names them, so Sync Lens styling finds the same font both ways.
+-- English clients never see these.
+Style.NATIVE_FONTS = {
+	zhCN = {
+		{ "arhei", "暴雪黑体", "Fonts\\ARHei.ttf" },
+		{ "arkai_t", "暴雪楷体", "Fonts\\ARKai_T.ttf" },
+		{ "arkai_c", "暴雪战斗字体", "Fonts\\ARKai_C.ttf" },
+	},
+	zhTW = {
+		{ "bhei01b", "暴雪黑體 (粗)", "Fonts\\bHEI01B.ttf" },
+		{ "blei00d", "暴雪預設 (儷宋)", "Fonts\\bLEI00D.ttf" },
+		{ "bhei00m", "暴雪黑體 (細)", "Fonts\\bHEI00M.ttf" },
+		{ "bkai00m", "暴雪楷體", "Fonts\\bKAI00M.ttf" },
+	},
+	koKR = {
+		{ "2002b", "블리자드 굵은 글꼴 (2002 Bold)", "Fonts\\2002B.TTF" },
+		{ "2002", "블리자드 기본 (2002)", "Fonts\\2002.TTF" },
+		{ "k_damage", "블리자드 전투 글꼴", "Fonts\\K_Damage.TTF" },
+		{ "k_pagetext", "블리자드 퀘스트 글꼴", "Fonts\\K_Pagetext.TTF" },
+	},
+}
+if Style.usesNativeFont then
+	for _, entry in ipairs(Style.NATIVE_FONTS[ns.locale] or {}) do
+		Style.FONTS[#Style.FONTS + 1] = { entry[1], entry[2], entry[3], native = true }
+	end
+end
+
 -- Fonts SharedMedia lists that only make sense on Korean and Chinese clients: their Latin
--- letters are a poor fit for names, so they're left out of the list.
+-- letters are a poor fit for names, so they're left out of the list (except on those clients).
 local CJK_FONTS = { ["2002.ttf"] = true, ["2002b.ttf"] = true, ["arhei.ttf"] = true, ["arkai_c.ttf"] = true,
 	["arkai_t.ttf"] = true, ["k_pagetext.ttf"] = true, ["k_damage.ttf"] = true }
 
@@ -70,7 +104,7 @@ function Style.FontWorks(path)
 	local key = path:lower():gsub("/", "\\")
 	if fontWorks[key] == nil then
 		local file = key:match("([^\\]+)$")
-		if key:find("^fonts\\") and CJK_FONTS[file] then
+		if key:find("^fonts\\") and CJK_FONTS[file] and not Style.usesNativeFont then
 			fontWorks[key] = false
 		else
 			fontProbe = fontProbe or (UIParent and UIParent:CreateFontString(nil, "BACKGROUND"))
@@ -83,13 +117,19 @@ function Style.FontWorks(path)
 end
 
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
--- The fonts we ship have no Korean or Chinese letters: names would show blank there, so
--- those clients keep Blizzard's own font.
-local NO_LATIN_ONLY = { koKR = true, zhCN = true, zhTW = true }
+-- The fonts we list have no Korean or Chinese letters: names would show blank there, so
+-- those clients draw Blizzard's own font for them. The saved choice is left as it is.
 local function Usable(entry)
-	local locale = GetLocale and GetLocale() or ""
-	if NO_LATIN_ONLY[locale] and entry[3]:find("LensPlates", 1, true) then return nil end
+	if Style.usesNativeFont and not entry.native then return nil end
 	return entry[3]
+end
+
+-- True for a font we list that Chinese and Korean clients can't draw (see Usable).
+function Style.LatinOnlyFont(key)
+	for _, entry in ipairs(Style.FONTS) do
+		if entry[1] == key or entry[2] == key then return entry[3] ~= nil and not entry.native end
+	end
+	return false
 end
 
 -- Fonts we no longer offer, and the one that replaces each in saved settings.

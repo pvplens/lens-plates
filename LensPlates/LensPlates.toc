@@ -1,15 +1,20 @@
 ## Interface: 120105, 120107
 ## Title: Lens Plates
+## Title-zhCN: Lens Plates 姓名板
 ## Notes: Focused PvP nameplates: class, spec and role icons, healer icons, arena numbers, flag and orb carriers, totems. /lensplates
+## Notes-zhCN: 专注PvP的姓名板：职业、专精与职责图标，治疗图标，竞技场编号，旗帜与宝珠携带者，图腾。/lensplates
 ## Author: PVP Lens
 ## IconTexture: Interface\AddOns\LensPlates\Media\Icon
-## Version: 0.3.95
+## Version: 0.3.96
 ## X-Website: https://pvplens.com
 ## X-Curse-Project-ID: 1842524
 ## Category: PvP
 ## X-License: All Rights Reserved
 ## SavedVariables: LensPlatesDB
 
+Locales\Locale.lua
+# More languages go below, e.g. Locales\zhTW.lua (Locales\enUS.lua is the template, not loaded)
+Locales\zhCN.lua
 Core.lua
 Data.lua
 Plates.lua

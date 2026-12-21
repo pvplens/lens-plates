@@ -20,3 +20,5 @@ Version 1 scope: plate customisation, class/spec/role icons (allies and enemies)
 One icon slot per plate, priority carrier > healer > class/spec/role. Every feature has an on/off switch and a "Show in" setting (default: arena, battlegrounds and Blitz).
 
 Build: `./build.sh`. Smoke tests on a fake game API: `pip install lupa && python3 tests/run.py`.
+
+Translations: `LensPlates/Locales/`, the same way BG Lens does them. `L["English text"]` gives the text in the game's language and falls back to the English, so English clients are unchanged. Settings-page labels, tooltips and choices are translated where they are drawn. `Locales/enUS.lua` lists every text (rewrite it with `python3 tools/locale_template.py`; add a language tag to also update that language's file); `zhCN.lua` is Simplified Chinese. On Chinese and Korean clients (by `GetLocale()` only) the bundled fonts, which have no CJK letters, draw in the game's font instead (the saved choice is kept) and the game's own fonts for that language are offered. `tests/translations.py` checks all of it.

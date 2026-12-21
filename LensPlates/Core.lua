@@ -3,11 +3,12 @@
 -- has confirmed it is not secret. Secret values may only be handed to Blizzard widgets.
 
 local ADDON, ns = ...
+local L = ns.L
 LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.95"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.96"
 
 local issecret = issecretvalue or function() return false end
 
@@ -408,7 +409,7 @@ function Profiles.FromPreset(key, startOver)
 	if existing and not Profiles.MatchesPreset(key) then
 		local kept = name .. " (old)"
 		ns.state.profiles[kept] = existing
-		ns.Print("your changed " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
+		ns.Print(L["your changed %s profile is kept as \"%s\" (pick it under Profile to go back)."]:format(name, kept))
 	end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
@@ -445,12 +446,12 @@ end
 -- Rename keeps the same settings table, so nothing changes but the name. Characters on the
 -- old name follow it, and so does the default profile for new characters.
 function Profiles.Rename(old, new)
-	if type(new) ~= "string" then return false, "no name given" end
+	if type(new) ~= "string" then return false, L["no name given"] end
 	new = new:gsub("^%s+", ""):gsub("%s+$", "")
-	if new == "" then return false, "no name given" end
-	if not ns.state.profiles[old] then return false, "no profile called " .. tostring(old) end
+	if new == "" then return false, L["no name given"] end
+	if not ns.state.profiles[old] then return false, L["no profile called %s"]:format(tostring(old)) end
 	if new == old then return true, new end
-	if ns.state.profiles[new] then return false, "a profile called " .. new .. " already exists" end
+	if ns.state.profiles[new] then return false, L["a profile called %s already exists"]:format(new) end
 	local wasFallback = Profiles.Fallback() == old
 	ns.state.profiles[new], ns.state.profiles[old] = ns.state.profiles[old], nil
 	for char, used in pairs(ns.state.chars) do
@@ -561,9 +562,9 @@ function Profiles.Export()
 end
 
 function Profiles.Import(text, name)
-	if type(text) ~= "string" then return false, "nothing to import" end
+	if type(text) ~= "string" then return false, L["nothing to import"] end
 	text = text:gsub("^%s+", ""):gsub("%s+$", "")
-	if text:sub(1, #EXPORT_PREFIX) ~= EXPORT_PREFIX then return false, "not a Lens Plates profile string" end
+	if text:sub(1, #EXPORT_PREFIX) ~= EXPORT_PREFIX then return false, L["not a Lens Plates profile string"] end
 	local ok, data = pcall(Parse, text:sub(#EXPORT_PREFIX + 1))
 	if not ok then return false, tostring(data) end
 	name = (name and name ~= "") and name or "Imported"
@@ -618,8 +619,7 @@ local function Wait(key, value)
 	ns.pendingCVars[key] = value
 	if not reloadNoted and ns.Print then
 		reloadNoted = true
-		ns.Print("a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, "
-			.. "ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then.")
+		ns.Print(L["a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then."])
 	end
 end
 
@@ -1271,7 +1271,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		local dropped = Profiles.DropSameBackups()
 		if #dropped > 0 then
 			table.sort(dropped)
-			C_Timer.After(3, function() ns.Print("removed duplicate profile copies: " .. table.concat(dropped, ", ") .. " (each was identical to the profile it backed up).") end)
+			C_Timer.After(3, function() ns.Print(L["removed duplicate profile copies: %s (each was identical to the profile it backed up)."]:format(table.concat(dropped, ", "))) end)
 		end
 		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
@@ -1333,8 +1333,8 @@ SlashCmdList.LENSPLATES = function(msg)
 		-- Friendly NPC plates (a healing dummy) can't be switched on from here mid-game without
 		-- breaking Blizzard's cast bars, so test mode says where the game's own switch is.
 		local npcs = GetCVarValue("nameplateShowFriendlyNpcs") ~= "0"
-		ns.Print("test mode " .. (ns.testMode and ("on: every plate shows sample icons, and whatever you target is shown as an enemy."
-			.. ((not npcs and not ns.db.style.hideFriendlyNpcs) and " For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options." or "")) or "off."))
+		ns.Print(ns.testMode and (L["test mode on: every plate shows sample icons, and whatever you target is shown as an enemy."]
+			.. ((not npcs and not ns.db.style.hideFriendlyNpcs) and L[" For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options."] or "")) or L["test mode off."])
 		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then
@@ -1363,15 +1363,15 @@ SlashCmdList.LENSPLATES = function(msg)
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
 		for key, value in pairs(ns.pendingCVars) do ns.Print("after /reload: " .. key .. " -> " .. tostring(value)) end
 	elseif msg == "edit" then
-		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lensplates errors says why.") end
+		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print(L["the on-screen editor could not open; /lensplates errors says why."]) end
 	elseif msg == "reset" then
 		local name = ns.Profiles.Current()
 		local function reset()
 			ns.ResetSettings()
-			ns.Print("profile " .. name .. " reset to defaults.")
+			ns.Print(L["profile %s reset to defaults."]:format(name))
 		end
 		if ns.Options and ns.Options.Confirm then
-			ns.Options.Confirm("Reset every Lens Plates setting in profile " .. name .. " to the defaults?\n\nThis can't be undone.", "Reset", reset)
+			ns.Options.Confirm(L["Reset every Lens Plates setting in profile %s to the defaults?\n\nThis can't be undone."]:format(name), L["Reset"], reset)
 		else
 			reset()
 		end
