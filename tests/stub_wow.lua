@@ -139,7 +139,12 @@ UnitCanAttack = function(_, u) return not (U(u).friend or U(u).peaceful) end
 UnitIsMinion = function(u) return U(u).minion or false end
 UnitIsOtherPlayersPet = function(u) return U(u).pet or false end
 UnitName = function(u) return U(u).name, nil end
-UnitClass = function(u) return "x", U(u).class, U(u).classID end
+-- The localised class name is the token in title case ("Priest"), as on an English client.
+UnitClass = function(u)
+  local c = U(u).class
+  local shown = (type(c) == "string" and c ~= "") and (c:sub(1, 1) .. c:sub(2):lower()) or "x"
+  return shown, c, U(u).classID
+end
 UnitGroupRolesAssigned = function(u) return U(u).role or "NONE" end
 UnitPvpClassification = function(u) return U(u).carrier end
 UnitCastingInfo = function(u) return U(u).casting end

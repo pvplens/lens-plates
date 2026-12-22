@@ -11,8 +11,15 @@ ns.Icons = Icons
 -------------------------------------------------------------------------------
 -- Textures
 
+-- Asked once per atlas: the game builds a new table for every answer.
+local atlasKnown = {}
 local function AtlasExists(atlas)
-	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+	local known = atlasKnown[atlas]
+	if known == nil then
+		known = (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil) or false
+		atlasKnown[atlas] = known
+	end
+	return known
 end
 
 local function FirstAtlas(...)
@@ -76,26 +83,17 @@ local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GLOW = "Interface\\AddOns\\LensPlates\\Media\\Glow"
 
 -- A soft halo behind healer crosses: a blurred light, drawn additively so it brightens what is
--- behind it, reaching well past the icon, and optionally pulsing.
+-- behind it, reaching well past the icon.
 function Icons.MakeGlow(parent)
 	local glow = parent:CreateTexture(nil, "BACKGROUND", nil, -2)
 	glow:SetTexture(GLOW)
 	glow:SetBlendMode("ADD")
 	glow:Hide()
-	local pulse = glow:CreateAnimationGroup()
-	pulse:SetLooping("BOUNCE")
-	local fade = pulse:CreateAnimation("Alpha")
-	fade:SetFromAlpha(1)
-	fade:SetToAlpha(0.35)
-	fade:SetDuration(0.9)
-	fade:SetSmoothing("IN_OUT")
-	glow.pulse = pulse
 	return glow
 end
 
 function Icons.ShowGlow(glow, anchor, size, on)
 	if not on then
-		glow.pulse:Stop()
 		glow:Hide()
 		return
 	end
@@ -106,8 +104,6 @@ function Icons.ShowGlow(glow, anchor, size, on)
 	glow:SetSize(size * 2, size * 2)
 	glow:SetVertexColor(c.r, c.g, c.b, 1)
 	glow:Show()
-	glow.pulse:Stop()
-	glow:SetAlpha(1)
 end
 
 local function Holder(plate)
@@ -279,9 +275,10 @@ local ROLE_SETS = {
 	healtank = { HEALER = true, TANK = true },
 	none = {},
 }
-function Icons.RoleShown(role, preview)
-	local set = ROLE_SETS[ns.IconDB(preview).roleShow] or ROLE_SETS.all
-	if role == nil then return ns.IconDB(preview).roleShow == "all" or ROLE_SETS[ns.IconDB(preview).roleShow] == nil end
+function Icons.RoleShown(role)
+	local show = ns.IconDB().roleShow
+	local set = ROLE_SETS[show] or ROLE_SETS.all
+	if role == nil then return show == "all" or ROLE_SETS[show] == nil end
 	return set[role] and true or false
 end
 

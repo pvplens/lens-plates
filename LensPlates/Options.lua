@@ -353,6 +353,79 @@ Options.TABS = {
 	},
 }
 
+-- Rows that can't change anything while another setting is off are greyed out (as the Icons
+-- page's rows above are), so no setting looks like it does something when it can't.
+do
+	local function db() return ns.db end
+	local T, F, S, C, A = function() return db().target end, function() return db().focus end,
+		function() return db().style end, function() return db().cast end, function() return db().arena end
+	local function TargetBorder() return T().enabled and T().border end
+	local function FocusBorder() return F().enabled and F().border end
+	local function TargetArrows() return T().enabled and T().arrows end
+	local function FocusArrows() return F().enabled and F().arrows end
+	local OFF = {
+		-- Names: placement above the bar.
+		["style.nameAlign"] = function() return not S().nameAbove end,
+		["style.nameY"] = function() return not S().nameAbove end,
+		["style.nameWidth"] = function() return not S().nameAbove end,
+		-- Bars.
+		["style.healthTextPos"] = function() return S().healthText == "none" end,
+		["style.healthTextSize"] = function() return S().healthText == "none" end,
+		["style.borderSize"] = function() return not S().border end,
+		["style.borderColor"] = function() return not S().border end,
+		["absorb.side"] = function() return not db().absorb.enabled end,
+		["absorb.color"] = function() return not db().absorb.enabled end,
+		["absorb.alpha"] = function() return not db().absorb.enabled end,
+		["friends.where"] = function() return not (db().friends.enabled or db().friends.hideBars) end,
+		-- Target and focus. Sizes, outline and arrow position are shared by the two.
+		["target.lift"] = function() return not T().enabled end,
+		["target.height"] = function() return not T().enabled end,
+		["target.border"] = function() return not T().enabled end,
+		["target.borderColor"] = function() return not TargetBorder() end,
+		["target.borderSize"] = function() return not (TargetBorder() or FocusBorder()) end,
+		["target.outline"] = function() return not (TargetBorder() or FocusBorder()) end,
+		["target.arrows"] = function() return not T().enabled end,
+		["target.arrowColor"] = function() return not TargetArrows() end,
+		["target.arrowPlace"] = function() return not (TargetArrows() or FocusArrows()) end,
+		["target.arrowSize"] = function() return not (TargetArrows() or FocusArrows()) end,
+		["focus.border"] = function() return not F().enabled end,
+		["focus.borderColor"] = function() return not FocusBorder() end,
+		["focus.arrows"] = function() return not F().enabled end,
+		["focus.arrowColor"] = function() return not FocusArrows() end,
+		-- Cast bars: pieces that are switched off.
+		["cast.textAlign"] = function() return not C().showName end,
+		["cast.targetPlace"] = function() return not C().showTarget end,
+		["cast.iconPlace"] = function() return not C().showIcon end,
+		["cast.iconSize"] = function() return not C().showIcon end,
+		["cast.noKick"] = function() return not C().kickCheck end,
+		["cast.immune"] = function() return C().immuneCheck == false end,
+		-- Arena: your team's numbers.
+		["arena.allyMode"] = function() return not A().allies end,
+		-- Battlegrounds.
+		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
+	}
+	-- Pages with one main switch: everything under it is off with it.
+	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled" }
+	for _, tab in ipairs(Options.TABS) do
+		local master = MASTER[tab.key]
+		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
+		for _, row in ipairs(tab.rows) do
+			local path = row[1]
+			if path then
+				local own, more = row.disabled, OFF[path]
+				local under = master and path ~= master
+				if more or under then
+					row.disabled = function()
+						if under and not db()[group][key] then return true end
+						if more and more() then return true end
+						return own and own() or false
+					end
+				end
+			end
+		end
+	end
+end
+
 -------------------------------------------------------------------------------
 -- Settings by path ("style.nameSize", "target.borderColor")
 
@@ -408,6 +481,14 @@ local function OfferReload(path)
 	Options.Confirm("This change shows after a reload. Reload now?", "Reload now", ReloadUI)
 end
 
+-- After a profile switch, a preset or a page reset: offered when the change added to the
+-- settings that wait for a reload (before = ns.PendingKey() taken before the change).
+function Options.OfferReloadIfWaiting(before)
+	local now = ns.PendingKey()
+	if now == "" or now == before or not ReloadUI then return end
+	Options.Confirm("Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?", "Reload now", ReloadUI)
+end
+
 function Options.SetValue(path, value)
 	Set(ns.db, path, value)
 	Changed()
@@ -426,9 +507,45 @@ function Options.SetValueAfterMenu(path, value)
 end
 
 function Options.ResetTab(tab)
+	local waiting = ns.PendingKey()
 	for _, path in ipairs(tab.owns) do Set(ns.db, path, Copy(Get(ns.defaults, path))) end
 	Changed()
 	if Options.RefreshControls then Options.RefreshControls() end
+	Options.OfferReloadIfWaiting(waiting)
+end
+
+-- An imported profile: every slider value into its range, every choice onto its list. A
+-- value that fits nowhere goes back to the default.
+function Options.Sanitize(profile)
+	for _, tab in ipairs(Options.TABS) do
+		for _, row in ipairs(tab.rows) do
+			local path = row[1]
+			if path then
+				local value, default = Get(profile, path), Get(ns.defaults, path)
+				if row.min and row.max then
+					if type(value) ~= "number" or value ~= value then
+						Set(profile, path, default)
+					else
+						Set(profile, path, math.max(row.min, math.min(row.max, value)))
+					end
+				elseif row.choices then
+					local list = type(row.choices) == "function" and row.choices() or row.choices
+					local found = false
+					for _, choice in ipairs(list) do if choice[1] == value then found = true end end
+					if not found then Set(profile, path, default) end
+				elseif type(default) == "table" and default.r then
+					value = type(value) == "table" and value or {}
+					for _, k in ipairs({ "r", "g", "b" }) do
+						local v = value[k]
+						if type(v) ~= "number" or v ~= v then v = default[k] end
+						value[k] = math.max(0, math.min(1, v))
+					end
+					Set(profile, path, value)
+				end
+			end
+		end
+	end
+	return profile
 end
 
 -------------------------------------------------------------------------------
@@ -917,6 +1034,12 @@ end
 local function BuildCanvas(tab, isMain)
 	local f = CreateFrame("Frame")
 	f:Hide()
+	f.tab = tab
+	-- A page's controls and preview are made the first time it is shown, not at login: most
+	-- sessions never open the settings, and nine pages of controls are a lot to build for nothing.
+	function f.Ensure()
+	if f.built then return end
+	f.built = true
 	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
 	title:SetPoint("TOPLEFT", 10, -14)
 	title:SetText(isMain and "Lens Plates" or ("Lens Plates: " .. tab.name))
@@ -961,8 +1084,11 @@ local function BuildCanvas(tab, isMain)
 	local page = BuildPage(tab, scroll)
 	scroll:SetScrollChild(page)
 
-	f.tab, f.preview, f.scroll = tab, preview, scroll
+	f.preview, f.scroll = preview, scroll
+	end
 	f:SetScript("OnShow", function(self)
+		local ok, err = pcall(self.Ensure)
+		if not ok then ns.LogError("options page " .. tab.key, err) return end
 		active = self
 		self.test:SetChecked(ns.testMode and true or false)
 		pcall(function() ns.state.optionsTab = tab.key end)
@@ -1050,7 +1176,11 @@ function Options.Toggle()
 end
 
 -- For tests: the page for a tab.
-function Options.Page(key) return pages[key] end
+function Options.Page(key)
+	local page = pages[key]
+	if page then page.Ensure() end
+	return page
+end
 
 -------------------------------------------------------------------------------
 -- Live preview: an ally and an enemy plate drawn with the current settings.
@@ -1104,7 +1234,7 @@ end
 
 local function DrawIcon(p, sample, tabKey)
 	local db = ns.db
-	local s, icon = ns.IconDB(tabKey == "arena"), p.icon
+	local s, icon = ns.IconDB(), p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
 	if not p.iconBorder then
@@ -1143,7 +1273,7 @@ local function DrawIcon(p, sample, tabKey)
 		if not s.enabled or not (sample.friendly and s.friendly or not sample.friendly and s.enemy) then return end
 		local kind = sample.friendly and s.friendlyKind or s.enemyKind
 		if kind == "role" and sample.role then
-			if not ns.Icons.RoleShown(sample.role, tabKey == "arena") then return end
+			if not ns.Icons.RoleShown(sample.role) then return end
 			role = sample.role
 			healGlow = role == "HEALER" and db.healer.glow
 		else
@@ -1232,9 +1362,7 @@ function DrawCast(p, sample, tabKey)
 	bar:SetShown(show and true or false)
 	if not show then return end
 	local cs = sample.friendly and CAST_SAMPLE.ally or CAST_SAMPLE.enemy
-	local ally = sample.friendly
-	local h0 = (ally and (c.friendlyHeight or 0) > 0) and c.friendlyHeight or c.height
-	local w0 = (ally and (c.friendlyWidth or 0) > 0) and c.friendlyWidth or c.width
+	local h0, w0 = c.height, c.width
 	local height = (h0 or 0) > 0 and h0 or 10
 	bar:ClearAllPoints()
 	if (w0 or 0) > 0 then
@@ -1247,13 +1375,9 @@ function DrawCast(p, sample, tabKey)
 	bar:SetHeight(height)
 	local path = c.texture ~= "blizzard" and ns.Style.TexturePath(c.texture) or nil
 	if not path then path = "Interface\\TargetingFrame\\UI-StatusBar" end
-	if path then bar:SetStatusBarTexture(path) else bar:SetStatusBarTexture(cs.atlas) end
-	if true then
-		local col = c[cs.kind]
-		bar:SetStatusBarColor(col.r, col.g, col.b)
-	else
-		bar:SetStatusBarColor(1, 1, 1)
-	end
+	bar:SetStatusBarTexture(path)
+	local col = c[cs.kind]
+	bar:SetStatusBarColor(col.r, col.g, col.b)
 	local iconSize = (c.iconSize or 0) > 0 and c.iconSize or height
 	bar.icon:SetTexture(cs.icon)
 	bar.icon:SetSize(iconSize, iconSize)
@@ -1336,9 +1460,8 @@ function DrawFrame(p, asTarget, asFocus)
 	p.arrowT:SetShown(above and true or false)
 	if arrows then
 		local gap = (shown and size or 0) + 2
-		local ox, oy = 0, 0
-		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap - ox, oy)
-		p.arrowR:ClearAllPoints() p.arrowR:SetPoint("LEFT", bar, "RIGHT", gap + ox, oy)
+		p.arrowL:ClearAllPoints() p.arrowL:SetPoint("RIGHT", bar, "LEFT", -gap, 0)
+		p.arrowR:ClearAllPoints() p.arrowR:SetPoint("LEFT", bar, "RIGHT", gap, 0)
 		for _, a in ipairs({ p.arrowL, p.arrowR }) do
 			a:SetSize(asize, asize)
 			a:SetVertexColor(acolor.r, acolor.g, acolor.b, 1)

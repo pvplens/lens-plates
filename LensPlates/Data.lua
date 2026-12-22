@@ -15,10 +15,15 @@ local arenaByKey = {}   -- name key -> arena index
 local partyByKey = {}   -- name key -> party index (your team in arena)
 local carrierByKey = {} -- name key -> PvP classification number
 local lastScoreRequest = 0
+local lastScoreRead
 -- Roles seen this match, by name key: { role, class }. The scoreboard and group roles can
 -- come back empty or hidden partway through a match; a role once seen is kept until the
 -- next zone (as BG Lens does), so healer crosses don't drop off mid-game.
 local confirmed = {}
+
+-- Specs read from unit tooltips (see TooltipSpec below).
+local specByKey = {}   -- name key -> specID, or false when the tooltip had none
+local triedAt = {}     -- name key -> time of the last attempt
 
 local ASSIGNED_ROLES = { [2] = "TANK", [4] = "HEALER", [8] = "DAMAGER" }
 
@@ -44,17 +49,18 @@ local function ReadScoreboard()
 			local key = ns.NameKey(score.name)
 			if key then
 				local assigned = readable(score.roleAssigned, "number")
-				local old = roster[key] or {}
+				local entry = roster[key]
+				if not entry then
+					entry = {}
+					roster[key] = entry
+				end
 				local class = readable(score.classToken, "string")
 				-- The lowest bit is the leader flag.
 				local role = assigned and ASSIGNED_ROLES[assigned - assigned % 2]
 				-- The spec name, when readable, says the role even where none was assigned.
 				role = role or SpecRoleByName(class, readable(score.talentSpec, "string"))
-				roster[key] = {
-					class = class or old.class,
-					role = role or old.role,
-					team = readable(score.faction, "number") or old.team,
-				}
+				entry.class = class or entry.class
+				entry.role = role or entry.role
 			end
 		end
 	end
@@ -103,7 +109,11 @@ function Data.OnZone()
 	wipe(arenaByKey)
 	wipe(carrierByKey)
 	wipe(partyByKey)
+	-- Specs learned from tooltips go with the match too, so the list can't grow all session.
+	wipe(specByKey)
+	wipe(triedAt)
 	lastScoreRequest = 0
+	lastScoreRead = nil
 end
 
 function Data.Update()
@@ -114,7 +124,13 @@ function Data.Update()
 			lastScoreRequest = now
 			call(RequestBattlefieldScoreData)
 		end
-		ReadScoreboard()
+		-- The scoreboard is read when the game says it changed, and otherwise once a second:
+		-- this runs on every refresh, and a full battleground has 80 entries.
+		if Data.scoreDirty or not lastScoreRead or now - lastScoreRead >= 1 then
+			Data.scoreDirty = nil
+			lastScoreRead = now
+			ReadScoreboard()
+		end
 		ReadArenaUnits(where)
 	elseif where == "arena" then
 		ReadArenaUnits(where)
@@ -125,8 +141,6 @@ end
 -- Spec from the unit tooltip ("Shadow Priest"), for players outside your group and
 -- battlegrounds, where the game gives no role. Only used when the line is readable.
 
-local specByKey = {}   -- name key -> specID, or false when the tooltip had none
-local triedAt = {}     -- name key -> time of the last attempt
 local specNames = {}   -- classID -> { { name, specID }, ... }
 
 local function SpecsForClass(classID)
@@ -145,19 +159,25 @@ end
 
 local function TooltipSpec(unit)
 	if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then return nil end
-	local _, _, classID = call(UnitClass, unit)
-	classID = readable(classID, "number")
+	local className, _, classID = call(UnitClass, unit)
+	className, classID = readable(className, "string"), readable(classID, "number")
 	if not classID then return nil end
 	local specs = SpecsForClass(classID)
 	if #specs == 0 then return nil end
 	local ok, data = pcall(C_TooltipInfo.GetUnit, unit)
 	if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
-	for _, line in ipairs(data.lines) do
-		local text = readable(line.leftText, "string")
+	-- The spec line is the spec's name with the class ("Shadow Priest", in any word order). The
+	-- first line is the player's name, and a guild's name can start with a spec's ("Frost
+	-- Wolves" on a mage), so a line only counts when it is the spec's name alone or has the
+	-- class in it as well.
+	for index, line in ipairs(data.lines) do
+		local text = index > 1 and readable(line.leftText, "string")
 		if text then
 			for _, spec in ipairs(specs) do
 				local name = spec[1]
-				if text == name or text:sub(1, #name + 1) == name .. " " then return spec[2] end
+				if text == name or (className and text:find(name, 1, true) and text:find(className, 1, true)) then
+					return spec[2]
+				end
 			end
 		end
 	end

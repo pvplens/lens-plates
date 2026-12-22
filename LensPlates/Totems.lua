@@ -41,15 +41,6 @@ local function MakeGlow(parent, anchor, blend)
 	g:SetTexCoord(GLOW_COORDS[1], GLOW_COORDS[2], GLOW_COORDS[3], GLOW_COORDS[4])
 	g:SetBlendMode(blend or "ADD")
 	g:SetPoint("CENTER", anchor or parent, "CENTER")
-	-- Same slow pulse as the healer glow (Plates.lua Icons.MakeGlow).
-	local pulse = g:CreateAnimationGroup()
-	pulse:SetLooping("BOUNCE")
-	local fade = pulse:CreateAnimation("Alpha")
-	fade:SetFromAlpha(1)
-	fade:SetToAlpha(0.35)
-	fade:SetDuration(0.9)
-	fade:SetSmoothing("IN_OUT")
-	g.pulse = pulse
 	g:Hide()
 	return g
 end
@@ -63,7 +54,6 @@ end
 local function ShowGlow(g, on, color)
 	if not g or (g.IsForbidden and g:IsForbidden()) then return end
 	if not on then
-		pcall(g.pulse.Stop, g.pulse)
 		pcall(g.Hide, g)
 		return
 	end
@@ -71,8 +61,6 @@ local function ShowGlow(g, on, color)
 	pcall(g.SetSize, g, size, size)
 	if color then pcall(g.SetVertexColor, g, color[1], color[2], color[3], 1) end
 	pcall(g.Show, g)
-	pcall(g.pulse.Stop, g.pulse)
-	pcall(g.SetAlpha, g, 1)
 end
 
 -- The settings page's sample totem uses the same glow.
@@ -90,8 +78,11 @@ local function Has(fn, unit)
 	return ok and result == true
 end
 
+-- playerControlled is false only when the game says so: a creature's own minion (a boss's
+-- add, out in the world or in a dungeon) is not a totem.
 local function IsTotem(info)
 	return info.isMinion and not info.isOthersPet and not info.isFriend and not info.isPlayer
+		and info.playerControlled ~= false
 end
 
 -------------------------------------------------------------------------------
@@ -122,7 +113,7 @@ local function TotemFrame(plate)
 	return t
 end
 
-local function InitAuraIcon(auraFrame, t, important)
+local function InitAuraIcon(auraFrame, t, important, glows)
 	auraFrame:SetAllPoints(t)
 	auraFrame:SetFrameLevel(t:GetFrameLevel() + (important and 4 or 3))
 	local icon = auraFrame:CreateTexture(nil, "ARTWORK")
@@ -140,18 +131,25 @@ local function InitAuraIcon(auraFrame, t, important)
 		ShowGlow(glow, GlowWhich() ~= "off", IMPORTANT_COLOR)
 		-- Kept on our totem frame: Blizzard's aura frames can turn forbidden in PvP, and walking
 		-- the container's children then errors ("calling SetSize on bad self").
-		t.auraGlows = t.auraGlows or {}
-		t.auraGlows[#t.auraGlows + 1] = glow
+		glows[#glows + 1] = glow
 	end
 	auraFrame.lensTotem = t
 	if auraFrame.SetCancelAuraButtons then auraFrame:SetCancelAuraButtons(nil) end
 	if auraFrame.SetHideTooltipInCombat then auraFrame:SetHideTooltipInCombat(true) end
 end
 
--- Blizzard's aura container shows buffs that addons can't read. Created once per plate.
+-- Blizzard's aura container shows buffs that addons can't read. A container's slots are fixed
+-- when it is made, so there is one per choice of the two buff options ("Important totem buffs",
+-- "Other totem buffs"), made the first time a plate needs it; only the one matching the
+-- options is ever switched on.
 local function AuraContainer(t)
-	if t.auras ~= nil then return t.auras or nil end
-	t.auras = false
+	local s = ns.db.totems
+	local key = (s.important and "i" or "") .. (s.otherBuffs and "o" or "")
+	if key == "" then return nil end
+	t.auraSets = t.auraSets or {}
+	local set = t.auraSets[key]
+	if set ~= nil then return set or nil end
+	t.auraSets[key] = false
 	if not (AuraUtil and AuraUtil.AuraFilters and AuraUtil.CreateFilterString) then return nil end
 	local AF = AuraUtil.AuraFilters
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, t, "CustomAuraContainerTemplate")
@@ -160,30 +158,44 @@ local function AuraContainer(t)
 	container:SetPoint("CENTER", t, "CENTER")
 	container:SetFrameLevel(t:GetFrameLevel() + 2)
 	if container.SetEditModePreviewEnabled then container:SetEditModePreviewEnabled(false) end
+	local glows = {}
+	local important, others = s.important, s.otherBuffs
 	local added = pcall(function()
-		container:AddAuraSlot("Important", AuraUtil.CreateFilterString(AF.Helpful, AF.Important), {
-			initializeFrame = function(auraFrame) InitAuraIcon(auraFrame, t, true) end,
-		})
-		container:AddAuraSlot("Others", AuraUtil.CreateFilterString(AF.Helpful, "!" .. AF.Important), {
-			initializeFrame = function(auraFrame) InitAuraIcon(auraFrame, t, false) end,
-		})
+		if important then
+			container:AddAuraSlot("Important", AuraUtil.CreateFilterString(AF.Helpful, AF.Important), {
+				initializeFrame = function(auraFrame) InitAuraIcon(auraFrame, t, true, glows) end,
+			})
+		end
+		if others then
+			container:AddAuraSlot("Others", AuraUtil.CreateFilterString(AF.Helpful, "!" .. AF.Important), {
+				initializeFrame = function(auraFrame) InitAuraIcon(auraFrame, t, false, glows) end,
+			})
+		end
 	end)
-	if not added then return nil end
-	t.auras = container
+	if not added then
+		pcall(container.Hide, container)
+		return nil
+	end
+	container.lensGlows = glows
+	t.auraSets[key] = container
 	return container
 end
 
 local function SetAuras(t, unit)
-	local s = ns.db.totems
-	local container = (s.important or s.otherBuffs) and AuraContainer(t)
-	if not container then return end
-	if unit then
-		pcall(container.SetUnit, container, unit)
-		pcall(container.SetEnabled, container, true)
-		container:Show()
-	else
-		pcall(container.SetEnabled, container, false)
-		container:Hide()
+	local want = unit and AuraContainer(t) or nil
+	-- Every other container on this plate goes off: the options changed, or the plate no longer
+	-- shows a plain totem.
+	for _, container in pairs(t.auraSets or {}) do
+		if container and container ~= want then
+			pcall(container.SetEnabled, container, false)
+			pcall(container.Hide, container)
+		end
+	end
+	t.auras = want
+	if want then
+		pcall(want.SetUnit, want, unit)
+		pcall(want.SetEnabled, want, true)
+		pcall(want.Show, want)
 	end
 end
 
@@ -252,6 +264,12 @@ function Totems.Apply(plate, unit, info)
 		return
 	end
 	local t = TotemFrame(plate)
+	-- First seen = summoned: the plate appears with the totem.
+	-- A test totem counts as summoned each time the sample changes.
+	local seen = unit .. (info.testTotem or "")
+	if plate.lensTotemUnit ~= seen then
+		plate.lensTotemUnit, plate.lensTotemSince, plate.lensTotemKind = seen, GetTime(), nil
+	end
 	local kind = "generic"
 	local sample = info.testTotem and TEST_KINDS[info.testTotem]
 	if sample then
@@ -260,6 +278,11 @@ function Totems.Apply(plate, unit, info)
 		kind = "psyfiend"
 	elseif Has(UnitCastingInfo, unit) then
 		kind = "capacitor"
+	end
+	-- A totem seen casting stays what it was: a Capacitor that has gone off, or a Psyfiend
+	-- between channels, used to drop back to the plain totem icon.
+	if not sample then
+		if kind == "generic" then kind = plate.lensTotemKind or kind else plate.lensTotemKind = kind end
 	end
 	local k = KINDS[kind]
 	t:ClearAllPoints()
@@ -271,14 +294,10 @@ function Totems.Apply(plate, unit, info)
 	t.border:SetColorTexture(unpack(important and k.color or { 0, 0, 0 }))
 	local which = GlowWhich()
 	ShowGlow(t.glow, which == "all" or (important and which == "important"), important and k.color or OtherColor())
-	for _, glow in ipairs(t.auraGlows or {}) do
-		ShowGlow(glow, which ~= "off", IMPORTANT_COLOR)
-	end
-	-- First seen = summoned: the plate appears with the totem.
-	-- A test totem counts as summoned each time the sample changes.
-	local seen = unit .. (info.testTotem or "")
-	if plate.lensTotemUnit ~= seen then
-		plate.lensTotemUnit, plate.lensTotemSince = seen, GetTime()
+	for _, container in pairs(t.auraSets or {}) do
+		for _, glow in ipairs(container and container.lensGlows or {}) do
+			ShowGlow(glow, which ~= "off", IMPORTANT_COLOR)
+		end
 	end
 	if t.cd then
 		if s.timer and k.duration then
@@ -300,7 +319,7 @@ end
 
 function Totems.Clear(plate)
 	local h = plate.lensHolder
-	plate.lensTotemUnit, plate.lensTotemSince = nil, nil
+	plate.lensTotemUnit, plate.lensTotemSince, plate.lensTotemKind = nil, nil, nil
 	if h and h.totem then
 		h.totem:Hide()
 		SetAuras(h.totem, nil)
@@ -336,8 +355,11 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLC
 	"UNIT_SPELLCAST_CHANNEL_STOP" }) do
 	events:RegisterEvent(e)
 end
+-- Only plates that show a totem: every player's casts fire these too, and redoing a whole
+-- plate for each one was a lot of wasted work in a big fight.
 events:SetScript("OnEvent", function(_, _, unit)
-	if type(unit) == "string" and unit:find("^nameplate") then ns.RefreshUnit(unit) end
+	local plate = type(unit) == "string" and ns.plates[unit]
+	if plate and plate.lensTotemUnit then ns.RefreshUnit(unit) end
 end)
 
 ns.RegisterModule(Totems)

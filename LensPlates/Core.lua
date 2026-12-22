@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.95"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.96"
 
 local issecret = issecretvalue or function() return false end
 
@@ -104,21 +104,8 @@ function ns.TestShowsArenaNumbers()
 	return ns.previewTab == "arena"
 end
 
--- Arena icons (arena.icon*): in an arena, and in test mode while the Arena page is open, the
--- icon slot reads these instead of the Icons page. Everything not listed falls through.
-local ARENA_ICON_KEYS = { friendly = "iconFriendly", friendlyKind = "iconFriendlyKind", enemy = "iconEnemy",
-	enemyKind = "iconEnemyKind", roleShow = "iconRoleShow", size = "iconSize", x = "iconX", y = "iconY" }
-local arenaIconView = setmetatable({}, { __index = function(_, k)
-	if k == "enabled" then return true end
-	if k == "where" then return "always" end
-	local a, key = ns.db.arena, ARENA_ICON_KEYS[k]
-	if key and a[key] ~= nil then return a[key] end
-	return ns.db.icons[k]
-end })
--- preview: the settings page's own sample plates, drawn for the Arena page.
-function ns.IconDB(preview)
-	local a = ns.db and ns.db.arena
-	-- 0.3.91: arenas use the Icons page like everywhere else ("Own icons in arena" removed).
+-- The icon slot's settings. Arenas use the Icons page like everywhere else (0.3.91).
+function ns.IconDB()
 	return ns.db.icons
 end
 
@@ -156,11 +143,10 @@ ns.defaults = {
 		roleShow = "all", roleStyle = "ring",
 	},
 	cast = {
-		enabled = true, enemy = true, friendly = true, height = 0, width = 0, friendlyHeight = 0, friendlyWidth = 0, texture = "blizzard",
+		enabled = true, enemy = true, friendly = true, height = 0, width = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
-		timer = true, timerSize = 10, highlightImportant = true, highlightOnMe = true, spark = "pip",
+		timer = true, highlightImportant = true, highlightOnMe = true, spark = "pip",
 		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", font = "names", outline = "OUTLINE",
-		colors = true,
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 		channel = { r = 0.2, g = 0.75, b = 0.25 },
@@ -170,8 +156,8 @@ ns.defaults = {
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
-		arrows = true, arrowPlace = "sides", arrowSize = 16, arrowX = 0, arrowY = 0, arrowColor = { r = 1, g = 1, b = 1 },
-		lift = 10, liftTime = 400,
+		arrows = true, arrowPlace = "sides", arrowSize = 16, arrowColor = { r = 1, g = 1, b = 1 },
+		lift = 10,
 	},
 	focus = {
 		enabled = true, border = true, borderColor = { r = 0.75, g = 0.35, b = 1 },
@@ -181,17 +167,13 @@ ns.defaults = {
 		enabled = true, side = "right", color = { r = 1, g = 1, b = 1 }, alpha = 60,
 	},
 	healer = {
-		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 }, glowPulse = true,
+		enabled = true, where = "pvp", friendly = true, enemy = true, size = 0, glow = false, glowColor = { r = 0.3, g = 1, b = 0.45 },
 	},
 	arena = {
 		enabled = true, mode = "replace", size = 18, x = 0, y = 0, colorByClass = false,
 		-- Your team's plates often have no health bar (names only), so their numbers have
 		-- their own position.
-		allies = true, allyMode = "prefix", allyX = 0, allyY = 0,
-		-- Icons of their own in arena (off: the Icons page applies everywhere). Shape, border,
-		-- role style and healer crosses stay on the Icons page.
-		iconsOwn = false, iconFriendly = true, iconFriendlyKind = "spec", iconEnemy = true,
-		iconEnemyKind = "spec", iconRoleShow = "all", iconSize = 26, iconX = 0, iconY = 4,
+		allies = true, allyMode = "prefix",
 	},
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
@@ -199,7 +181,7 @@ ns.defaults = {
 	totems = {
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
 		important = true, otherBuffs = true, manageCVars = true, timer = true,
-		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 }, glowPulse = false,
+		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 },
 	},
 	style = {
 		enabled = true, texture = "blizzard", font = "blizzard", matchBGLens = false, raise = 0, nameSize = 14, outline = "OUTLINE", shadow = false,
@@ -213,7 +195,7 @@ ns.defaults = {
 		border = false, borderSize = 1, borderColor = { r = 0, g = 0, b = 0 },
 		friendlyClassNames = true, alwaysShow = true, fullAlpha = true,
 		stackEnemies = true, stackFriends = false, overlapV = 0, stackBy = "name",
-		barShade = 0, brighten = 0, solidBack = true, contrast = "solid",
+		contrast = "solid",
 	},
 	friends = {
 		-- Friendly players as big class-coloured names, no health bar (the look BBP gave).
@@ -268,12 +250,23 @@ local function Activate(name)
 	ns.db = ns.state.profiles[name]
 end
 
+-- The settings waiting for a /reload, as one string, to tell when a change added to them.
+function ns.PendingKey()
+	local keys = {}
+	for key, value in pairs(ns.pendingCVars or {}) do keys[#keys + 1] = key .. "=" .. tostring(value) end
+	table.sort(keys)
+	return table.concat(keys, ",")
+end
+
 function Profiles.Use(name)
 	if not name or name == "" then return end
+	local waiting = ns.PendingKey()
 	Activate(name)
 	ns.UpdateCVars()
 	ns.RefreshAll()
 	if ns.Options and ns.Options.OnProfileChanged then ns.Options.OnProfileChanged() end
+	-- The new profile differs in something the game only picks up after a reload.
+	if ns.Options and ns.Options.OfferReloadIfWaiting then ns.Options.OfferReloadIfWaiting(waiting) end
 end
 
 local function Copy(value)
@@ -302,14 +295,14 @@ ns.PRESETS = {
 		["totems.size"] = 34, ["style.enemyClassBars"] = true, ["style.healthText"] = "percent", ["style.healthTextPos"] = "left",
 		["style.healthTextSize"] = 12, ["style.border"] = true, ["style.borderSize"] = 2, ["style.texture"] = "lenssoft", ["style.font"] = "lens",
 		["style.nameSize"] = 15, ["target.height"] = 18, ["target.arrows"] = true, ["focus.arrows"] = true,
-		["cast.timer"] = true, ["cast.textSize"] = 11, ["cast.colors"] = true, ["absorb.enabled"] = true,
+		["cast.timer"] = true, ["cast.textSize"] = 11, ["absorb.enabled"] = true,
 		["style.nameAbove"] = true, ["style.nameAlign"] = "CENTER", ["style.hideEnemyRealm"] = true, ["style.hideAllyRealm"] = true,
 	} },
 	{ key = "blitz", name = "Blitz", text = "Built for Blitz and battlegrounds: class-coloured enemy bars, your team as class-coloured names, Roboto Condensed names with a shadow, class icons on both teams, big healer crosses, bigger flag and orb icons, your target enlarged with light blue arrows, and NPC names, friendly NPCs and ghosts hidden.", set = {
 		["arena.enabled"] = false, ["carriers.size"] = 39, ["cast.height"] = 18, ["cast.showIcon"] = false,
 		["cast.textAlign"] = "LEFT", ["cast.textSize"] = 14, ["cast.texture"] = "lenssoft", ["cast.timer"] = false,
 		["friends.nameSize"] = 16, ["healer.glowColor"] = { r = 0.627, g = 0.933, b = 1 },
-		["healer.glowPulse"] = false, ["healer.size"] = 49, ["healer.where"] = "always", ["icons.border"] = false,
+		["healer.size"] = 49, ["healer.where"] = "always", ["icons.border"] = false,
 		["icons.borderColor"] = { r = 1, g = 0.737, b = 0.388 }, ["icons.borderSize"] = 3,
 		["icons.roleShow"] = "healers", ["icons.size"] = 43, ["icons.where"] = "always", ["icons.y"] = 7,
 		["style.contrast"] = "brighter", ["style.border"] = true, ["style.enemyClassBars"] = true,
@@ -318,7 +311,7 @@ ns.PRESETS = {
 		["style.hideFriendlyNpcs"] = true, ["style.hideGhosts"] = true, ["style.hideNpcNames"] = true,
 		["style.nameSize"] = 16, ["style.shadow"] = true, ["style.stackBy"] = "bar", ["style.stackFriends"] = true,
 		["style.targetScale"] = 120, ["target.arrowColor"] = { r = 0.816, g = 0.882, b = 1 },
-		["target.arrowSize"] = 19, ["target.arrowY"] = 5, ["target.borderSize"] = 1, ["target.height"] = 14,
+		["target.arrowSize"] = 19, ["target.borderSize"] = 1, ["target.height"] = 14,
 	} },
 }
 -- What new installs start on. Not a button: it is the "Default" profile everyone begins with.
@@ -334,12 +327,14 @@ ns.DEFAULT_PRESETS = {
 		["cast.noKick"] = { r = 0.6, g = 0.35, b = 0.9 }, ["cast.textAlign"] = "LEFT", ["cast.textSize"] = 16,
 		["cast.texture"] = "lensedge", ["cast.uninterruptible"] = { r = 0.439, g = 0.439, b = 0.439 },
 		["friends.nameSize"] = 18, ["healer.where"] = "always",
-		["icons.border"] = false, ["icons.enemy"] = false, ["icons.enemyKind"] = "role", ["icons.friendly"] = false,
-		["icons.friendlyKind"] = "role", ["icons.size"] = 64, ["icons.where"] = "always", ["icons.x"] = 1, ["icons.y"] = 9,
+		-- Class icons are on for new users (decided 2026-11-30), at the standard size and in PvP
+		-- only. The Dave profile had them off; its big size was only ever seen on healer crosses,
+		-- which keep it through healer.size.
+		["healer.size"] = 64, ["icons.border"] = false, ["icons.x"] = 1, ["icons.y"] = 9,
 		["style.border"] = true, ["style.enemyClassBars"] = true, ["style.enemyHeight"] = 10, ["style.font"] = "tektur",
 		["style.friendlyClassBars"] = true, ["style.matchBGLens"] = true, ["style.nameSize"] = 13, ["style.nameY"] = 8,
 		["style.plateWidth"] = 185, ["style.shadow"] = true, ["style.texture"] = "lensedge",
-		["target.arrowPlace"] = "center", ["target.arrowSize"] = 19, ["target.arrowY"] = 5, ["target.height"] = 15,
+		["target.arrowPlace"] = "center", ["target.arrowSize"] = 19, ["target.height"] = 15,
 		["totems.size"] = 43, ["totems.y"] = 17,
 	} },
 }
@@ -569,7 +564,11 @@ function Profiles.Import(text, name)
 	name = (name and name ~= "") and name or "Imported"
 	local base, n = name, 2
 	while ns.state.profiles[name] do name = base .. " " .. n n = n + 1 end
-	ns.state.profiles[name] = Filter(data, ns.defaults)
+	local profile = Filter(data, ns.defaults)
+	Merge(profile, ns.defaults)
+	-- Sizes into their sliders' ranges and choices onto their lists (Options.Sanitize).
+	if ns.Options and ns.Options.Sanitize then ns.Options.Sanitize(profile) end
+	ns.state.profiles[name] = profile
 	Profiles.Use(name)
 	return true, name
 end
@@ -654,7 +653,10 @@ function ns.SetCVarBit(name, index, value)
 end
 
 function ns.ApplyCVars()
-	if InCombatLockdown() or not ns.db then return end
+	if not ns.db then return end
+	-- In combat the change waits; it is made when combat ends (ns.cvarsWaiting).
+	if InCombatLockdown() then ns.cvarsWaiting = true return end
+	ns.cvarsWaiting = nil
 	local db = ns.state
 	db.savedCVars = db.savedCVars or {}
 	local wanted = {}
@@ -751,6 +753,8 @@ function ns.UnitInfo(unit)
 	end
 	info.isMinion = readable(call(UnitIsMinion, unit), "boolean") == true
 	info.isOthersPet = readable(call(UnitIsOtherPlayersPet, unit), "boolean") == true
+	-- false only when the game says so: a creature's own minion (a boss's add), never a totem.
+	info.playerControlled = readable(call(rawget(_G, "UnitPlayerControlled"), unit), "boolean")
 	-- Dead and released players: ghosts are invisible to the living but keep their plate.
 	info.isGhost = readable(call(UnitIsDeadOrGhost, unit), "boolean") == true
 	if info.isPlayer then
@@ -847,9 +851,14 @@ function ns.LogError(where, err)
 	local db = ns.state
 	if not db then return end
 	db.errors = db.errors or {}
-	-- The same error again (any time) is not stored twice.
-	for _, seen in ipairs(db.errors) do
-		if seen == err or seen:gsub("^%[[^%]]*%] ", "", 1) == err then return end
+	-- The same error again is not stored twice: the entry moves to the top with the version and
+	-- time it was last seen, so the list shows whether an old error still happens.
+	for i, seen in ipairs(db.errors) do
+		if seen == err or seen:gsub("^%[[^%]]*%] ", "", 1) == err then
+			if i == 1 and seen == entry then return end
+			table.remove(db.errors, i)
+			break
+		end
 	end
 	table.insert(db.errors, 1, entry)
 	db.errors[11] = nil
@@ -931,6 +940,7 @@ end
 -- reads as friendly. So the plate is checked again 0.2 s and 1 s later (BBP does the same at
 -- 0.2 s). One pair of checks per unit at a time; a newer change restarts them.
 local recheckToken = {}
+function ns.RecheckWaiting(unit) return recheckToken[unit] ~= nil end
 function ns.RecheckReaction(unit)
 	local token = (recheckToken[unit] or 0) + 1
 	recheckToken[unit] = token
@@ -973,8 +983,8 @@ function ns.UpdateCVars()
 	ns.ApplyCVars()
 end
 
-function ns.RefreshUnit(unit)
-	if ns.plates[unit] then ApplyPlate(unit) end
+function ns.RefreshUnit(unit, onlyIfChanged)
+	if ns.plates[unit] then ApplyPlate(unit, onlyIfChanged) end
 end
 
 function ns.RefreshAll(onlyIfChanged)
@@ -996,11 +1006,9 @@ local function StartTicker()
 	-- so PvP refreshes twice a second.
 	-- Only plates whose class, role, arena number or carrier changed are redone each tick (40-player
 	-- battlegrounds have a lot of plates); every 2 seconds all of them are, as before.
-	local ticks = 0
 	ticker = C_Timer.NewTicker(0.5, function()
 		local where = ns.context
 		if ns.testMode or where == "arena" or where == "bg" or where == "blitz" then
-			ticks = ticks + 1
 			-- Only plates whose signature changed. (Up to 0.3.89 every plate was fully restyled
 			-- every 2 seconds as a safety net; Blizzard resets are caught by hooks instead.)
 			ns.RefreshAll(true)
@@ -1044,6 +1052,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			if name then
 				LensPlatesDB.profiles = { [name] = profile }
 				LensPlatesDB.defaultProfile = name
+			end
+			-- Nothing here is older than this version, so the upgrade steps below have nothing
+			-- to move. (Left to run, 0.3.65's step changed the Default preset's target arrow.)
+			for _, flag in ipairs({ "migrated318", "migrated023", "migrated030", "migrated037", "migrated038",
+				"migrated0391", "migrated0383", "migrated034", "migrated363", "migrated367", "migrated365", "migrated375" }) do
+				LensPlatesDB[flag] = true
 			end
 		end
 		-- 0.3.18: the Battlegrounds preset became Blitz; Clean is no longer a preset but stays
@@ -1249,7 +1263,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			for _, profile in pairs(LensPlatesDB.profiles) do
 				local t = type(profile) == "table" and profile.target
 				-- Offsets were tuned for the single middle arrow, so they start fresh.
-				if type(t) == "table" and t.arrowPlace == "center" then t.arrowPlace, t.arrowX, t.arrowY = "sides", 0, 0 end
+				if type(t) == "table" and t.arrowPlace == "center" then t.arrowPlace = "sides" end
 			end
 			LensPlatesDB.migrated365 = true
 		end
@@ -1288,8 +1302,16 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		-- A plate's unit turning friend or foe (mind control on or off, duels, PvP flag).
 		if type(arg1) == "string" and arg1:find("^nameplate") then
 			if ns.plates[arg1] then
-				ns.RefreshUnit(arg1)
-				ns.RecheckReaction(arg1)
+				if event == "UNIT_FACTION" then
+					ns.RefreshUnit(arg1)
+					ns.RecheckReaction(arg1)
+				else
+					-- Flags change all the time in a fight (combat, stealth, PvP): the plate is
+					-- only redone when something on it changed, and one pair of later checks
+					-- runs at a time.
+					ns.RefreshUnit(arg1, true)
+					if not ns.RecheckWaiting(arg1) then ns.RecheckReaction(arg1) end
+				end
 			end
 		elseif arg1 == "player" and event == "UNIT_FACTION" then
 			-- Your own side changed (PvP flag, faction): every plate is checked.
@@ -1313,11 +1335,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		ns.UpdateCVars()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if ns.Options and ns.Options.OpenPending then ns.Options.OpenPending() end
-		ns.UpdateCVars()
+		-- Only when a change was waiting for combat to end. Done after every fight, this put
+		-- plates back on that the player had just hidden with the game's own keys (V, Shift+V).
+		if ns.cvarsWaiting then ns.UpdateCVars() end
 		if ns.Style and ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	else
 		-- Scoreboard, arena opponents, group roles, target and focus: redo only the plates
 		-- these changed (their signature), not every plate on screen.
+		if event == "UPDATE_BATTLEFIELD_SCORE" then ns.Data.scoreDirty = true end
 		ns.RefreshAll(true)
 	end
 end)
