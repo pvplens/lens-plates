@@ -796,12 +796,12 @@ local function SampleTick(sample, elapsed)
 end
 
 local function DrawSample(plate, bar, on)
-	local sample = plate.lensCastSample
+	local uf = plate.UnitFrame
+	local sample = uf.lensCastSample
 	if not on then
 		if sample then sample:Hide() end
 		return
 	end
-	local uf = plate.UnitFrame
 	local anchor = uf.HealthBarsContainer or ns.HealthBar(plate)
 	if not anchor then return end
 	local s = ns.db.cast
@@ -823,7 +823,7 @@ local function DrawSample(plate, bar, on)
 		sample.spark:SetAtlas("ui-castingbar-pip")
 		sample.glow:SetPoint("CENTER", sample.spark, "CENTER", 0, 0)
 		sample:SetScript("OnUpdate", SampleTick)
-		plate.lensCastSample = sample
+		uf.lensCastSample = sample
 	end
 	sample.realBar = bar
 	sample:SetFrameLevel((anchor:GetFrameLevel() or 0) + 3)
@@ -913,7 +913,7 @@ function Cast.Apply(plate, unit, info)
 	-- Shown on this side?
 	local show = (info.isEnemy and s.enemy) or (not info.isEnemy and s.friendly) or ns.testMode
 	uf.CastBarsContainer:SetAlpha(show and 1 or 0)
-	plate.lensCastHidden = not show or nil
+	uf.lensCastHidden = not show or nil
 
 	local height, width = s.height, s.width
 	local ok, err = pcall(KeepHeight, bar, height)
@@ -980,12 +980,12 @@ function Cast.Clear(plate)
 	local uf = plate.UnitFrame
 	local bar = CastBar(plate)
 	if not (bar and uf) then return end
-	if plate.lensCastHidden then
+	if uf.lensCastHidden then
 		uf.CastBarsContainer:SetAlpha(1)
-		plate.lensCastHidden = nil
+		uf.lensCastHidden = nil
 	end
 	bar.lensOn = nil
-	if plate.lensCastSample then plate.lensCastSample:Hide() end
+	if uf.lensCastSample then uf.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.lensWidth then pcall(KeepWidth, bar, 0) end
 	pcall(ShowPieces, bar, nil)

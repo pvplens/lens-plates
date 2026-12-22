@@ -450,14 +450,14 @@ local function SetBarHidden(plate, hide)
 	local frame = hide and BarFrame(uf)
 	if frame and Contains(frame, uf.name) then frame = uf.healthBar end
 	if frame and Contains(frame, uf.name) then frame = nil end
-	local previous = plate.lensBarHidden
+	local previous = uf.lensBarHidden
 	if previous and previous ~= frame then
 		previous:SetAlpha(1)
-		plate.lensBarHidden = nil
+		uf.lensBarHidden = nil
 	end
 	if frame then
 		frame:SetAlpha(0)
-		plate.lensBarHidden = frame
+		uf.lensBarHidden = frame
 	end
 end
 
@@ -567,7 +567,7 @@ function Style.Diagnose()
 	if not name then return end
 	local s = ns.db.style
 	P("style on " .. tostring(s.enabled) .. ", name above " .. tostring(s.nameAbove) .. ", align " .. tostring(s.nameAlign))
-	P("show only name: " .. tostring(ns.Call(uf.IsShowOnlyName, uf)) .. ", bar hidden by us: " .. tostring(plate.lensBarHidden ~= nil))
+	P("show only name: " .. tostring(ns.Call(uf.IsShowOnlyName, uf)) .. ", bar hidden by us: " .. tostring(uf.lensBarHidden ~= nil))
 	P("placement set: " .. tostring(name.lensPlace ~= nil) .. ", hooked: " .. tostring(name.lensPlaceHooked == true))
 	-- Never read the name's anchors: Midnight forbids measuring nameplate regions
 	-- (GetPoint errors with "Can't measure restricted regions").
@@ -692,10 +692,10 @@ function SetStackBounds(plate, mode)
 	if mode == "bar" then
 		if pcall(plate.SetStackingBoundsFrame, plate, hbc) then plate.lensStackMode = mode end
 	elseif mode == "name" then
-		local zone = plate.lensStackZone
+		local zone = uf.lensStackZone
 		if not zone then
 			zone = CreateFrame("Frame", nil, uf)
-			plate.lensStackZone = zone
+			uf.lensStackZone = zone
 		end
 		local s = ns.db.style
 		local above = (s.nameAbove and (s.nameY or 0) or 0) + math.max(s.nameSize or 14, 8) + 4
@@ -784,7 +784,7 @@ function Style.Apply(plate, unit, info)
 
 	if name then
 		-- Ally name size: allies drawn as names, and allies whose bar is hidden.
-		local friendSize = (asName or (ally and plate.lensBarHidden)) and f.nameSize
+		local friendSize = (asName or (ally and uf.lensBarHidden)) and f.nameSize
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(Style.FontKey())
@@ -812,12 +812,13 @@ function Style.Apply(plate, unit, info)
 		-- changes); place the name again each time it does.
 		if uf.UpdateShowOnlyName and not uf.lensOnlyNameHooked then
 			uf.lensOnlyNameHooked = true
-			hooksecurefunc(uf, "UpdateShowOnlyName", function()
-				if plate.lensUnit then ns.RefreshUnit(plate.lensUnit) end
+			hooksecurefunc(uf, "UpdateShowOnlyName", function(self)
+				local unit = self.lensPlate and self.lensPlate.lensUnit
+				if unit then ns.RefreshUnit(unit) end
 			end)
 		end
 		local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
-		local barShown = bar and not plate.lensBarHidden and not onlyName
+		local barShown = bar and not uf.lensBarHidden and not onlyName
 		-- Player names are never cut short. Blizzard pins a name between two points (the plate's
 		-- edges, or the health text), which cuts long or large names with "..."; player names get
 		-- a single anchor in the same place instead, so the whole name always shows.
@@ -1027,4 +1028,4 @@ function Style.ApplyStacking()
 	end
 end
 
-ns.RegisterModule(Style)
+ns.RegisterModule(Style, true)

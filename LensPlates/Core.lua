@@ -7,7 +7,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.96"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.97"
 
 local issecret = issecretvalue or function() return false end
 
@@ -693,8 +693,12 @@ end
 ns.modules = {}
 ns.plates = {} -- unit token -> plate
 
-function ns.RegisterModule(module)
-	ns.modules[#ns.modules + 1] = module
+-- first: runs before the others. Style does, because it hides and shows the health bar and moves
+-- the name, and borders, icons and arena numbers are placed by what it did. (Run last, an enemy
+-- on a frame an ally had just used was still read as having no bar, so it got no border, and
+-- nothing redid it until something else about it changed.)
+function ns.RegisterModule(module, first)
+	table.insert(ns.modules, first and 1 or #ns.modules + 1, module)
 end
 
 function ns.GetPlate(unit)
@@ -703,6 +707,17 @@ function ns.GetPlate(unit)
 	if not plate or not plate.UnitFrame then return end
 	if plate.IsForbidden and plate:IsForbidden() then return end
 	return plate
+end
+
+-- Blizzard's unit frames are pooled: a plate gives its UnitFrame back when its unit leaves and
+-- takes whichever is free for the next one, so the same plate shows through different unit
+-- frames during a match. Everything we draw or change on a unit frame is therefore remembered
+-- on that frame, never on the plate. (Up to 0.3.96 it was kept on the plate: icons and borders
+-- stayed behind on a frame that was no longer shown, and a health bar hidden for an ally stayed
+-- hidden when its frame went to an enemy.)
+-- While a plate is being cleared Blizzard has already taken its frame; this still finds it.
+function ns.UnitFrame(plate)
+	return plate.UnitFrame or plate.lensUF
 end
 
 -- What our widgets hang from. Blizzard draws the plate through its UnitFrame (the base plate
@@ -882,14 +897,15 @@ local function ApplyPlate(unit, onlyIfChanged)
 	if not plate then return end
 	ns.plates[unit] = plate
 	plate.lensUnit = unit
+	local uf = plate.UnitFrame
+	plate.lensUF, uf.lensPlate = uf, plate
 	-- Mind control, duels and other reaction changes: Blizzard redoes the plate from
 	-- UNIT_FACTION (OnUnitFactionChanged). Redo ours right after it, and again a moment later
 	-- (see ns.RecheckReaction), or a plate styled while the unit was friendly stays friendly.
-	local uf = plate.UnitFrame
 	if uf.OnUnitFactionChanged and not uf.lensFactionHooked then
 		uf.lensFactionHooked = true
-		hooksecurefunc(uf, "OnUnitFactionChanged", function()
-			local u = plate.lensUnit
+		hooksecurefunc(uf, "OnUnitFactionChanged", function(self)
+			local u = self.lensPlate and self.lensPlate.lensUnit
 			if u then
 				ns.RefreshUnit(u)
 				ns.RecheckReaction(u)
@@ -927,8 +943,8 @@ local function ApplyPlate(unit, onlyIfChanged)
 	info.sigTarget = readable(call(UnitIsUnit, unit, "target"), "boolean") == true
 	info.sigFocus = readable(call(UnitIsUnit, unit, "focus"), "boolean") == true
 	local sig = Signature(info)
-	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
-	plate.lensSig, plate.lensSigUnit = sig, unit
+	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit and plate.lensSigUF == uf then return end
+	plate.lensSig, plate.lensSigUnit, plate.lensSigUF = sig, unit, uf
 	for _, module in ipairs(ns.modules) do
 		local ok, err = pcall(module.Apply, plate, unit, info)
 		if not ok then ns.LogError(module.name, err) end
@@ -973,6 +989,9 @@ local function ClearPlate(unit)
 	for _, module in ipairs(ns.modules) do
 		if module.Clear then pcall(module.Clear, plate) end
 	end
+	local uf = plate.lensUF
+	if uf and uf.lensPlate == plate then uf.lensPlate = nil end
+	plate.lensUF = nil
 end
 
 -- Each module may have an UpdateCVars() that calls ns.WantCVars for the current context.

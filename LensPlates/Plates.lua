@@ -107,13 +107,13 @@ function Icons.ShowGlow(glow, anchor, size, on)
 end
 
 local function Holder(plate)
-	local h = plate.lensHolder
+	local parent = ns.UnitFrame(plate) or plate
+	local h = parent.lensHolder
 	if h then return h end
-	local parent = plate.UnitFrame or plate
 	h = CreateFrame("Frame", nil, parent)
 	h:SetAllPoints(parent)
 	h:SetFrameLevel((parent:GetFrameLevel() or 0) + 20)
-	plate.lensHolder = h
+	parent.lensHolder = h
 
 	local icon = CreateFrame("Frame", nil, h)
 	icon.glow = Icons.MakeGlow(icon)
@@ -436,11 +436,12 @@ function Icons.Apply(plate, unit, info)
 end
 
 function Icons.Clear(plate)
-	local h = plate.lensHolder
+	local uf = ns.UnitFrame(plate)
+	local h = uf and uf.lensHolder
 	if not h then return end
 	h.icon:Hide()
 	h.number:Hide()
-	if h.hidName and plate.UnitFrame and plate.UnitFrame.name then plate.UnitFrame.name:SetAlpha(1) end
+	if h.hidName and uf.name then uf.name:SetAlpha(1) end
 	h.hidName = nil
 end
 

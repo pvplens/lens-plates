@@ -15,7 +15,7 @@ local function Parts(plate)
 	local uf = plate.UnitFrame
 	local container = uf and uf.HealthBarsContainer
 	if not container then return end
-	local p = plate.lensTarget
+	local p = uf.lensTarget
 	if p then return p, container end
 	p = CreateFrame("Frame", nil, container)
 	p:SetAllPoints(container)
@@ -29,7 +29,7 @@ local function Parts(plate)
 	p.top = p:CreateTexture(nil, "OVERLAY")
 	p.top:SetTexture(ARROW)
 	p.top:SetRotation(-math.pi / 2) -- points down, at the bar
-	plate.lensTarget = p
+	uf.lensTarget = p
 	return p, container
 end
 
@@ -221,7 +221,7 @@ function Target.Apply(plate, unit, info)
 	local bar = ns.HealthBar(plate)
 	-- Nothing on plates without a visible bar (name-only allies, hidden bars).
 	-- A shown state the game hides counts as showing (never tested as it is).
-	local barShown = bar and readable(call(bar.IsShown, bar), "boolean") ~= false and not plate.lensBarHidden
+	local barShown = bar and readable(call(bar.IsShown, bar), "boolean") ~= false and not plate.UnitFrame.lensBarHidden
 	if not barShown then
 		p:Hide()
 		return
@@ -264,7 +264,8 @@ function Target.Clear(plate)
 	lifting[plate] = nil
 	plate.lensLiftUnit = nil
 	if plate.UnitFrame and (plate.lensLiftY or 0) ~= 0 and plate.lensLiftUF == plate.UnitFrame then PlaceAt(plate, plate.UnitFrame, 0) end
-	local p = plate.lensTarget
+	local shown = ns.UnitFrame(plate)
+	local p = shown and shown.lensTarget
 	if p then p:Hide() end
 	local bar = ns.HealthBar(plate)
 	if bar and bar.selectedBorder then bar.selectedBorder:SetAlpha(1) end

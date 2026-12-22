@@ -236,19 +236,17 @@ end
 local function TintBar(plate, color)
 	local bar = BarTexture(plate)
 	if not bar then return end
-	plate.lensTotemColor = color
+	bar.lensTotemColor = color
 	if not bar.lensHooked then
 		bar.lensHooked = true
 		hooksecurefunc(bar, "SetStatusBarColor", function(self)
-			local p = self.lensPlate
-			local c = p and p.lensTotemColor
+			local c = self.lensTotemColor
 			if c then
 				local tex = self:GetStatusBarTexture()
 				if tex then tex:SetVertexColor(c[1], c[2], c[3]) end
 			end
 		end)
 	end
-	bar.lensPlate = plate
 	if color then
 		local tex = bar:GetStatusBarTexture()
 		if tex then tex:SetVertexColor(color[1], color[2], color[3]) end
@@ -318,18 +316,20 @@ function Totems.Apply(plate, unit, info)
 end
 
 function Totems.Clear(plate)
-	local h = plate.lensHolder
+	local uf = ns.UnitFrame(plate)
+	local h = uf and uf.lensHolder
 	plate.lensTotemUnit, plate.lensTotemSince, plate.lensTotemKind = nil, nil, nil
 	if h and h.totem then
 		h.totem:Hide()
 		SetAuras(h.totem, nil)
 		SetSampleBuff(h.totem, nil)
 	end
-	if plate.lensTotemColor then
-		plate.lensTotemColor = nil
-		-- Let Blizzard repaint its own colour.
-		local uf = plate.UnitFrame
-		if uf and CompactUnitFrame_UpdateHealthColor then pcall(CompactUnitFrame_UpdateHealthColor, uf) end
+	local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+	if bar and bar.lensTotemColor then
+		bar.lensTotemColor = nil
+		-- Let Blizzard repaint its own colour. (A plate whose unit left has no frame to repaint;
+		-- Blizzard colours it for its next unit.)
+		if plate.UnitFrame and CompactUnitFrame_UpdateHealthColor then pcall(CompactUnitFrame_UpdateHealthColor, uf) end
 	end
 end
 
