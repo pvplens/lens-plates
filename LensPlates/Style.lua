@@ -379,10 +379,10 @@ local function RestoreName(uf, fallback)
 	local container = uf.HealthBarsContainer or fallback
 	if not (name and container) then return end
 	local opts = NamePlateSetupOptions
-	local style = opts and opts.unitNameAnchorStyle or INSIDE
+	local style = (opts and ns.Readable(opts.unitNameAnchorStyle, "number")) or INSIDE
 	local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
 	local bar = container.healthBar
-	local text = bar and bar.IsShown and bar:IsShown() and bar.Text
+	local text = bar and ns.Readable(ns.Call(bar.IsShown, bar), "boolean") ~= false and bar.Text
 	name.lensPlacing = true
 	local ok, err = pcall(function()
 	name:ClearAllPoints()
@@ -399,7 +399,7 @@ local function RestoreName(uf, fallback)
 		name:SetPoint("BOTTOMRIGHT", container, "TOPRIGHT", -4, 2)
 		if name.SetJustifyH then name:SetJustifyH("CENTER") end
 	else
-		name:SetPoint("BOTTOM", container, "TOP", 0, (opts and opts.healthBarToNameAboveSpacing) or 2)
+		name:SetPoint("BOTTOM", container, "TOP", 0, (opts and ns.Readable(opts.healthBarToNameAboveSpacing, "number")) or 2)
 		if name.SetJustifyH then name:SetJustifyH("CENTER") end
 	end
 	end)
@@ -592,7 +592,7 @@ HookNameText = function()
 	nameHooked = true
 	hooksecurefunc("CompactUnitFrame_UpdateName", function(frame)
 		if not (frame and (frame.lensShortName or frame.lensStarName) and frame.unit and frame.name) then return end
-		if frame.name.IsShown and not frame.name:IsShown() then return end
+		if ns.Readable(ns.Call(frame.name.IsShown, frame.name), "boolean") == false then return end
 		Style.WriteName(frame)
 	end)
 end
@@ -827,13 +827,13 @@ function Style.Apply(plate, unit, info)
 			place = { bar = container, align = s.nameAlign, y = s.nameY, width = (not info.isPlayer) and s.nameWidth or 0 }
 		elseif info.isPlayer and container then
 			local opts = NamePlateSetupOptions
-			local inside = (opts and opts.unitNameAnchorStyle or 1) == 1
+			local inside = ((opts and ns.Readable(opts.unitNameAnchorStyle, "number")) or 1) == 1
 			if inside and barShown then
 				place = { bar = container, align = "LEFT", y = 0, point = { "LEFT", "LEFT", 4 } }
 			elseif inside then
 				place = { bar = container, align = "CENTER", y = 0, point = { "CENTER", "CENTER" } }
 			else
-				place = { bar = container, align = "CENTER", y = (opts and opts.healthBarToNameAboveSpacing) or 2 }
+				place = { bar = container, align = "CENTER", y = (opts and ns.Readable(opts.healthBarToNameAboveSpacing, "number")) or 2 }
 			end
 		end
 		ok, err = pcall(SetNamePlace, uf, place)
@@ -856,7 +856,7 @@ function Style.Apply(plate, unit, info)
 			uf.lensShortName = shortName or nil
 			uf.lensStarName = starName or nil
 			HookNameText()
-			if name:IsShown() then Style.WriteName(uf, unit) end
+			if ns.Readable(ns.Call(name.IsShown, name), "boolean") ~= false then Style.WriteName(uf, unit) end
 		elseif uf.lensShortName or uf.lensStarName then
 			uf.lensShortName, uf.lensStarName = nil, nil
 			ns.Call(CompactUnitFrame_UpdateName, uf)

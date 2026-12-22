@@ -53,18 +53,6 @@ ns.db.arena.enabled = false; ns.db.healer.enabled = false; ns.RefreshAll()
 check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
 check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
 ns.db.arena.enabled = true; ns.db.healer.enabled = true
--- Arena icons of their own: size and kind come from the Arena page, only in an arena.
-ns.db.healer.enabled = false
-ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 40; ns.RefreshAll()
-check(p1.lensHolder.icon.lensSize == 40, "own arena icons: arena icon size in arena")
-ns.db.arena.iconEnemy = false; ns.RefreshAll()
-check(not p1.lensHolder.icon.shown, "own arena icons: enemy icons off in arena hides them")
-ns.db.icons.where = "bgs"; ns.db.arena.iconEnemy = true; ns.RefreshAll()
-check(p1.lensHolder.icon.shown, "own arena icons show in arena whatever the Icons page's Show in")
-ns.db.arena.iconsOwn = false; ns.RefreshAll()
-check(not p1.lensHolder.icon.shown, "own arena icons off: Icons page rules again")
-ns.db.icons.where = "pvp"; ns.db.healer.enabled = true; ns.RefreshAll()
-
 -- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
 WORLD.instance = "pvp"
 WORLD.scores = {
@@ -86,11 +74,9 @@ check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb ca
 check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
 ns.testMode = true; ns.RefreshAll()
 for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end
-ns.db.arena.iconsOwn = true; ns.db.arena.iconSize = 50; ns.RefreshAll()
-check(PLATES.nameplate2.lensHolder.icon.lensSize ~= 50, "own arena icons don't apply in BGs")
 ns.previewTab = "arena"; ns.RefreshAll()
 for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode on Arena page in a BG: still no numbers (" .. u .. ")") end
-ns.previewTab = nil; ns.db.arena.iconsOwn = false; ns.testMode = false; ns.RefreshAll()
+ns.previewTab = nil; ns.testMode = false; ns.RefreshAll()
 -- Mid-match the scoreboard can come back empty or hidden, and zone/resting events fire
 -- inside the match: a healer once seen keeps the cross.
 do
@@ -255,12 +241,12 @@ do
   bar.Icon = bar:CreateTexture()
   bar.Text = bar:CreateFontString()
   bar.CastTargetNameText = bar:CreateFontString()
-  bar.HookScript = function(self, k, fn) self.hooked = fn end
+  bar.HookScript = function(self, k, fn) self.hooks = self.hooks or {} self.hooks[k] = fn end
   bar.SetHeight = function(self, h) self.height = h end
   local color
   bar.SetStatusBarColor = function(self, r, g, b) color = { r, g, b } end
   bar.UpdateBarFillTexture = function(self) self:SetStatusBarTexture("atlas") self:SetStatusBarColor(1, 1, 1) end
-  ns.db.cast.height = 14; ns.db.cast.texture = "lensflat"; ns.db.cast.colors = true
+  ns.db.cast.height = 14; ns.db.cast.texture = "lensflat"
   ns.db.cast.showIcon = false
   bar:Hide()
   ns.UpdateCVars()
@@ -277,7 +263,7 @@ do
   check(bar.barTexture == "Interface\\AddOns\\LensPlates\\Media\\LensFlat" and color[1] == u.r and color[3] == u.b, "uninterruptible cast gets its colour and texture")
   bar.barType = "channel"; bar:UpdateBarFillTexture()
   check(color[2] == ns.db.cast.channel.g, "channel colour")
-  bar.lensTimer:Show(); bar.hooked(bar)
+  bar.lensTimer:Show(); bar.hooks.OnUpdate(bar)
   check(bar.lensTimer.text == "1.4", "time left shown: " .. tostring(bar.lensTimer.text))
   ns.db.cast.enemy = false; ns.RefreshAll()
   check(uf.CastBarsContainer.alpha == 0, "cast bars off on enemies hides them")
@@ -431,7 +417,9 @@ do
   hb.RightText:SetPoint("CENTER", hb, "CENTER")
   check(hb.RightText.points[1][3] == "LEFT", "Blizzard re-anchoring the health number is undone")
   check(cb.Icon.points[1][1] == "RIGHT" and cb.Icon.points[1][3] == "LEFT", "cast icon outside the bar on the left")
-  check(cb.Text.points[1][1] == "CENTER", "spell name centred on the cast bar")
+  -- Pinned inside both ends of the bar (so a long name can't run past it) and centred between them.
+  check(cb.Text.points[1][1] == "LEFT" and cb.Text.points[2][1] == "RIGHT" and cb.Text.justify == "CENTER",
+    "spell name centred on the cast bar: " .. tostring(cb.Text.justify))
   -- Blizzard's over-absorb glow starts 4 px inside the bar's end and sticks out past it.
   local glow = hb:CreateTexture()
   hb.overAbsorbGlow = glow
@@ -813,6 +801,8 @@ local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
   for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
 end
+check(#ns.Options.controls == 0, "settings pages are not built until they are opened")
+for _, tab in ipairs(ns.Options.TABS) do ns.Options.Page(tab.key) end
 check(#ns.Options.controls == rows and rows > 50, "every option row has a working control (" .. rows .. ")")
 do
   -- A dropdown pick runs its change after Blizzard's menu has closed, never inside it.
@@ -840,7 +830,7 @@ for _, tab in ipairs(ns.Options.TABS) do
   page.OnDefault()
   page:Hide(); page.scripts.OnHide(page)
 end
-ns.db.cast.texture = "lensflat"; ns.db.cast.colors = true
+ns.db.cast.texture = "lensflat"
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("target.borderColor.r", 1)
@@ -1000,22 +990,22 @@ do
   GetPhysicalScreenSize = savedPS
 end
 
--- 0.3.41: cast bar width, and separate ally cast bar size.
+-- 0.3.41: cast bar width. (The separate ally size went in 0.3.91: one size for every cast bar.)
 do
   local c = ns.db.cast
-  check(c.width == 0 and c.friendlyHeight == 0 and c.friendlyWidth == 0, "cast bar size settings exist, off by default")
+  check(c.width == 0 and c.friendlyHeight == nil and c.friendlyWidth == nil, "cast bar width exists, off by default; no ally size left over")
   local plate = PLATES.nameplate1
   local bar = plate.UnitFrame.CastBarsContainer.castBar
   bar.parent = plate.UnitFrame.CastBarsContainer
-  c.width, c.friendlyWidth, c.friendlyHeight = 120, 80, 6
+  c.width = 120
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   local pt = bar.points[1]
   check(pt and pt[1] == "TOPLEFT" and pt[3] == "TOP" and pt[4] == -60, "enemy cast bar centred at its width")
   bar:SetPoint("TOPLEFT", bar.parent, "TOPLEFT", 0, 0) -- Blizzard's layout pass
   check(bar.points[1][4] == -60 and #bar.points == 2, "width survives Blizzard's layout")
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = false })
-  check(bar.points[1][4] == -40 and bar.lensHeight == 6, "ally cast bar uses its own width and height")
-  c.width, c.friendlyWidth, c.friendlyHeight = 0, 0, 0
+  check(bar.points[1][4] == -60, "ally cast bars use the same width")
+  c.width = 0
   LensPlates.Cast.Apply(plate, "nameplate1", { isEnemy = true })
   check(not bar.lensWidth, "width off gives the bar back")
 end
@@ -1203,6 +1193,90 @@ do
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate18")
   UnitIsUnit, GetTime = realIsUnit, realTime
   WORLD.units.nameplate18 = nil
+end
+
+-- 0.3.96 (audit fixes).
+do
+  local ns = LensPlates
+  -- A repeated error moves to the top with a new time, so a list of old errors doesn't hide
+  -- that one of them just happened again.
+  ns.state.errors = {}
+  ns.LogError("A", "first")
+  ns.LogError("B", "second")
+  ns.LogError("A", "first")
+  check(#ns.state.errors == 2 and ns.state.errors[1]:find("A: first", 1, true),
+    "a repeated error is stored once, as the newest")
+  ns.state.errors = {}
+
+  -- An imported profile can't carry values outside what the settings allow.
+  local before = ns.Profiles.Current()
+  local ok, name = ns.Profiles.Import('LensPlates1:{icons={size=99999,shape="nonsense"},target={arrowSize=-50,borderColor={r=7,g="x",b=0.5}}}', "Audit import")
+  check(ok and ns.db.icons.size <= 100 and ns.db.icons.size > 0, "import: a size past its slider is pulled into range (" .. tostring(ns.db.icons.size) .. ")")
+  check(ns.db.icons.shape == ns.defaults.icons.shape, "import: an unknown choice goes back to the default")
+  check(ns.db.target.arrowSize > 0, "import: a negative size is pulled into range")
+  local col = ns.db.target.borderColor
+  check(col.r == 1 and col.g == ns.defaults.target.borderColor.g and col.b == 0.5, "import: colours kept between 0 and 1")
+  ns.Profiles.Use(before)
+  ns.state.profiles[name] = nil
+
+  -- Rows that can't do anything are greyed out.
+  local function Row(path)
+    for _, tab in ipairs(ns.Options.TABS) do
+      for _, row in ipairs(tab.rows) do if row[1] == path then return row end end
+    end
+  end
+  local function Off(path) local row = Row(path) return row and row.disabled and row.disabled() or false end
+  local was = ns.db.cast.enabled
+  ns.db.cast.enabled = false
+  check(Off("cast.height") and Off("cast.texture") and not Off("cast.enabled"), "cast bars off: the page's rows grey out, the switch doesn't")
+  ns.db.cast.enabled = true
+  check(not Off("cast.height"), "cast bars on: rows are live again")
+  ns.db.cast.enabled = was
+  was = ns.db.totems.enabled
+  ns.db.totems.enabled = false
+  check(Off("totems.size"), "totems off: the page's rows grey out")
+  ns.db.totems.enabled = was
+  was = ns.db.style.border
+  ns.db.style.border = false
+  check(Off("style.borderSize") and Off("style.borderColor"), "bar border off: its size and colour grey out")
+  ns.db.style.border = was
+  local te, fe = ns.db.target.enabled, ns.db.focus.enabled
+  ns.db.target.enabled, ns.db.focus.enabled = false, false
+  check(Off("target.arrowSize") and Off("target.borderColor") and Off("focus.arrowColor"), "target and focus off: their rows grey out")
+  ns.db.target.enabled, ns.db.focus.enabled = te, fe
+
+  -- Totem buffs: each option really switches its buffs off (a container's slots are fixed
+  -- when it is made, so each choice of the two options gets its own).
+  local s = ns.db.totems
+  local keep = { s.enabled, s.important, s.otherBuffs, s.where }
+  s.enabled, s.important, s.otherBuffs, s.where = true, true, true, "always"
+  WORLD.units.nameplate19 = { name = "Capacitor Totem", minion = true }
+  local p = C_NamePlate.GetNamePlateForUnit("nameplate19")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate19")
+  local t = p.lensHolder and p.lensHolder.totem
+  if t and t.shown then
+    local function On()
+      local n, slots = 0, 0
+      for _, c in pairs(t.auraSets or {}) do if c and c.shown then n = n + 1 slots = c.slots or 0 end end
+      return n, slots
+    end
+    local n, slots = On()
+    check(n == 1 and slots == 2, "totem buffs: both on, one container with both kinds (" .. n .. "/" .. slots .. ")")
+    s.otherBuffs = false; ns.RefreshAll()
+    n, slots = On()
+    check(n == 1 and slots == 1, "totem buffs: other buffs off leaves only the important ones (" .. n .. "/" .. slots .. ")")
+    s.important = false; ns.RefreshAll()
+    n = On()
+    check(n == 0, "totem buffs: both off, nothing shown")
+    s.important, s.otherBuffs = true, false; ns.RefreshAll()
+    n, slots = On()
+    check(n == 1 and slots == 1, "totem buffs: back on reuses the right container")
+  else
+    check(false, "totem plate for the buff test (" .. tostring(t and t.shown) .. ")")
+  end
+  s.enabled, s.important, s.otherBuffs, s.where = keep[1], keep[2], keep[3], keep[4]
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate19")
+  WORLD.units.nameplate19 = nil
 end
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

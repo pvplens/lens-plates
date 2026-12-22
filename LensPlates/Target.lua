@@ -107,7 +107,6 @@ local function SetArrows(p, size, color, gap, place)
 		p.right:Hide()
 		local h = math.floor(size * 0.6 + 0.5)
 		p.top:ClearAllPoints()
-		local t = ns.db.target
 		p.top:SetPoint("CENTER", p, "CENTER", 0, 0)
 		p.top:SetSize(h, size)
 		p.top:SetVertexColor(color.r, color.g, color.b, 1)
@@ -123,13 +122,10 @@ local function SetArrows(p, size, color, gap, place)
 	local clear = ((s.healthTextSize or 0) > 0 and s.healthTextSize or 10) * 3 + 6
 	local left = (gap or 2) + (text == "left" and clear or 0)
 	local right = (gap or 2) + (text == "right" and clear or 0)
-	-- Offsets: x moves both arrows outward (minus: inward), y moves both up.
-	local t = ns.db.target
-	local ox, oy = 0, 0
 	p.left:ClearAllPoints()
-	p.left:SetPoint("RIGHT", p, "LEFT", -left - ox, oy)
+	p.left:SetPoint("RIGHT", p, "LEFT", -left, 0)
 	p.right:ClearAllPoints()
-	p.right:SetPoint("LEFT", p, "RIGHT", right + ox, oy)
+	p.right:SetPoint("LEFT", p, "RIGHT", right, 0)
 	for _, t in ipairs({ p.left, p.right }) do
 		t:SetSize(size, size)
 		t:SetVertexColor(color.r, color.g, color.b, 1)
@@ -224,7 +220,8 @@ function Target.Apply(plate, unit, info)
 	local s, t, f = ns.db.style, ns.db.target, ns.db.focus
 	local bar = ns.HealthBar(plate)
 	-- Nothing on plates without a visible bar (name-only allies, hidden bars).
-	local barShown = bar and bar:IsShown() and not plate.lensBarHidden
+	-- A shown state the game hides counts as showing (never tested as it is).
+	local barShown = bar and readable(call(bar.IsShown, bar), "boolean") ~= false and not plate.lensBarHidden
 	if not barShown then
 		p:Hide()
 		return
@@ -233,7 +230,7 @@ function Target.Apply(plate, unit, info)
 	-- Wrap the bar's outer edge: the visible bar itself, or in the classic style the frame
 	-- art drawn around it. Border and arrows go outside that, never over the bar.
 	local outer = bar
-	if NamePlateSetupOptions and NamePlateSetupOptions.useClassicHealthBar and bar.bgTexture then outer = bar.bgTexture end
+	if NamePlateSetupOptions and readable(NamePlateSetupOptions.useClassicHealthBar, "boolean") and bar.bgTexture then outer = bar.bgTexture end
 	p:ClearAllPoints()
 	p:SetAllPoints(outer)
 	local isTarget = t.enabled and Target.Is(unit, "target")

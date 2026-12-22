@@ -34,6 +34,11 @@ function Cast.TimerSize()
 	return t > 0 and math.max(8, t - 2) or 10
 end
 
+-- Width kept clear for the time left ("10.5"): about two and a half times the text's height.
+function Cast.TimerRoom()
+	return ns.db.cast.timer and math.floor(Cast.TimerSize() * 2.5 + 0.5) or 0
+end
+
 local function CastBar(plate)
 	local uf = plate.UnitFrame
 	return uf and uf.CastBarsContainer and uf.CastBarsContainer.castBar
@@ -298,7 +303,7 @@ local function KeepHeight(bar, height)
 	if had and not bar.lensHeight then
 		local opts = NamePlateSetupOptions
 		local raw = opts and opts.castBarHeight
-		if raw then
+		if raw ~= nil then
 			pcall(bar.SetHeight, bar, raw)
 			if container then
 				local blizz = BlizzBarHeight()
@@ -420,7 +425,13 @@ local function ShowPiece(region, on)
 	if not region.lensHideHooked then
 		region.lensHideHooked = true
 		hooksecurefunc(region, "Show", HideAgain)
-		hooksecurefunc(region, "SetAlpha", function(self, a) if self.lensHidden and a ~= 0 then self:SetAlpha(0) end end)
+		hooksecurefunc(region, "SetAlpha", function(self, a)
+			if self.lensHidden and not self.lensHiding then
+				self.lensHiding = true
+				self:SetAlpha(0)
+				self.lensHiding = nil
+			end
+		end)
 	end
 	region:SetAlpha(on and 1 or 0)
 end
@@ -441,7 +452,7 @@ local function KeepIconSize(icon, size)
 	-- Back to Blizzard's size (its values go straight in, hidden or not).
 	if had and not icon.lensSize and NamePlateSetupOptions then
 		local w, h = NamePlateSetupOptions.castIconWidth, NamePlateSetupOptions.castIconHeight
-		if w and h then pcall(icon.SetSize, icon, w, h) end
+		if w ~= nil and h ~= nil then pcall(icon.SetSize, icon, w, h) end
 	end
 	if not icon.lensSizeHooked then
 		icon.lensSizeHooked = true
@@ -531,6 +542,9 @@ local function PlaceText(text)
 		-- Both ends are pinned inside the bar, so a long spell name can never run past the
 		-- plate: it is shrunk to fit (FitText), and cut with "..." if it still doesn't.
 		local iconOnBar = icon and not bar.lensIconPlace and not icon.lensHidden
+		-- Room kept for the time left at the right end, so a long name never runs under it.
+		-- A centred name gives up the same room on the left, to stay centred on the bar.
+		local room = bar.lensTimerRoom or 0
 		if align == "LEFT" then
 			-- Icon on the bar and shown: the name starts after it (as Blizzard's does); otherwise
 			-- at the bar's left end.
@@ -540,9 +554,9 @@ local function PlaceText(text)
 				text:SetPoint("LEFT", bar, "LEFT", 3, 0)
 			end
 		else
-			text:SetPoint("LEFT", bar, "LEFT", 3, 0)
+			text:SetPoint("LEFT", bar, "LEFT", 3 + room, 0)
 		end
-		text:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		text:SetPoint("RIGHT", bar, "RIGHT", -3 - room, 0)
 		if text.SetWordWrap then text:SetWordWrap(false) end
 		if text.SetJustifyH then
 			if text.lensJustify == nil and text.GetJustifyH then text.lensJustify = text:GetJustifyH() or false end
@@ -572,10 +586,13 @@ function Cast.FitText(text)
 		local plateWidth = ns.db.style.enabled and (ns.db.style.plateWidth or 0) > 0 and ns.db.style.plateWidth or nil
 		local barWidth = readable(bar:GetWidth(), "number") or bar.lensWidth or plateWidth
 		if not (need and need > 0 and barWidth and barWidth > 0) then return end
-		local room = barWidth - 6
+		local timerRoom = bar.lensTimerRoom or 0
+		local room = barWidth - 6 - timerRoom
 		local icon = bar.Icon
 		if bar.lensTextAlign == "LEFT" and icon and not bar.lensIconPlace and not icon.lensHidden then
 			room = room - (readable(icon:GetWidth(), "number") or 0) - 2
+		elseif bar.lensTextAlign ~= "LEFT" then
+			room = room - timerRoom
 		end
 		if room > 0 and need > room then
 			text:SetTextScale(math.max(MIN_TEXT_SCALE, room / need))
@@ -730,8 +747,12 @@ local function UpdateTimer(bar)
 		if bar.casting or bar.reverseChanneling then left = max - value
 		elseif bar.channeling then left = value end
 	end
-	if left and left > 0 then
-		timer:SetText(string.format("%.1f", left))
+	-- Written only when the number shown changes (tenths of a second), not on every frame.
+	local tenths = (left and left > 0) and math.floor(left * 10 + 0.5) or -1
+	if tenths == timer.lensTenths then return end
+	timer.lensTenths = tenths
+	if tenths >= 0 then
+		timer:SetText(string.format("%.1f", tenths / 10))
 	else
 		timer:SetText("")
 	end
@@ -749,6 +770,7 @@ local function SetTimer(bar, on, size)
 	if on then
 		local face = Cast.FontPath() or STANDARD_TEXT_FONT
 		timer:SetFont(face, size or 10, Cast.Flags())
+		timer.lensTenths = nil
 		timer:Show()
 	else
 		timer:Hide()
@@ -770,7 +792,7 @@ local function SampleTick(sample, elapsed)
 	end
 	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - sample.t)) end
 	local real = sample.realBar
-	sample:SetAlpha((real and real:IsShown()) and 0 or 1)
+	sample:SetAlpha((real and readable(call(real.IsShown, real), "boolean") == true) and 0 or 1)
 end
 
 local function DrawSample(plate, bar, on)
@@ -822,15 +844,7 @@ local function DrawSample(plate, bar, on)
 	-- Run the same fill painter on an independent, non-secret sample.
 	-- Never simulate a cast by changing Blizzard's protected bar state.
 	sample.lensOn, sample.barType = true, "standard"
-	if true then
-		Paint(sample)
-	else
-		-- Native artwork is state-specific; use a neutral fallback rather
-		-- than copying a potentially stale live fill.
-		sample:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-		local c = Cast.DEFAULT_COLORS.interruptible
-		sample:SetStatusBarColor(c.r, c.g, c.b)
-	end
+	Paint(sample)
 	local iconSize = (s.iconSize or 0) > 0 and s.iconSize or bar.lensHeight
 		or (bar.Icon and readable(call(bar.Icon.GetWidth, bar.Icon), "number")) or height
 	if iconSize <= 0 then iconSize = height end
@@ -845,6 +859,7 @@ local function DrawSample(plate, bar, on)
 	sample.lensTextAlign = s.textAlign == "CENTER" and "CENTER" or "LEFT"
 	sample.icon.lensBar, sample.text.lensBar = sample, sample
 	sample.icon.lensHidden = not s.showIcon or nil
+	sample.lensTimerRoom = Cast.TimerRoom()
 	PlaceIcon(sample.icon)
 	PlaceText(sample.text)
 	local function CopyFont(dest, source, fallback)
@@ -879,7 +894,7 @@ local function DrawSample(plate, bar, on)
 	sample.glow:SetSize(28, height * 2.2)
 	sample.glow:SetShown(s.spark == "glow")
 	-- Hide immediately when a live cast is present, not just on the next tick.
-	sample:SetAlpha(bar:IsShown() and 0 or 1)
+	sample:SetAlpha(readable(call(bar.IsShown, bar), "boolean") == true and 0 or 1)
 	sample:Show()
 end
 
@@ -900,8 +915,6 @@ function Cast.Apply(plate, unit, info)
 	uf.CastBarsContainer:SetAlpha(show and 1 or 0)
 	plate.lensCastHidden = not show or nil
 
-	-- Allies can have their own size; 0 follows the enemy setting.
-	local ally = not info.isEnemy
 	local height, width = s.height, s.width
 	local ok, err = pcall(KeepHeight, bar, height)
 	if not ok then ns.LogError("Cast height", err) end
@@ -915,6 +928,7 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTextSize, bar.Text, s.textSize)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, Cast.TimerSize())
+	bar.lensTimerRoom = Cast.TimerRoom()
 	pcall(SetLayout, bar, s.iconPlace, s.textAlign)
 	pcall(SetTargetPlace, bar, s.targetPlace)
 	pcall(SetSpark, bar, s.spark)
@@ -977,6 +991,7 @@ function Cast.Clear(plate)
 	pcall(ShowPieces, bar, nil)
 	if bar.Icon and bar.Icon.lensSize then pcall(KeepIconSize, bar.Icon, 0) end
 	pcall(SetTimer, bar, false)
+	bar.lensTimerRoom = nil
 	pcall(SetLayout, bar, false, nil)
 	pcall(SetTargetPlace, bar, nil)
 	pcall(SetSpark, bar, nil)
