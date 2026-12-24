@@ -654,17 +654,15 @@ do
     "errors are stamped and not repeated")
   ns.state.errors = {}
   -- Korean/Chinese clients keep Blizzard's font instead of our Latin-only ones.
-  local realLocale = GetLocale
-  GetLocale = function() return "koKR" end
-  check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
-  GetLocale = function() return "enUS" end
+  -- The game's language is read once at load (tests/translations.py loads a Chinese client in full).
+  ns.Style.usesNativeFont = true
+  check(ns.Style.FontPath("lens") == nil and ns.Style.FontPath("arialn") == nil, "no Latin-only font on Korean clients")
+  ns.Style.usesNativeFont = false
   check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
-  GetLocale = function() return "enUS" end
   check(ns.Style.FontPath("saira"):find("Tektur") and ns.Style.FontPath("atkinson"):find("IBMPlexSansCondensed")
     and ns.Style.FontPath("friz") == nil, "fonts without Russian letters fall back to their replacements")
   check(ns.Style.FontPath("ptsans"):find("RobotoCondensed") and ns.Style.FontPath("PT Sans Narrow Bold"):find("RobotoCondensed"),
     "old PT Sans settings draw Roboto Condensed")
-  GetLocale = realLocale
 end
 do
   -- Blizzard re-sets its bar atlas on every layout pass; our texture must come back.

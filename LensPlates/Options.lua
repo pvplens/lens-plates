@@ -4,6 +4,7 @@
 -- nothing is listed that the game blocks.
 
 local ADDON, ns = ...
+local L, T = ns.L, ns.T
 
 local Options = {}
 ns.Options = Options
@@ -84,8 +85,11 @@ local function Fonts()
 	local seen = {}
 	local function key(path) return type(path) == "string" and path:lower():gsub("/", "\\"):match("([^\\]+)$") or path end
 	for _, entry in ipairs(ns.Style.FONTS) do
-		-- Korean and Chinese clients can't use our Latin-only fonts (Style.FontPath), so they aren't offered.
-		if not entry[3] or ns.Style.FontPath(entry[1]) then list[#list + 1] = { entry[1], entry[2] } end
+		-- Korean and Chinese clients can't use our Latin-only fonts (Style.FontPath), so they aren't
+		-- offered there, but one a profile already uses stays listed so the setting isn't blank.
+		-- Plates draw Blizzard's font for it, and the saved choice is kept.
+		local inUse = ns.db and (ns.db.style.font == entry[1] or ns.db.cast.font == entry[1])
+		if not entry[3] or ns.Style.FontPath(entry[1]) or (inUse and ns.Style.usesNativeFont) then list[#list + 1] = { entry[1], entry[2] } end
 		if entry[3] then seen[key(entry[3])] = true end
 	end
 	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
@@ -608,7 +612,7 @@ local function Dependent(control, row, label)
 end
 
 local function Checkbox(parent, row, y)
-	local path, label, tip = row[1], row[2], row[3]
+	local path, label, tip = row[1], T(row[2]), T(row[3])
 	local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	cb:SetPoint("TOPLEFT", CONTROL_X - 4, y - 2)
 	cb:SetSize(26, 26)
@@ -619,7 +623,7 @@ local function Checkbox(parent, row, y)
 end
 
 local function Slider(parent, row, y)
-	local path, label, tip = row[1], row[2], row[3]
+	local path, label, tip = row[1], T(row[2]), T(row[3])
 	-- "(0 = Blizzard's)" moves out of the label: the slider itself reads "Blizzard's" at 0.
 	local zero = label:match("%(0 = ([^%)]+)%)")
 	if zero then
@@ -657,7 +661,7 @@ local function Slider(parent, row, y)
 end
 
 local function Dropdown(parent, row, y)
-	local path, label, tip = row[1], row[2], row[3]
+	local path, label, tip = row[1], T(row[2]), T(row[3])
 	local dd = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	dd:SetPoint("TOPLEFT", CONTROL_X, y - 2)
 	dd:SetWidth(250)
@@ -668,7 +672,7 @@ local function Dropdown(parent, row, y)
 		dd:SetupMenu(function(_, root)
 			if root.SetScrollMode then root:SetScrollMode(400) end
 			for _, choice in ipairs(List()) do
-				root:CreateRadio(choice[2], function() return Get(ns.db, path) == choice[1] end,
+				root:CreateRadio(T(choice[2]), function() return Get(ns.db, path) == choice[1] end,
 					function() Options.SetValueAfterMenu(path, choice[1]) end, choice[1])
 			end
 		end)
@@ -694,18 +698,18 @@ function Options.ColorMenu(owner, path, refresh)
 		refresh()
 	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle("Colour")
-		root:CreateButton("Copy this colour", function()
+		root:CreateTitle(L["Colour"])
+		root:CreateButton(L["Copy this colour"], function()
 			local c = Get(ns.db, path) or Get(ns.defaults, path)
 			colorClipboard = { r = c.r, g = c.g, b = c.b }
 		end)
-		local paste = root:CreateButton("Paste colour", function() if colorClipboard then Set(colorClipboard) end end)
+		local paste = root:CreateButton(L["Paste colour"], function() if colorClipboard then Set(colorClipboard) end end)
 		if not colorClipboard and paste.SetEnabled then paste:SetEnabled(false) end
-		root:CreateButton("Reset to default", function() Set(Get(ns.defaults, path)) end)
+		root:CreateButton(L["Reset to default"], function() Set(Get(ns.defaults, path)) end)
 		root:CreateDivider()
-		root:CreateButton("White", function() Set({ r = 1, g = 1, b = 1 }) end)
-		root:CreateButton("Black", function() Set({ r = 0, g = 0, b = 0 }) end)
-		local classes = root:CreateButton("Class colour")
+		root:CreateButton(L["White"], function() Set({ r = 1, g = 1, b = 1 }) end)
+		root:CreateButton(L["Black"], function() Set({ r = 0, g = 0, b = 0 }) end)
+		local classes = root:CreateButton(L["Class colour"])
 		local list = {}
 		for token, c in pairs(RAID_CLASS_COLORS or {}) do
 			local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]) or token
@@ -721,8 +725,8 @@ function Options.ColorMenu(owner, path, refresh)
 end
 
 local function Color(parent, row, y)
-	local path, label, tip = row[1], row[2], row[3]
-	tip = (tip and (tip .. "\n\n") or "") .. "Click to pick a colour. Right-click to copy, paste, or choose white, black or a class colour."
+	local path, label, tip = row[1], T(row[2]), T(row[3])
+	tip = (tip and (tip .. "\n\n") or "") .. L["Click to pick a colour. Right-click to copy, paste, or choose white, black or a class colour."]
 	local b = CreateFrame("Button", nil, parent)
 	b:SetPoint("TOPLEFT", CONTROL_X, y - 4)
 	b:SetSize(40, 20)
@@ -767,7 +771,7 @@ local function BuildPage(tab, parent)
 			y = y - 8
 			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			fs:SetPoint("TOPLEFT", 8, y)
-			fs:SetText(row.header)
+			fs:SetText(T(row.header))
 			fs:SetTextColor(unpack(C.accent))
 			y = y - 28
 		elseif row.banner then
@@ -786,13 +790,13 @@ local function BuildPage(tab, parent)
 			fill:SetColorTexture(0.27, 0.15, 0.04, 1)
 			local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 			title:SetPoint("TOPLEFT", 10, -7)
-			title:SetText("ARENA ONLY")
+			title:SetText(L["ARENA ONLY"])
 			title:SetTextColor(1, 0.55, 0.16)
 			local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 			fs:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 			fs:SetWidth(w - 20)
 			fs:SetJustifyH("LEFT")
-			fs:SetText(row.banner)
+			fs:SetText(T(row.banner))
 			local h = tonumber((fs.GetStringHeight and fs:GetStringHeight()) or 0) or 0
 			local boxH = math.max(42, h + 30)
 			box:SetHeight(boxH)
@@ -802,7 +806,7 @@ local function BuildPage(tab, parent)
 			fs:SetPoint("TOPLEFT", 12, y - 4)
 			fs:SetWidth(WIDTH - TABS_W - 80)
 			fs:SetJustifyH("LEFT")
-			fs:SetText(row.note)
+			fs:SetText(T(row.note))
 			-- Room for however many lines the note wraps to.
 			local h = tonumber((fs.GetStringHeight and fs:GetStringHeight()) or 0) or 0
 			y = y - math.max(26, h + 12)
@@ -813,10 +817,10 @@ local function BuildPage(tab, parent)
 			local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 			b:SetPoint("TOPLEFT", CONTROL_X, y - 2)
 			b:SetSize(160, 24)
-			b:SetText(row.button)
+			b:SetText(T(row.button))
 			b:SetScript("OnClick", function() row.click() Options.UpdatePreview() end)
-			Tooltip(b, row.button, row.tooltip)
-			Label(page, row.button, y)
+			Tooltip(b, T(row.button), T(row.tooltip))
+			Label(page, T(row.button), y)
 			y = y - ROW_H
 		else
 			local ok, control = pcall(function()
@@ -837,10 +841,10 @@ local function BuildPage(tab, parent)
 	local reset = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	reset:SetPoint("TOPLEFT", CONTROL_X, y - 12)
 	reset:SetSize(160, 24)
-	reset:SetText("Reset this tab")
+	reset:SetText(L["Reset this tab"])
 	reset:SetScript("OnClick", function()
-		Options.Confirm("Put every setting on the " .. tab.name .. " page back to its default, in the profile " .. ns.Profiles.Current() .. "?",
-			"Reset", function() Options.ResetTab(tab) end)
+		Options.Confirm(L["Put every setting on the %s page back to its default, in the profile %s?"]:format(T(tab.name), ns.Profiles.Current()),
+			L["Reset"], function() Options.ResetTab(tab) end)
 	end)
 	page:SetHeight(-y + 50)
 	return page
@@ -895,12 +899,12 @@ local function TextWindow(title, text, onAccept)
 	f.title:SetText(title)
 	f.status:SetText("")
 	f.box:SetText(text or "")
-	f.status:SetText(onAccept and "Click in the box and press Ctrl+V, then Import." or "")
+	f.status:SetText(onAccept and L["Click in the box and press Ctrl+V, then Import."] or "")
 	f.accept:SetShown(onAccept ~= nil)
-	f.accept:SetText(onAccept and "Import" or "")
+	f.accept:SetText(onAccept and L["Import"] or "")
 	f.accept:SetScript("OnClick", function()
 		local ok, result = onAccept(f.box:GetText())
-		if ok then f:Hide() else f.status:SetText("Not imported: " .. tostring(result)) end
+		if ok then f:Hide() else f.status:SetText(L["Not imported: %s"]:format(T(tostring(result)))) end
 	end)
 	f:Show()
 	f.box:SetFocus()
@@ -952,8 +956,8 @@ function Options.ApplyPreset(key)
 	if not ns.state.profiles[name] or P.MatchesPreset(key) then P.FromPreset(key) return end
 	if not StaticPopupDialogs then P.FromPreset(key) return end
 	StaticPopupDialogs.LENSPLATES_PRESET = {
-		text = "Your " .. name .. " profile has changes of your own.\n\nSwitch to it as it is, or start it over from the preset? Starting over keeps your version as \"" .. name .. " (old)\" (replacing any earlier copy of that name).",
-		button1 = "Switch to it", button2 = CANCEL or "Cancel", button3 = "Start over",
+		text = L["Your %s profile has changes of your own.\n\nSwitch to it as it is, or start it over from the preset? Starting over keeps your version as \"%s (old)\" (replacing any earlier copy of that name)."]:format(name, name),
+		button1 = L["Switch to it"], button2 = CANCEL or "Cancel", button3 = L["Start over"],
 		timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
 		OnAccept = function() P.FromPreset(key) end,
 		OnAlt = function() P.FromPreset(key, true) end,
@@ -963,7 +967,7 @@ end
 
 function Options.ProfileRow(page, y)
 	local P = ns.Profiles
-	Label(page, "Profile for this character", y)
+	Label(page, L["Profile for this character"], y)
 	local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 	dd:SetPoint("TOPLEFT", CONTROL_X, y - 2)
 	dd:SetWidth(250)
@@ -975,23 +979,23 @@ function Options.ProfileRow(page, y)
 		end)
 	end
 	local buttons = {
-		{ "New", function() AskName("Name for the new profile (a copy of the current one):", function(name)
-			if not P.New(name) then ns.Print("a profile called " .. name .. " already exists.") end
+		{ L["New"], function() AskName(L["Name for the new profile (a copy of the current one):"], function(name)
+			if not P.New(name) then ns.Print(L["a profile called %s already exists."]:format(name)) end
 		end) end },
-		{ "Rename", function()
+		{ L["Rename"], function()
 			local current = P.Current()
-			AskName("New name for the profile " .. current .. ":", function(name)
+			AskName(L["New name for the profile %s:"]:format(current), function(name)
 				local ok, result = P.Rename(current, name)
-				if not ok then ns.Print("not renamed: " .. tostring(result) .. ".") end
+				if not ok then ns.Print(L["not renamed: %s."]:format(tostring(result))) end
 			end, current)
 		end },
-		{ "Delete", function()
+		{ L["Delete"], function()
 			local name = P.Current()
-			if name == P.Fallback() then ns.Print(name .. " is the profile new characters start on, so it can't be deleted.") return end
-			Confirm("Delete the profile " .. name .. "? This can't be undone.", DELETE or "Delete", function() P.Delete(name) end)
+			if name == P.Fallback() then ns.Print(L["%s is the profile new characters start on, so it can't be deleted."]:format(name)) return end
+			Confirm(L["Delete the profile %s? This can't be undone."]:format(name), DELETE or "Delete", function() P.Delete(name) end)
 		end },
-		{ "Export", function() TextWindow("Export: copy this text (Ctrl+C)", P.Export()) end },
-		{ "Import", function() TextWindow("Import: paste a profile string", "", function(text)
+		{ L["Export"], function() TextWindow(L["Export: copy this text (Ctrl+C)"], P.Export()) end },
+		{ L["Import"], function() TextWindow(L["Import: paste a profile string"], "", function(text)
 			return P.Import(text, "Imported")
 		end) end },
 	}
@@ -1042,7 +1046,7 @@ local function BuildCanvas(tab, isMain)
 	f.built = true
 	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
 	title:SetPoint("TOPLEFT", 10, -14)
-	title:SetText(isMain and "Lens Plates" or ("Lens Plates: " .. tab.name))
+	title:SetText(isMain and "Lens Plates" or ("Lens Plates: " .. T(tab.name)))
 	local version = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	version:SetPoint("LEFT", title, "RIGHT", 8, -2)
 	version:SetText(ns.version or "")
@@ -1053,8 +1057,8 @@ local function BuildCanvas(tab, isMain)
 	test:SetPoint("TOPRIGHT", -150, -10)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
-	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options.")
+	testLabel:SetText(L["Test mode"])
+	Tooltip(test, L["Test mode"], L["Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options."])
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -1065,8 +1069,8 @@ local function BuildCanvas(tab, isMain)
 	local onScreen = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	onScreen:SetSize(120, 22)
 	onScreen:SetPoint("RIGHT", test, "LEFT", -16, 0)
-	onScreen:SetText("Edit on screen")
-	Tooltip(onScreen, "Edit on screen", "Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lensplates edit.")
+	onScreen:SetText(L["Edit on screen"])
+	Tooltip(onScreen, L["Edit on screen"], L["Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lensplates edit."])
 	onScreen:SetScript("OnClick", function() Options.OpenLive(tab.key) end)
 
 	local preview = CreateFrame("Frame", nil, f)
@@ -1119,7 +1123,7 @@ function Options.Build()
 				category = Settings.RegisterCanvasLayoutCategory(frame, "Lens Plates")
 				frame.category = category
 			else
-				frame.category = Settings.RegisterCanvasLayoutSubcategory(category, frame, tab.name)
+				frame.category = Settings.RegisterCanvasLayoutSubcategory(category, frame, T(tab.name))
 			end
 		end
 		Settings.RegisterAddOnCategory(category)
@@ -1152,7 +1156,7 @@ local pendingOpen
 function Options.Open(key)
 	key = key or (ns.state and ns.state.optionsTab) or "general"
 	if InCombatLockdown and InCombatLockdown() then
-		if not pendingOpen and ns.Print then ns.Print("settings open when combat ends.") end
+		if not pendingOpen and ns.Print then ns.Print(L["settings open when combat ends."]) end
 		pendingOpen = key
 		return true
 	end
@@ -1317,9 +1321,9 @@ end
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,
 -- the ally's (when allies show a bar) can't.
 local CAST_SAMPLE = {
-	enemy = { spell = "Chaos Bolt", target = "Healbot", targetClass = "PRIEST", left = "1.4",
+	enemy = { spell = L["Chaos Bolt"], target = "Healbot", targetClass = "PRIEST", left = "1.4",
 		icon = "Interface\\Icons\\Ability_Warlock_ChaosBolt", kind = "interruptible", atlas = "ui-castingbar-filling-standard" },
-	ally = { spell = "Divine Hymn", target = "", left = "5.2",
+	ally = { spell = L["Divine Hymn"], target = "", left = "5.2",
 		icon = "Interface\\Icons\\Spell_Holy_DivineHymn", kind = "uninterruptible", atlas = "ui-castingbar-uninterruptable" },
 }
 
@@ -1572,8 +1576,8 @@ local function DrawPlate(p, sample, tabKey)
 	DrawFrame(p, asTarget, asFocus)
 	DrawIcon(p, sample, tabKey)
 	DrawCast(p, sample, tabKey)
-	p.caption:SetText((asTarget and "Enemy, your target") or (asFocus and "Ally, your focus")
-		or (sample.friendly and "Ally" or (isTotem and "Enemy totem" or "Enemy")))
+	p.caption:SetText((asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
+		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))
 end
 
 function Options.UpdatePreview()
@@ -1695,7 +1699,7 @@ local function BuildLive()
 	if pick.SetupMenu then
 		pick:SetupMenu(function(_, root)
 			for _, tab in ipairs(Options.TABS) do
-				root:CreateRadio(tab.name, function() return live and live.tab == tab end, function() Options.AfterMenu(function() LiveShowTab(tab.key) end) end, tab.key)
+				root:CreateRadio(T(tab.name), function() return live and live.tab == tab end, function() Options.AfterMenu(function() LiveShowTab(tab.key) end) end, tab.key)
 			end
 		end)
 	end
@@ -1706,8 +1710,8 @@ local function BuildLive()
 	test:SetPoint("LEFT", pick, "RIGHT", 16, 0)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
-	testLabel:SetText("Test mode")
-	Tooltip(test, "Test mode", "Sample icons, numbers and carriers on the plates around you, and whatever you target is drawn as an enemy.")
+	testLabel:SetText(L["Test mode"])
+	Tooltip(test, L["Test mode"], L["Sample icons, numbers and carriers on the plates around you, and whatever you target is drawn as an enemy."])
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -1718,8 +1722,8 @@ local function BuildLive()
 	local full = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	full:SetSize(110, 22)
 	full:SetPoint("TOPRIGHT", -14, -30)
-	full:SetText("Full options")
-	Tooltip(full, "Full options", "Close this window and open Options > AddOns > Lens Plates, with the preview.")
+	full:SetText(L["Full options"])
+	Tooltip(full, L["Full options"], L["Close this window and open Options > AddOns > Lens Plates, with the preview."])
 	full:SetScript("OnClick", function()
 		local key = live.tab and live.tab.key
 		f:Hide()
