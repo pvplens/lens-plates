@@ -1,5 +1,6 @@
--- Lens Plates auras: crowd control and defensives on player plates, as one group of icons.
--- Off by default. Each kind has its own switch; the group can be moved.
+-- Lens Plates auras: crowd control, defensives and buffs on player plates.
+-- Off by default. Each kind has its own switch, and sits in one shared group or in a spot of
+-- its own (<kind>Own) with its own position and size.
 --
 -- Addons can't read auras in PvP (Midnight). Blizzard's 12.1 aura container is given the unit
 -- and one filter per kind, and Blizzard's own code finds the auras and draws them into our
@@ -10,38 +11,46 @@ local _, ns = ...
 local Auras = { name = "Auras" }
 ns.Auras = Auras
 
--- Kind, setting, filter, border colour. Negations keep one aura in one kind, in this order.
+-- Kind, setting, filter. Border colours are settings (<kind>Color). Negations keep one aura in one kind, in this order.
 -- "important" is Blizzard's own flag. Power Infusion and Innervate don't carry it (MiniAuras'
 -- in-game scan, 12.1), and a spell ID filter is refused for buffs on enemies, so those two can
 -- only come in as purgeable magic: see Filter.
 Auras.KINDS = {
-	{ key = "cc", filter = "HARMFUL|CROWD_CONTROL", color = { 0.9, 0.16, 0.16 },
+	{ key = "cc", filter = "HARMFUL|CROWD_CONTROL",
 		sample = "Interface\\Icons\\Ability_Rogue_KidneyShot" },
-	{ key = "big", filter = "HELPFUL|BIG_DEFENSIVE", color = { 1, 0.59, 0.08 },
+	{ key = "big", filter = "HELPFUL|BIG_DEFENSIVE",
 		sample = "Interface\\Icons\\Spell_Holy_DivineShield" },
-	{ key = "external", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = { 0.24, 0.86, 0.35 },
+	{ key = "external", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE",
 		sample = "Interface\\Icons\\Spell_Holy_PainSupression" },
-	{ key = "important", filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = { 0.78, 0.35, 1 },
+	{ key = "important", filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE",
 		sample = "Interface\\Icons\\Spell_Holy_AvengineWrath" },
 	-- Short buffs only: without a cap every hour-long buff (Mark of the Wild, Fortitude,
 	-- Arcane Intellect) shows, and those crowd out what is worth a purge.
-	{ key = "purge", filter = "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = { 0.2, 0.55, 1 },
-		candidates = { maxDuration = 60 }, sample = "Interface\\Icons\\Spell_Holy_PowerInfusion" },
+	{ key = "purge",
+		sample = "Interface\\Icons\\Spell_Holy_PowerInfusion" },
 }
-local BORDER = 2
-local GAP = 2
-local MAX_PER_KIND = 4
 
--- Where the group sits: which side of the health bar, and which way it grows.
+Auras.PURGE_WHICH = {
+	{ "all", "Every purgeable buff" },
+	{ "important", "Only important ones" },
+}
+
+-- Where a spot sits: which side of the health bar, and which way it grows.
 Auras.PLACES = {
 	{ "right", "Right of the health bar" },
 	{ "left", "Left of the health bar" },
 	{ "above", "Above the name" },
+	{ "aboveEnd", "Above the name, from the right end" },
+	{ "below", "Below the health bar" },
+	{ "belowEnd", "Below the health bar, from the right end" },
 }
 local PLACE = {
 	right = { point = "LEFT", rel = "RIGHT", x = 4, y = 0, grow = "Right" },
 	left = { point = "RIGHT", rel = "LEFT", x = -4, y = 0, grow = "Left" },
 	above = { point = "BOTTOMLEFT", rel = "TOPLEFT", x = 0, y = 22, grow = "Right" },
+	aboveEnd = { point = "BOTTOMRIGHT", rel = "TOPRIGHT", x = 0, y = 22, grow = "Left" },
+	below = { point = "TOPLEFT", rel = "BOTTOMLEFT", x = 0, y = -22, grow = "Right" },
+	belowEnd = { point = "TOPRIGHT", rel = "BOTTOMRIGHT", x = 0, y = -22, grow = "Left" },
 }
 
 local function Settings() return ns.db.auras end
@@ -49,21 +58,65 @@ local function Settings() return ns.db.auras end
 -- Enemies only: on an ally the wide filter would show every heal over time.
 local function PurgeAll(s, isEnemy) return s.purge and s.purgeAll and isEnemy and true or false end
 
--- The purge filter depends on two settings: whether someone in the group must be able to purge
--- the buff, and whether important buffs already have a kind of their own.
+-- The filter of a kind. Purgeable depends on settings: whether someone in the group must be
+-- able to purge the buff, and whether every such buff shows or only the ones Blizzard marks as
+-- important. A buff that is both goes to one kind: purgeable when it shows only those, important
+-- otherwise. There is no list of spell IDs: the game refuses those for buffs on enemies
+-- (AuraContainerUtil.CanApplyIdentityCandidateFilters).
 local function Filter(kind, s, purgeAll)
-	if kind.key ~= "purge" then return kind.filter end
-	local filter = kind.filter
-	if purgeAll then filter = filter:gsub("RAID_PLAYER_DISPELLABLE", "DISPELLABLE") end
-	if s.important then filter = filter .. "|!IMPORTANT" end
-	return filter
+	local token = purgeAll and "DISPELLABLE" or "RAID_PLAYER_DISPELLABLE"
+	local only = s.purge and s.purgeWhich == "important"
+	if kind.key == "purge" then
+		local filter = "HELPFUL|" .. token .. "|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE"
+		if only then return filter .. "|IMPORTANT" end
+		return s.important and filter .. "|!IMPORTANT" or filter
+	elseif kind.key == "important" and only then
+		return kind.filter .. "|!" .. token
+	end
+	return kind.filter
+end
+
+-- Where the kinds that are on go: first the group, then each kind that has a spot of its own.
+local function Spots(s)
+	local group = { id = "group", kinds = {}, place = PLACE[s.place] or PLACE.right, x = s.x or 0, y = s.y or 0, size = s.size }
+	local spots = { group }
+	for _, kind in ipairs(Auras.KINDS) do
+		local k = kind.key
+		if s[k] and s[k .. "Own"] then
+			spots[#spots + 1] = { id = k, kinds = { kind }, place = PLACE[s[k .. "Place"]] or PLACE.right,
+				x = s[k .. "X"] or 0, y = s[k .. "Y"] or 0, size = s[k .. "Size"] or s.size }
+		elseif s[k] then
+			group.kinds[#group.kinds + 1] = kind
+		end
+	end
+	return spots
+end
+
+local function Color(s, kind)
+	local c = s[kind.key .. "Color"]
+	return c.r, c.g, c.b
 end
 
 -- Everything that needs another container when it changes.
-local function BuildKey(s, purgeAll)
-	local parts = { s.size, purgeAll and "all" or "group" }
-	for _, k in ipairs(Auras.KINDS) do parts[#parts + 1] = s[k.key] and k.key or "-" end
+local function BuildKey(s, spot, purgeAll)
+	local parts = { spot.size, spot.place.grow, tostring(s.timer), s.max, s.gap, s.border, purgeAll and "all" or "group", s.important and "i" or "-",
+		s.purge and s.purgeWhich or "-", s.purgeMax }
+	for _, kind in ipairs(spot.kinds) do
+		parts[#parts + 1] = kind.key .. string.format(":%.3f:%.3f:%.3f", Color(s, kind))
+	end
 	return table.concat(parts, "|")
+end
+
+-- One frame per spot, made when it is first needed.
+local function SpotFrame(h, id)
+	local f = h.spots[id]
+	if not f then
+		f = CreateFrame("Frame", nil, h)
+		f:SetSize(1, 1)
+		f.samples = {}
+		h.spots[id] = f
+	end
+	return f
 end
 
 -- Kept on the unit frame, never on the plate: Blizzard hands plates another unit frame between
@@ -73,32 +126,35 @@ local function Holder(plate)
 	local h = parent.lensAuras
 	if h then return h end
 	h = CreateFrame("Frame", nil, parent)
-	h:SetSize(1, 1)
+	h:SetAllPoints(parent)
 	h:SetFrameLevel((parent:GetFrameLevel() or 0) + 25)
-	h.samples = {}
+	h.spots = {}
 	parent.lensAuras = h
 	return h
 end
 
-local function Place(h, plate)
-	local s = Settings()
-	local p = PLACE[s.place] or PLACE.right
-	local uf = plate.UnitFrame
-	local rel = (uf and uf.HealthBarsContainer) or ns.HealthBar(plate) or uf or plate
-	h:ClearAllPoints()
-	h:SetPoint(p.point, rel, p.rel, p.x + (s.x or 0), p.y + (s.y or 0))
-	return p
+local function Place(f, spot, rel)
+	local p = spot.place
+	f:ClearAllPoints()
+	f:SetPoint(p.point, rel, p.rel, p.x + spot.x, p.y + spot.y)
+end
+
+local function Inset(icon, border)
+	icon:ClearAllPoints()
+	icon:SetPoint("TOPLEFT", border, -border)
+	icon:SetPoint("BOTTOMRIGHT", -border, border)
 end
 
 -- One aura frame. Made by Blizzard's container; ours to dress, once, before it is locked.
 local function InitFrame(auraFrame, kind, size)
+	local s = Settings()
 	pcall(auraFrame.SetSize, auraFrame, size, size)
 	local border = auraFrame:CreateTexture(nil, "BACKGROUND")
 	border:SetAllPoints(auraFrame)
-	border:SetColorTexture(kind.color[1], kind.color[2], kind.color[3], 1)
+	local red, green, blue = Color(s, kind)
+	border:SetColorTexture(red, green, blue, 1)
 	local icon = auraFrame:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", BORDER, -BORDER)
-	icon:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
+	Inset(icon, s.border)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	if auraFrame.SetIcon then pcall(auraFrame.SetIcon, auraFrame, icon) end
 	local ok, cd = pcall(CreateFrame, "Cooldown", nil, auraFrame, "CooldownFrameTemplate")
@@ -107,7 +163,7 @@ local function InitFrame(auraFrame, kind, size)
 		pcall(cd.SetDrawSwipe, cd, false)
 		pcall(cd.SetDrawEdge, cd, false)
 		pcall(cd.SetDrawBling, cd, false)
-		pcall(cd.SetHideCountdownNumbers, cd, not Settings().timer)
+		pcall(cd.SetHideCountdownNumbers, cd, not s.timer)
 		if cd.EnableMouse then pcall(cd.EnableMouse, cd, false) end
 		if auraFrame.SetDurationCooldown then pcall(auraFrame.SetDurationCooldown, auraFrame, cd) end
 	end
@@ -117,13 +173,41 @@ local function InitFrame(auraFrame, kind, size)
 	if auraFrame.SetMouseClickEnabled then pcall(auraFrame.SetMouseClickEnabled, auraFrame, false) end
 end
 
--- The container, built for the current kinds and size. A settings change builds a new one
+-- While a slider or the colour picker is dragged every step is another setting; containers can't
+-- be thrown away, so the old ones stay until the settings have been still for a moment.
+local SETTLE = 0.4
+local settled, waiting
+local function Signature(s)
+	local parts = {}
+	for _, spot in ipairs(Spots(s)) do parts[#parts + 1] = spot.id .. "=" .. BuildKey(s, spot, s.purgeAll) end
+	return table.concat(parts, ";")
+end
+
+local function Settled(s)
+	local now = Signature(s)
+	if settled == nil or settled == now or not (C_Timer and C_Timer.After) then
+		settled, waiting = now, nil
+		return true
+	end
+	if waiting ~= now then
+		waiting = now
+		C_Timer.After(SETTLE, function()
+			if waiting ~= now then return end
+			settled, waiting = now, nil
+			ns.RefreshAll()
+		end)
+	end
+	return false
+end
+
+-- The container of a spot, built for its current kinds and size. A settings change builds a new one
 -- (Blizzard's aura groups can't be taken out again); the old one is switched off, hidden and
 -- kept, since a frame can go back and forth between an enemy and an ally.
-local function Container(h, p, isEnemy)
+local function Container(h, spot, isEnemy)
 	local s = Settings()
+	local p = spot.place
 	local purgeAll = PurgeAll(s, isEnemy)
-	local key = BuildKey(s, purgeAll) .. "|" .. p.grow .. "|" .. tostring(s.timer)
+	local key = BuildKey(s, spot, purgeAll)
 	if h.container and h.containerKey == key then return h.container end
 	if h.container then
 		pcall(h.container.SetEnabled, h.container, false)
@@ -141,29 +225,27 @@ local function Container(h, p, isEnemy)
 	c:SetSize(1, 1)
 	c:SetPoint(p.grow == "Left" and "RIGHT" or "LEFT", h, "CENTER")
 	if c.SetEditModePreviewEnabled then pcall(c.SetEditModePreviewEnabled, c, false) end
-	local size = s.size
-	local layout = { elementSpacing = GAP, lineSpacing = GAP, groupLineSpacing = GAP,
+	local size = spot.size
+	local layout = { elementSpacing = s.gap, lineSpacing = s.gap, groupLineSpacing = s.gap,
 		elementWidth = size, elementHeight = size, maximumLineSize = math.huge }
-	for _, kind in ipairs(Auras.KINDS) do
-		if s[kind.key] then
-			local filter = Filter(kind, s, purgeAll)
-			local opts = {
-				maxFrameCount = MAX_PER_KIND,
-				sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or nil,
-				sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or nil,
-				layout = layout,
-				candidateFilters = kind.candidates,
-				initializeFrame = function(auraFrame) InitFrame(auraFrame, kind, size) end,
-			}
-			local added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
-			-- A game version without that candidate filter: the group without it beats no group.
-			if not added and opts.candidateFilters then
-				opts.candidateFilters = nil
-				added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
-			end
-			if added and c.SetAuraGroupLayout then pcall(c.SetAuraGroupLayout, c, kind.key, layout) end
-			if not added then ns.LogError("Auras", "aura group " .. kind.key .. " could not be made") end
+	for _, kind in ipairs(spot.kinds) do
+		local filter = Filter(kind, s, purgeAll)
+		local opts = {
+			maxFrameCount = s.max,
+			sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or nil,
+			sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or nil,
+			layout = layout,
+			candidateFilters = kind.key == "purge" and { maxDuration = s.purgeMax } or nil,
+			initializeFrame = function(auraFrame) InitFrame(auraFrame, kind, size) end,
+		}
+		local added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
+		-- A game version without that candidate filter: the group without it beats no group.
+		if not added and opts.candidateFilters then
+			opts.candidateFilters = nil
+			added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
 		end
+		if added and c.SetAuraGroupLayout then pcall(c.SetAuraGroupLayout, c, kind.key, layout) end
+		if not added then ns.LogError("Auras", "aura group " .. kind.key .. " could not be made") end
 	end
 	local F = AnchorUtil.FlowDirection
 	pcall(c.SetFlowLayoutAnchorPoint, c, p.grow == "Left" and "RIGHT" or "LEFT")
@@ -176,41 +258,61 @@ end
 
 -- Test mode: real auras can't be faked, so one sample icon of each kind that is on stands in,
 -- to judge size and place anywhere.
-local function Sample(h, kind, i)
-	local f = h.samples[i]
-	if not f then
-		f = CreateFrame("Frame", nil, h)
-		f.border = f:CreateTexture(nil, "BACKGROUND")
-		f.border:SetAllPoints(f)
-		f.icon = f:CreateTexture(nil, "ARTWORK")
-		f.icon:SetPoint("TOPLEFT", BORDER, -BORDER)
-		f.icon:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
-		f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		f.time = f:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-		f.time:SetPoint("CENTER", f.icon, "CENTER", 0, 0)
-		h.samples[i] = f
+local function Sample(f, kind, i)
+	local s = Settings()
+	local icon = f.samples[i]
+	if not icon then
+		icon = CreateFrame("Frame", nil, f)
+		icon.border = icon:CreateTexture(nil, "BACKGROUND")
+		icon.border:SetAllPoints(icon)
+		icon.icon = icon:CreateTexture(nil, "ARTWORK")
+		icon.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon.time = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+		icon.time:SetPoint("CENTER", icon.icon, "CENTER", 0, 0)
+		f.samples[i] = icon
 	end
-	f.border:SetColorTexture(kind.color[1], kind.color[2], kind.color[3], 1)
-	f.icon:SetTexture(kind.sample)
-	f.time:SetText(tostring(2 + i * 2))
-	f.time:SetShown(Settings().timer and true or false)
-	return f
+	Inset(icon.icon, s.border)
+	local r, g, b = Color(s, kind)
+	icon.border:SetColorTexture(r, g, b, 1)
+	icon.icon:SetTexture(kind.sample)
+	icon.time:SetText(tostring(2 + i * 2))
+	icon.time:SetShown(s.timer and true or false)
+	return icon
 end
 
-local function ShowSamples(h, p)
-	local s = Settings()
-	local n, step = 0, (s.size + GAP) * (p.grow == "Left" and -1 or 1)
-	for _, kind in ipairs(Auras.KINDS) do
-		if s[kind.key] then
-			n = n + 1
-			local f = Sample(h, kind, n)
-			f:SetSize(s.size, s.size)
-			f:ClearAllPoints()
-			f:SetPoint(p.grow == "Left" and "RIGHT" or "LEFT", h, "CENTER", (n - 1) * step, 0)
+local function ShowSamples(f, spot)
+	local left = spot.place.grow == "Left"
+	local step = (spot.size + Settings().gap) * (left and -1 or 1)
+	for i, kind in ipairs(spot.kinds) do
+		local icon = Sample(f, kind, i)
+		icon:SetSize(spot.size, spot.size)
+		icon:ClearAllPoints()
+		icon:SetPoint(left and "RIGHT" or "LEFT", f, "CENTER", (i - 1) * step, 0)
+		icon:Show()
+	end
+	for i = #spot.kinds + 1, #f.samples do f.samples[i]:Hide() end
+end
+
+local function SpotOff(f)
+	if f.container then pcall(f.container.SetEnabled, f.container, false) end
+	for _, icon in ipairs(f.samples) do icon:Hide() end
+	f:Hide()
+end
+
+-- Draws each spot in use with draw(frame, spot) and switches the others off.
+local function DrawSpots(h, rel, draw)
+	local used = {}
+	for _, spot in ipairs(Spots(Settings())) do
+		if #spot.kinds > 0 then
+			used[spot.id] = true
+			local f = SpotFrame(h, spot.id)
+			Place(f, spot, rel)
 			f:Show()
+			draw(f, spot)
 		end
 	end
-	for i = n + 1, #h.samples do h.samples[i]:Hide() end
+	for id, f in pairs(h.spots) do if not used[id] then SpotOff(f) end end
+	h:Show()
 end
 
 -- The same samples on the settings page's preview plates (Options.lua).
@@ -224,27 +326,18 @@ function Auras.DrawPreview(p, sample, on)
 	end
 	if not h then
 		h = CreateFrame("Frame", nil, p)
-		h:SetSize(1, 1)
-		h.samples = {}
+		h:SetAllPoints(p)
+		h.spots = {}
 		p.auraHolder = h
 	end
-	local place = PLACE[s.place] or PLACE.right
-	h:ClearAllPoints()
-	h:SetPoint(place.point, p.bar:IsShown() and p.bar or p.name, place.rel, place.x + (s.x or 0), place.y + (s.y or 0))
-	h:Show()
-	ShowSamples(h, place)
-end
-
-local function HideSamples(h)
-	for _, f in ipairs(h.samples) do f:Hide() end
+	DrawSpots(h, p.bar:IsShown() and p.bar or p.name, ShowSamples)
 end
 
 local function Off(plate)
 	local uf = ns.UnitFrame(plate)
 	local h = uf and uf.lensAuras
 	if not h then return end
-	if h.container then pcall(h.container.SetEnabled, h.container, false) end
-	HideSamples(h)
+	for _, f in pairs(h.spots) do SpotOff(f) end
 	h:Hide()
 end
 
@@ -260,18 +353,28 @@ function Auras.Apply(plate, unit, info)
 		return Off(plate)
 	end
 	local h = Holder(plate)
-	local p = Place(h, plate)
-	h:Show()
+	local uf = plate.UnitFrame
+	local rel = (uf and uf.HealthBarsContainer) or ns.HealthBar(plate) or uf or plate
 	if ns.testMode then
-		if h.container then pcall(h.container.SetEnabled, h.container, false) end
-		return ShowSamples(h, p)
+		return DrawSpots(h, rel, function(f, spot)
+			if f.container then pcall(f.container.SetEnabled, f.container, false) end
+			ShowSamples(f, spot)
+		end)
 	end
-	HideSamples(h)
-	local c = Container(h, p, info.isEnemy)
-	if not c then return end
-	c:Show()
-	pcall(c.SetUnit, c, unit)
-	pcall(c.SetEnabled, c, true)
+	if not Settled(s) then
+		for _, f in pairs(h.spots) do
+			for _, icon in ipairs(f.samples) do icon:Hide() end
+		end
+		return
+	end
+	DrawSpots(h, rel, function(f, spot)
+		for _, icon in ipairs(f.samples) do icon:Hide() end
+		local c = Container(f, spot, info.isEnemy)
+		if not c then return end
+		c:Show()
+		pcall(c.SetUnit, c, unit)
+		pcall(c.SetEnabled, c, true)
+	end)
 end
 
 function Auras.Clear(plate)

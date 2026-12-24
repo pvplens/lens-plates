@@ -15,7 +15,7 @@ Version 1 scope: plate customisation, class/spec/role icons (allies and enemies)
 | Arena numbers | Plate name matched to arena1..3 by name (UnitIsUnit doesn't match in Midnight). |
 | Flag and orb carriers | Battlegrounds expose carriers as arena1..5 units (BG Lens method); matched to plates by name. Own team's carriers are read from their plate. |
 | Totems | Enemy minion that isn't a pet. Casting = Capacitor, channelling = Psyfiend. Buffs (Grounding, Healing Stream) drawn by Blizzard's aura container. In PvP, enemy totems are shown and other minions hidden; settings come back when you leave. |
-| CC and defensives | Off by default. Crowd control, big and external defensives, important buffs and purgeable buffs on player plates, found and drawn by Blizzard's aura container. |
+| CC and defensives | Off by default. Crowd control, big and external defensives, important buffs and purgeable buffs on player plates, found and drawn by Blizzard's aura container. In one group, or each kind in its own place, size and border colour. |
 | Style | Health bar texture (LibSharedMedia supported), name size and outline, class-coloured ally names. |
 
 One icon slot per plate, priority carrier > healer > class/spec/role. Every feature has an on/off switch and a "Show in" setting (default: arena, battlegrounds and Blitz).

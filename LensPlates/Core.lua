@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.1"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.2"
 
 local issecret = issecretvalue or function() return false end
 
@@ -180,7 +180,16 @@ ns.defaults = {
 		-- Crowd control and defensives on player plates (Auras.lua). Off by default.
 		enabled = false, where = "pvp", enemy = true, friendly = false,
 		cc = true, big = true, external = true, important = true, purge = true, purgeAll = true,
+		purgeWhich = "all", purgeMax = 60,
 		size = 24, place = "right", x = 0, y = 0, timer = true,
+		max = 4, gap = 2, border = 2,
+		-- A kind with <kind>Own sits in a spot of its own instead of the group. These places
+		-- don't overlap each other or the group's.
+		ccOwn = false, ccPlace = "above", ccX = 0, ccY = 0, ccSize = 24, ccColor = { r = 0.9, g = 0.16, b = 0.16 },
+		bigOwn = false, bigPlace = "left", bigX = 0, bigY = 0, bigSize = 24, bigColor = { r = 1, g = 0.59, b = 0.08 },
+		externalOwn = false, externalPlace = "left", externalX = 0, externalY = -28, externalSize = 24, externalColor = { r = 0.24, g = 0.86, b = 0.35 },
+		importantOwn = false, importantPlace = "above", importantX = 0, importantY = 28, importantSize = 24, importantColor = { r = 0.78, g = 0.35, b = 1 },
+		purgeOwn = false, purgePlace = "right", purgeX = 0, purgeY = -28, purgeSize = 24, purgeColor = { r = 0.2, g = 0.55, b = 1 },
 	},
 	-- Our own messages on screen (Notice.lua).
 	messages = { enabled = true, top = 150, x = 0, size = 14 },

@@ -35,6 +35,32 @@ local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
 local function MessagesOff() return not ns.db.messages.enabled end
 local function AurasOff() return not ns.db.auras.enabled end
+-- The group's own settings do nothing once no kind is left in it.
+local function AuraGroupOff()
+	local s = ns.db.auras
+	if AurasOff() then return true end
+	for _, kind in ipairs(ns.Auras.KINDS) do
+		if s[kind.key] and not s[kind.key .. "Own"] then return false end
+	end
+	return true
+end
+local function PurgeOff() return AurasOff() or not ns.db.auras.purge end
+-- A kind's section on the auras page: its switch, and its own spot when it isn't in the group.
+local function AuraKind(rows, k, name, tip, ...)
+	local function off() return AurasOff() or not ns.db.auras[k] end
+	local function grouped() return off() or not ns.db.auras[k .. "Own"] end
+	local path = "auras." .. k
+	local function add(row) rows[#rows + 1] = row end
+	add({ header = name })
+	add({ path, "Show", tip, disabled = AurasOff })
+	for _, row in ipairs({ ... }) do add(row) end
+	add({ path .. "Color", "Border colour", nil, disabled = function() return off() or ns.db.auras.border == 0 end })
+	add({ path .. "Own", "Place on its own", "Off: these icons sit in the group. On: they leave it and use the position and size below.", disabled = off })
+	add({ path .. "Place", "Position", nil, choices = ns.Auras.PLACES, disabled = grouped })
+	add({ path .. "X", "Horizontal offset", nil, min = -150, max = 150, step = 1, disabled = grouped })
+	add({ path .. "Y", "Vertical offset", nil, min = -150, max = 150, step = 1, disabled = grouped })
+	add({ path .. "Size", "Icon size", nil, min = 12, max = 64, step = 1, disabled = grouped })
+end
 local function HealerOff() local _, h = IconsGet() return not (h.enabled and (h.friendly or h.enemy)) end
 local function RoleKindOff()
 	local s = IconsGet()
@@ -368,26 +394,36 @@ Options.TABS = {
 		owns = { "auras" },
 		rows = {
 			{ header = "Crowd control and defensives" },
-			{ "auras.enabled", "Show CC and defensives", "One group of icons on player plates, with the time left. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
+			{ "auras.enabled", "Show CC and defensives", "Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
 			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
 			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
 			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
-			{ header = "Kinds" },
-			{ "auras.cc", "Crowd control (red)", "Stuns, fears, polymorphs, roots and other loss of control, from anyone. The game has a loss of control icon of its own in its Nameplates options; switch that off if you see two.", disabled = AurasOff },
-			{ "auras.big", "Big defensives (orange)", "Their own big cooldowns, such as Ice Block or Divine Shield.", disabled = AurasOff },
-			{ "auras.external", "External defensives (green)", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.", disabled = AurasOff },
-			{ "auras.important", "Important buffs (purple)", "Buffs Blizzard marks as important, mostly big offensive cooldowns such as Avenging Wrath or Combustion. Power Infusion and Innervate are not on Blizzard's list: they show under purgeable buffs.", disabled = AurasOff },
-			{ "auras.purge", "Purgeable buffs (blue)", "Buffs that can be purged and last a minute or less, such as Power Infusion or Power Word: Shield. Long buffs (Mark of the Wild, Fortitude) are left out.", disabled = AurasOff },
-			{ "auras.purgeAll", "Even if nobody can purge them", "On: every purgeable buff on an enemy shows. Off: only buffs that someone in your group can purge. Power Infusion needs this on when your group has no purge.", disabled = function() return AurasOff() or not ns.db.auras.purge or not ns.db.auras.enemy end },
-			{ header = "Size and position" },
 			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
-			{ "auras.size", "Icon size", nil, min = 12, max = 48, step = 1, disabled = AurasOff },
-			{ "auras.place", "Position", nil, choices = ns.Auras.PLACES, disabled = AurasOff },
-			{ "auras.x", "Horizontal offset", nil, min = -100, max = 100, step = 1, disabled = AurasOff },
-			{ "auras.y", "Vertical offset", nil, min = -60, max = 100, step = 1, disabled = AurasOff },
+			{ "auras.max", "Most icons of each kind", nil, min = 1, max = 8, step = 1, disabled = AurasOff },
+			{ "auras.gap", "Space between icons", nil, min = 0, max = 12, step = 1, disabled = AurasOff },
+			{ "auras.border", "Border width", nil, min = 0, max = 5, step = 1, disabled = AurasOff },
+			{ header = "The group" },
+			{ note = "Every kind sits in this group unless you place it on its own below." },
+			{ "auras.place", "Position", nil, choices = ns.Auras.PLACES, disabled = AuraGroupOff },
+			{ "auras.x", "Horizontal offset", nil, min = -150, max = 150, step = 1, disabled = AuraGroupOff },
+			{ "auras.y", "Vertical offset", nil, min = -150, max = 150, step = 1, disabled = AuraGroupOff },
+			{ "auras.size", "Icon size", nil, min = 12, max = 64, step = 1, disabled = AuraGroupOff },
 		},
 	},
 }
+
+do
+	local rows
+	for _, tab in ipairs(Options.TABS) do if tab.key == "auras" then rows = tab.rows end end
+	AuraKind(rows, "cc", "Crowd control", "Stuns, fears, polymorphs, roots and other loss of control, from anyone. The game has a loss of control icon of its own in its Nameplates options; switch that off if you see two.")
+	AuraKind(rows, "big", "Big defensives", "Their own big cooldowns, such as Ice Block or Divine Shield.")
+	AuraKind(rows, "external", "External defensives", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.")
+	AuraKind(rows, "important", "Important buffs", "Buffs Blizzard marks as important, mostly big offensive cooldowns such as Avenging Wrath or Combustion. Power Infusion and Innervate are not on Blizzard's list: they show under purgeable buffs.")
+	AuraKind(rows, "purge", "Purgeable buffs", "Short buffs that can be purged, such as Power Infusion or Power Word: Shield. Long buffs (Mark of the Wild, Fortitude) are left out.",
+		{ "auras.purgeWhich", "Which buffs", "Important ones are those Blizzard marks as important, such as Blessing of Freedom. Power Infusion is not one of them. The game doesn't let addons pick buffs on enemies by name or spell ID.", choices = ns.Auras.PURGE_WHICH, disabled = PurgeOff },
+		{ "auras.purgeMax", "Longest buff, seconds", "Buffs that last longer than this in total are left out.", min = 5, max = 60, step = 1, disabled = PurgeOff },
+		{ "auras.purgeAll", "Even if nobody can purge them", "On: every purgeable buff on an enemy shows. Off: only buffs that someone in your group can purge. Power Infusion needs this on when your group has no purge.", disabled = function() return PurgeOff() or not ns.db.auras.enemy end })
+end
 
 -- Rows that can't change anything while another setting is off are greyed out (as the Icons
 -- page's rows above are), so no setting looks like it does something when it can't.

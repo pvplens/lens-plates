@@ -1418,20 +1418,43 @@ do
   au.enabled, au.where = true, "always"
   ns.testMode = true; ns.RefreshAll()
   local h = plate.UnitFrame.lensAuras
-  local shown = 0
-  for _, f in ipairs(h and h.samples or {}) do if f:IsShown() then shown = shown + 1 end end
+  local function Samples(id)
+    local n = 0
+    local spot = h and h.spots[id]
+    if spot and spot.shown ~= false then for _, f in ipairs(spot.samples) do if f:IsShown() then n = n + 1 end end end
+    return n
+  end
+  local shown = Samples("group")
   check(shown == 5 and plate.lensAuras == nil, "auras: test mode shows one sample a kind, kept on the unit frame")
+  -- Kinds in spots of their own, the rest together, and back again.
+  au.ccOwn, au.purgeOwn, au.purgeSize, au.purgeX, au.purgeY = true, true, 40, -33, 17
+  ns.RefreshAll()
+  local purge = h.spots.purge
+  check(Samples("group") == 3 and Samples("cc") == 1 and Samples("purge") == 1, "auras: split kinds leave the group")
+  check(purge.samples[1].w == 40, "auras: a split kind has its own size")
+  au.ccOwn, au.purgeOwn, au.purgeSize, au.purgeX, au.purgeY = false, false, 24, 0, -28
+  ns.RefreshAll()
+  check(Samples("group") == 5 and Samples("cc") == 0 and Samples("purge") == 0, "auras: together again")
+  local places = {}
+  for _, k in ipairs(ns.Auras.KINDS) do
+    local key = au[k.key .. "Place"] .. au[k.key .. "X"] .. ":" .. au[k.key .. "Y"]
+    check(not places[key] and key ~= au.place .. au.x .. ":" .. au.y, "auras: " .. k.key .. " starts in a free place")
+    places[key] = true
+  end
   ns.testMode = false; ns.RefreshAll()
   -- The groups asked of Blizzard's container, on a stand-in for it.
   local real, realUtil = CreateFrame, AnchorUtil
-  local groups, made = {}, 0
+  local groups, made, longest = {}, 0, nil
   AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3 } }
   CreateFrame = function(kind, name, parent, template)
     if kind ~= "AuraContainer" then return real(kind, name, parent, template) end
     made = made + 1
     groups = {}
     local f = real("Frame", name, parent)
-    f.AddAuraGroup = function(_, key, filter) groups[key] = filter end
+    f.AddAuraGroup = function(_, key, filter, opts)
+      groups[key] = filter
+      if key == "purge" then longest = opts.candidateFilters.maxDuration end
+    end
     return f
   end
   local info = { isEnemy = true, isPlayer = true }
@@ -1443,11 +1466,35 @@ do
   check(groups.purge:find("RAID_PLAYER_DISPELLABLE", 1, true) and made == 2, "auras: allies keep the group's own dispels")
   ns.Auras.Apply(plate, "nameplate33", info)
   check(made == 2, "auras: going back to an enemy reuses its container")
+  au.friendly = false
+  -- Settings that change wait a moment before another container is made.
+  local after = C_Timer.After
+  local later
+  C_Timer.After = function(_, fn) later = fn end
+  local function Count() local n = 0 for _ in pairs(h.spots.group.containers) do n = n + 1 end return n end
+  local before = Count()
+  for size = 25, 30 do au.size = size ns.Auras.Apply(plate, "nameplate33", info) end
+  check(Count() == before, "auras: dragging a slider makes no containers")
+  later()
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(Count() == before + 1, "auras: one container once the setting is still")
+  au.size = 24
+  C_Timer.After = function(_, fn) fn() end
+  au.ccOwn = true
+  ns.Auras.Apply(plate, "nameplate33", info)
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(h.spots.cc.container and h.spots.group.container and h.spots.cc.container ~= h.spots.group.container, "auras: a split kind gets its own container")
+  au.ccOwn = false
   au.friendly, au.purgeAll, au.important = false, false, false
   ns.Auras.Apply(plate, "nameplate33", info)
+  ns.Auras.Apply(plate, "nameplate33", info)
   check(not groups.important and groups.purge == "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", "auras: both switched off again")
-  au.purgeAll, au.important = true, true
-  CreateFrame, AnchorUtil = real, realUtil
+  au.purgeAll, au.important, au.purgeWhich, au.purgeMax = true, true, "important", 20
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(groups.purge == "HELPFUL|DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE|IMPORTANT" and groups.important:find("|!DISPELLABLE", 1, true), "auras: only important purgeable buffs, each in one kind")
+  check(longest == 20, "auras: longest purgeable buff")
+  au.purgeWhich, au.purgeMax = "all", 60
+  CreateFrame, AnchorUtil, C_Timer.After = real, realUtil, after
   -- The unit leaves: Blizzard has taken the frame already.
   local uf = plate.UnitFrame
   plate.UnitFrame = nil
