@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.0"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.1"
 
 local issecret = issecretvalue or function() return false end
 
@@ -179,7 +179,7 @@ ns.defaults = {
 	auras = {
 		-- Crowd control and defensives on player plates (Auras.lua). Off by default.
 		enabled = false, where = "pvp", enemy = true, friendly = false,
-		cc = true, big = true, external = true, purge = true,
+		cc = true, big = true, external = true, important = true, purge = true, purgeAll = true,
 		size = 24, place = "right", x = 0, y = 0, timer = true,
 	},
 	-- Our own messages on screen (Notice.lua).

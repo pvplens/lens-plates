@@ -1420,8 +1420,34 @@ do
   local h = plate.UnitFrame.lensAuras
   local shown = 0
   for _, f in ipairs(h and h.samples or {}) do if f:IsShown() then shown = shown + 1 end end
-  check(shown == 4 and plate.lensAuras == nil, "auras: test mode shows one sample a kind, kept on the unit frame")
+  check(shown == 5 and plate.lensAuras == nil, "auras: test mode shows one sample a kind, kept on the unit frame")
   ns.testMode = false; ns.RefreshAll()
+  -- The groups asked of Blizzard's container, on a stand-in for it.
+  local real, realUtil = CreateFrame, AnchorUtil
+  local groups, made = {}, 0
+  AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3 } }
+  CreateFrame = function(kind, name, parent, template)
+    if kind ~= "AuraContainer" then return real(kind, name, parent, template) end
+    made = made + 1
+    groups = {}
+    local f = real("Frame", name, parent)
+    f.AddAuraGroup = function(_, key, filter) groups[key] = filter end
+    return f
+  end
+  local info = { isEnemy = true, isPlayer = true }
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(groups.important == "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", "auras: important buffs asked for")
+  check(groups.purge == "HELPFUL|DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE|!IMPORTANT", "auras: purgeable without a purger, important ones left out")
+  au.friendly = true
+  ns.Auras.Apply(plate, "nameplate33", { isFriend = true, isPlayer = true })
+  check(groups.purge:find("RAID_PLAYER_DISPELLABLE", 1, true) and made == 2, "auras: allies keep the group's own dispels")
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(made == 2, "auras: going back to an enemy reuses its container")
+  au.friendly, au.purgeAll, au.important = false, false, false
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(not groups.important and groups.purge == "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", "auras: both switched off again")
+  au.purgeAll, au.important = true, true
+  CreateFrame, AnchorUtil = real, realUtil
   -- The unit leaves: Blizzard has taken the frame already.
   local uf = plate.UnitFrame
   plate.UnitFrame = nil

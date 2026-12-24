@@ -11,6 +11,9 @@ local Auras = { name = "Auras" }
 ns.Auras = Auras
 
 -- Kind, setting, filter, border colour. Negations keep one aura in one kind, in this order.
+-- "important" is Blizzard's own flag. Power Infusion and Innervate don't carry it (MiniAuras'
+-- in-game scan, 12.1), and a spell ID filter is refused for buffs on enemies, so those two can
+-- only come in as purgeable magic: see Filter.
 Auras.KINDS = {
 	{ key = "cc", filter = "HARMFUL|CROWD_CONTROL", color = { 0.9, 0.16, 0.16 },
 		sample = "Interface\\Icons\\Ability_Rogue_KidneyShot" },
@@ -18,10 +21,12 @@ Auras.KINDS = {
 		sample = "Interface\\Icons\\Spell_Holy_DivineShield" },
 	{ key = "external", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = { 0.24, 0.86, 0.35 },
 		sample = "Interface\\Icons\\Spell_Holy_PainSupression" },
+	{ key = "important", filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = { 0.78, 0.35, 1 },
+		sample = "Interface\\Icons\\Spell_Holy_AvengineWrath" },
 	-- Short buffs only: without a cap every hour-long buff (Mark of the Wild, Fortitude,
 	-- Arcane Intellect) shows, and those crowd out what is worth a purge.
 	{ key = "purge", filter = "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = { 0.2, 0.55, 1 },
-		candidates = { maxDuration = 60 }, sample = "Interface\\Icons\\Spell_Holy_SealOfValor" },
+		candidates = { maxDuration = 60 }, sample = "Interface\\Icons\\Spell_Holy_PowerInfusion" },
 }
 local BORDER = 2
 local GAP = 2
@@ -41,9 +46,22 @@ local PLACE = {
 
 local function Settings() return ns.db.auras end
 
--- Everything that needs the container built again when it changes.
-local function BuildKey(s)
-	local parts = { s.size }
+-- Enemies only: on an ally the wide filter would show every heal over time.
+local function PurgeAll(s, isEnemy) return s.purge and s.purgeAll and isEnemy and true or false end
+
+-- The purge filter depends on two settings: whether someone in the group must be able to purge
+-- the buff, and whether important buffs already have a kind of their own.
+local function Filter(kind, s, purgeAll)
+	if kind.key ~= "purge" then return kind.filter end
+	local filter = kind.filter
+	if purgeAll then filter = filter:gsub("RAID_PLAYER_DISPELLABLE", "DISPELLABLE") end
+	if s.important then filter = filter .. "|!IMPORTANT" end
+	return filter
+end
+
+-- Everything that needs another container when it changes.
+local function BuildKey(s, purgeAll)
+	local parts = { s.size, purgeAll and "all" or "group" }
 	for _, k in ipairs(Auras.KINDS) do parts[#parts + 1] = s[k.key] and k.key or "-" end
 	return table.concat(parts, "|")
 end
@@ -100,15 +118,22 @@ local function InitFrame(auraFrame, kind, size)
 end
 
 -- The container, built for the current kinds and size. A settings change builds a new one
--- (Blizzard's aura groups can't be taken out again); the old one is switched off and hidden.
-local function Container(h, p)
+-- (Blizzard's aura groups can't be taken out again); the old one is switched off, hidden and
+-- kept, since a frame can go back and forth between an enemy and an ally.
+local function Container(h, p, isEnemy)
 	local s = Settings()
-	local key = BuildKey(s) .. "|" .. p.grow .. "|" .. tostring(s.timer)
+	local purgeAll = PurgeAll(s, isEnemy)
+	local key = BuildKey(s, purgeAll) .. "|" .. p.grow .. "|" .. tostring(s.timer)
 	if h.container and h.containerKey == key then return h.container end
 	if h.container then
 		pcall(h.container.SetEnabled, h.container, false)
 		h.container:Hide()
 		h.container = nil
+	end
+	h.containers = h.containers or {}
+	if h.containers[key] then
+		h.container, h.containerKey = h.containers[key], key
+		return h.container
 	end
 	if not (AnchorUtil and AnchorUtil.FlowDirection) then return nil end
 	local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
@@ -121,6 +146,7 @@ local function Container(h, p)
 		elementWidth = size, elementHeight = size, maximumLineSize = math.huge }
 	for _, kind in ipairs(Auras.KINDS) do
 		if s[kind.key] then
+			local filter = Filter(kind, s, purgeAll)
 			local opts = {
 				maxFrameCount = MAX_PER_KIND,
 				sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or nil,
@@ -129,11 +155,11 @@ local function Container(h, p)
 				candidateFilters = kind.candidates,
 				initializeFrame = function(auraFrame) InitFrame(auraFrame, kind, size) end,
 			}
-			local added = pcall(c.AddAuraGroup, c, kind.key, kind.filter, opts)
+			local added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
 			-- A game version without that candidate filter: the group without it beats no group.
 			if not added and opts.candidateFilters then
 				opts.candidateFilters = nil
-				added = pcall(c.AddAuraGroup, c, kind.key, kind.filter, opts)
+				added = pcall(c.AddAuraGroup, c, kind.key, filter, opts)
 			end
 			if added and c.SetAuraGroupLayout then pcall(c.SetAuraGroupLayout, c, kind.key, layout) end
 			if not added then ns.LogError("Auras", "aura group " .. kind.key .. " could not be made") end
@@ -144,7 +170,7 @@ local function Container(h, p)
 	pcall(c.SetFlowLayoutGrowthDirection, c, p.grow == "Left" and F.Left or F.Right, F.Up)
 	pcall(c.SetFlowLayoutMaximumLineSize, c, math.huge)
 	pcall(c.SetEnabled, c, false)
-	h.container, h.containerKey = c, key
+	h.container, h.containerKey, h.containers[key] = c, key, c
 	return c
 end
 
@@ -241,7 +267,7 @@ function Auras.Apply(plate, unit, info)
 		return ShowSamples(h, p)
 	end
 	HideSamples(h)
-	local c = Container(h, p)
+	local c = Container(h, p, info.isEnemy)
 	if not c then return end
 	c:Show()
 	pcall(c.SetUnit, c, unit)
