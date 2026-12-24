@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.97"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.0"
 
 local issecret = issecretvalue or function() return false end
 
@@ -176,6 +176,14 @@ ns.defaults = {
 		-- their own position.
 		allies = true, allyMode = "prefix",
 	},
+	auras = {
+		-- Crowd control and defensives on player plates (Auras.lua). Off by default.
+		enabled = false, where = "pvp", enemy = true, friendly = false,
+		cc = true, big = true, external = true, purge = true,
+		size = 24, place = "right", x = 0, y = 0, timer = true,
+	},
+	-- Our own messages on screen (Notice.lua).
+	messages = { enabled = true, top = 150, x = 0, size = 14 },
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
 	},
@@ -579,8 +587,9 @@ function ns.ResetSettings()
 	Profiles.Use(Profiles.Current())
 end
 
-function ns.Print(msg)
-	print("|cff00c0ffLens Plates|r: " .. msg)
+-- Shows on screen, never in chat (see Notice.lua). news: said without being asked.
+function ns.Print(msg, news)
+	ns.Notice.Say(msg, news)
 end
 
 -------------------------------------------------------------------------------
@@ -618,7 +627,7 @@ local function Wait(key, value)
 	ns.pendingCVars[key] = value
 	if not reloadNoted and ns.Print then
 		reloadNoted = true
-		ns.Print(L["a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then."])
+		ns.Print(L["a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then."], true)
 	end
 end
 
@@ -881,7 +890,7 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem",
+	"class", "role", "hiddenRole", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem",
 	"sigTarget", "sigFocus" }
 local function Signature(info)
 	local parts = {}
@@ -1304,7 +1313,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		local dropped = Profiles.DropSameBackups()
 		if #dropped > 0 then
 			table.sort(dropped)
-			C_Timer.After(3, function() ns.Print(L["removed duplicate profile copies: %s (each was identical to the profile it backed up)."]:format(table.concat(dropped, ", "))) end)
+			C_Timer.After(3, function() ns.Print(L["removed duplicate profile copies: %s (each was identical to the profile it backed up)."]:format(table.concat(dropped, ", ")), true) end)
 		end
 		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
@@ -1370,7 +1379,7 @@ end)
 -- Slash commands
 
 SLASH_LENSPLATES1 = "/lensplates"
-SlashCmdList.LENSPLATES = function(msg)
+local function Command(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
@@ -1392,6 +1401,9 @@ SlashCmdList.LENSPLATES = function(msg)
 		local list = ns.state.errors or {}
 		if #list == 0 then ns.Print("no errors recorded.") end
 		for i, e in ipairs(list) do ns.Print(i .. ". " .. e) end
+		if ns.state.precogHidden ~= nil then
+			ns.Print("Precognition during matches: " .. (ns.state.precogHidden and "hidden by the game" or "readable"))
+		end
 	elseif msg == "cvars" then
 		-- Every setting that decides whether plates show, then what Lens Plates changed and when.
 		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriendlyPlayers",
@@ -1424,3 +1436,4 @@ SlashCmdList.LENSPLATES = function(msg)
 		ns.Print("/lensplates edit, /lensplates test, /lensplates cvars, /lensplates name, /lensplates cast, /lensplates errors, /lensplates reset, /lensplates debug")
 	end
 end
+SlashCmdList.LENSPLATES = function(msg) ns.Notice.Collect(Command, msg) end

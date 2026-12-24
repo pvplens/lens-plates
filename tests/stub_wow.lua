@@ -107,7 +107,7 @@ local function Region(kind)
     if k == "Play" or k == "IsPlaying" then return function() end end
     if type(k) == "string" and (k:match("^Set%u") or k:match("^Get%u") or k:match("^Enable") or k:match("^Register")
     or k:match("^Start") or k:match("^Stop") or k:match("^Init") or k:match("^Generate") or k:match("^Setup")
-    or k:match("^Add") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
+    or k:match("^Add") or k:match("^Highlight") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
 end
 FRAMES = {}
 CreateFrame = function(kind, name, parent, template)
@@ -157,7 +157,17 @@ GetSpecializationInfoByID = function(id)
 GetNumSpecializationsForClassID = function(c) return c == 5 and 3 or 0 end
 GetSpecializationInfoForClassID = function(c, i) return ({ 256, 257, 258 })[i], ({ "Discipline", "Holy", "Shadow" })[i] end
 C_TooltipInfo = { GetUnit = function(u) return { lines = { { leftText = U(u).name }, { leftText = "Level 90 Void Elf (Player)" }, U(u).tipSpec and { leftText = U(u).tipSpec } or nil } } end }
-UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i) elements.specPortrait:SetTexture("secret-spec-" .. i) end }
+-- As Blizzard's: specPortrait gets the spec's icon; roleIcon gets the caller's art for the role
+-- (WORLD.arenaRoles) and is shown only when there is one.
+UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i, map)
+  if elements.specPortrait then elements.specPortrait:SetTexture("secret-spec-" .. i) end
+  if elements.roleIcon then
+    local role = WORLD.arenaRoles and WORLD.arenaRoles[i]
+    if role then elements.roleIcon:SetTexture(map[role]) end
+    elements.roleIcon:SetShown(role ~= nil)
+    elements.roleIcon:SetSize(12, 12)
+  end
+end }
 AuraUtil = { AuraFilters = { Helpful = "HELPFUL", Important = "IMPORTANT" },
   CreateFilterString = function(...) return table.concat({ ... }, "|") end }
 C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or ((n == "nameplateShowEnemies" or n == "nameplateShowAll") and "0") or "1" end,

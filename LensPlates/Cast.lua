@@ -149,6 +149,12 @@ end)
 -- secret, and then this returns false and the cast keeps its usual colour.
 local IMMUNE_AURAS = { 377362 } -- Precognition
 local function Immune(unit)
+	-- Noted once, for /lensplates errors: if the game hides Precognition during matches, this
+	-- setting can't do anything there.
+	if ns.state and ns.state.precogHidden == nil and (ns.context == "arena" or ns.context == "bg" or ns.context == "blitz")
+		and C_Secrets and C_Secrets.ShouldSpellAuraBeSecret then
+		ns.state.precogHidden = readable(call(C_Secrets.ShouldSpellAuraBeSecret, IMMUNE_AURAS[1]), "boolean")
+	end
 	local get = C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
 	if not get then return false end
 	for _, id in ipairs(IMMUNE_AURAS) do
@@ -184,6 +190,8 @@ local KIND = {
 local PaintNow
 local function Paint(bar)
 	if not bar.lensOn or bar.lensPainting then return end
+	-- A live cast ends the last one's interrupted look.
+	if bar.casting or bar.channeling or bar.reverseChanneling then bar.lensKicked = nil end
 	bar.lensPainting = true
 	local ok, err = pcall(PaintNow, bar)
 	bar.lensPainting = nil
@@ -196,6 +204,15 @@ function PaintNow(bar)
 	-- Blizzard's cast art is already coloured; own colours need a plain texture under them.
 	path = path or "Interface\\TargetingFrame\\UI-StatusBar"
 	local colors = Colors()
+	-- Interrupted or failed. In PvP the bar type is hidden, so it can't say so; this flag, set when
+	-- Blizzard plays its interrupt animation, does. Without it the bar kept the colour of the cast
+	-- that was kicked.
+	if bar.lensKicked then
+		local c = colors.interrupted
+		bar:SetStatusBarTexture(path)
+		bar:SetStatusBarColor(c.r, c.g, c.b)
+		return
+	end
 	-- Immune to kicks wins over everything but the interrupted flash: the game may also mark
 	-- the cast as can't-be-interrupted then, and immune says why.
 	if bar.unit and s.immuneCheck ~= false and readable(bar.barType, "string") ~= "interrupted" and Immune(bar.unit)
@@ -950,8 +967,14 @@ function Cast.Apply(plate, unit, info)
 		-- own OnEvent directly then, so the hook below doesn't see it).
 		if bar.SetUnit then
 			hooksecurefunc(bar, "SetUnit", function(self)
-				self.lensNotInt = nil
+				self.lensNotInt, self.lensKicked = nil, nil
 				if self.lensOn and (self.casting or self.channeling) then Paint(self) end
+			end)
+		end
+		if bar.PlayInterruptAnims then
+			hooksecurefunc(bar, "PlayInterruptAnims", function(self)
+				self.lensKicked = true
+				Paint(self)
 			end)
 		end
 		bar:HookScript("OnEvent", function(self, event)

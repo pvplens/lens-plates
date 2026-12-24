@@ -33,6 +33,8 @@ end
 -- What greys out on the Icons page: a setting that can't change anything right now.
 local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
+local function MessagesOff() return not ns.db.messages.enabled end
+local function AurasOff() return not ns.db.auras.enabled end
 local function HealerOff() local _, h = IconsGet() return not (h.enabled and (h.friendly or h.enemy)) end
 local function RoleKindOff()
 	local s = IconsGet()
@@ -121,7 +123,7 @@ Options.TABS = {
 		key = "general", name = "General",
 		owns = { "style.alwaysShow", "style.fullAlpha", "friends.enabled", "friends.where",
 			"style.hideFriendlyNpcs", "style.hideGhosts", "style.stackEnemies", "style.stackFriends",
-			"style.overlapV", "style.stackBy" },
+			"style.overlapV", "style.stackBy", "messages" },
 		rows = {
 			{ header = "Profile" },
 			{ profile = true },
@@ -146,7 +148,13 @@ Options.TABS = {
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back." },
 			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ note = "/lensplates opens these settings (Options > AddOns > Lens Plates). /lensplates edit opens them in a small window you can drag aside to watch the real plates. /lensplates test, /lensplates cvars, /lensplates errors and /lensplates reset also work in chat." },
+			{ header = "Messages" },
+			{ note = "Lens Plates shows its messages on screen, never in chat: addon lines in chat cause errors in Midnight. Answers to a command always show." },
+			{ "messages.enabled", "Show messages", "News you didn't ask for, such as a setting that waits for /reload." },
+			{ "messages.top", "Distance from the top", nil, min = 0, max = 800, step = 10, disabled = MessagesOff },
+			{ "messages.x", "Horizontal offset", nil, min = -800, max = 800, step = 10, disabled = MessagesOff },
+			{ "messages.size", "Text size", nil, min = 10, max = 30, step = 1, disabled = MessagesOff },
+			{ note = "/lensplates opens these settings (Options > AddOns > Lens Plates). /lensplates edit opens them in a small window you can drag aside to watch the real plates. /lensplates test, /lensplates cvars, /lensplates errors and /lensplates reset also work." },
 		},
 	},
 	{
@@ -263,7 +271,7 @@ Options.TABS = {
 			{ "style.npcNameSize", "NPC name size", nil, min = 8, max = 30, step = 1 },
 			{ "friends.nameSize", "Ally name size", "Allies shown as names (General tab).", min = 8, max = 30, step = 1 },
 			{ "style.friendlyClassNames", "Class colour ally names" },
-			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: arena, battleground scoreboard, and players you can read.", choices = NAME_COLORS },
+			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: battleground scoreboard and players you can read. In arena, only while the game's own class colours for arena frames are on.", choices = NAME_COLORS },
 			{ "style.hideNpcNames", "NPC names only on your target", "Hides NPC names except on your current target." },
 			{ "style.hideAllyRealm", "Hide realm on ally names", "Shows \"Gronckowski\" instead of \"Gronckowski-Silvermoon\" on players on your side." },
 			{ "style.hideEnemyRealm", "Hide realm on enemy names", "Shows \"Bust\" instead of \"Bust-Blackmoore\" on enemy players." },
@@ -299,7 +307,7 @@ Options.TABS = {
 			{ "healer.enabled", "Healer cross on healers", "Replaces any class or spec icon on healers, whatever the icon setting above." },
 			{ "healer.where", "Show in", nil, choices = ns.WHERE, disabled = HealerDisabled },
 			{ "healer.friendly", "On allied healers", "Uses group roles, and the tooltip spec outside groups.", disabled = HealerDisabled },
-			{ "healer.enemy", "On enemy healers", "Uses the scoreboard in battlegrounds and readable specs in arena.", disabled = HealerDisabled },
+			{ "healer.enemy", "On enemy healers", "Arena and battleground enemies. When the game hides who heals, the game itself draws the cross, on top of the class or spec icon.", disabled = HealerDisabled },
 			{ "healer.size", "Size (0 = same as icons)", "The cross is drawn in the Role icon style, Shape and Icon border above.", min = 0, max = 64, step = 1, disabled = HealerOff },
 			{ "healer.glow", "Glow behind healer crosses", "A soft light behind the cross, so healers stand out in a crowd.", disabled = HealerOff },
 			{ "healer.glowColor", "Glow colour", nil, disabled = function() return HealerOff() or HealerGlowOff() end },
@@ -313,7 +321,7 @@ Options.TABS = {
 			{ banner = "Shown inside arenas and Solo Shuffle only. Never in battlegrounds, Blitz or the world." },
 			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents. Arenas and Solo Shuffle only: never in battlegrounds, Blitz or the world (test mode's samples too)." },
 			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
-			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold." },
+			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold. The game hides enemy classes in arena: their numbers are coloured only while its own class colours for arena frames are on." },
 			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
 			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
 			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
@@ -353,6 +361,28 @@ Options.TABS = {
 			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
 			{ "totems.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
 			{ "totems.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
+		},
+	},
+	{
+		key = "auras", name = "CC and defensives",
+		owns = { "auras" },
+		rows = {
+			{ header = "Crowd control and defensives" },
+			{ "auras.enabled", "Show CC and defensives", "One group of icons on player plates, with the time left. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
+			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
+			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
+			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
+			{ header = "Kinds" },
+			{ "auras.cc", "Crowd control (red)", "Stuns, fears, polymorphs, roots and other loss of control, from anyone. The game has a loss of control icon of its own in its Nameplates options; switch that off if you see two.", disabled = AurasOff },
+			{ "auras.big", "Big defensives (orange)", "Their own big cooldowns, such as Ice Block or Divine Shield.", disabled = AurasOff },
+			{ "auras.external", "External defensives (green)", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.", disabled = AurasOff },
+			{ "auras.purge", "Purgeable buffs (blue)", "Buffs your group can dispel or purge that last a minute or less, such as Blessing of Freedom or Power Word: Shield. Long buffs (Mark of the Wild, Fortitude) are left out.", disabled = AurasOff },
+			{ header = "Size and position" },
+			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
+			{ "auras.size", "Icon size", nil, min = 12, max = 48, step = 1, disabled = AurasOff },
+			{ "auras.place", "Position", nil, choices = ns.Auras.PLACES, disabled = AurasOff },
+			{ "auras.x", "Horizontal offset", nil, min = -100, max = 100, step = 1, disabled = AurasOff },
+			{ "auras.y", "Vertical offset", nil, min = -60, max = 100, step = 1, disabled = AurasOff },
 		},
 	},
 }
@@ -497,6 +527,7 @@ function Options.SetValue(path, value)
 	Set(ns.db, path, value)
 	Changed()
 	OfferReload(path)
+	if path:sub(1, 9) == "messages." and ns.db.messages.enabled then ns.Notice.Sample() end
 end
 
 -- A pick from a dropdown menu: the change runs just after the menu has closed, so none of
@@ -1575,6 +1606,7 @@ local function DrawPlate(p, sample, tabKey)
 
 	DrawFrame(p, asTarget, asFocus)
 	DrawIcon(p, sample, tabKey)
+	ns.Auras.DrawPreview(p, sample, tabKey == "auras")
 	DrawCast(p, sample, tabKey)
 	p.caption:SetText((asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
 		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))

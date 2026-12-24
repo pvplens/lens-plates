@@ -1330,5 +1330,123 @@ do
   st.enabled, st.border, st.borderSize, ic.enabled, ic.enemy, ic.where, ic.enemyKind, fr.hideBars, fr.where, tt.enabled, tt.where, tt.colorBar = unpack(keep, 1, 12)
 end
 
+-- Healers whose role the game hides: the cross is drawn by the game, over the class icon.
+do
+  local errs = #(ns.state.errors or {})
+  local ic, he = ns.db.icons, ns.db.healer
+  local keep = { ic.enabled, ic.enemy, ic.where, ic.enemyKind, he.enabled, he.enemy, he.where, he.size }
+  ic.enabled, ic.enemy, ic.where, ic.enemyKind = true, true, "always", "spec"
+  he.enabled, he.enemy, he.where, he.size = true, true, "always", 40
+  WORLD.instance, WORLD.instanceID = "arena", 901
+  WORLD.scores = {}
+  WORLD.arenaRoles = { "DAMAGER", "HEALER" }
+  WORLD.arena = { arena1 = { player = true, name = "Hidone", class = SECRET }, arena2 = { player = true, name = "Hidtwo", class = SECRET } }
+  WORLD.units.nameplate31 = { player = true, name = "Hidone", class = SECRET, role = SECRET }
+  WORLD.units.nameplate32 = { player = true, name = "Hidtwo", class = SECRET, role = SECRET }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate31") fire("NAME_PLATE_UNIT_ADDED", "nameplate32")
+  TICK()
+  local function Hidden(u) return PLATES[u].UnitFrame.lensHolder.icon.hidden end
+  local h1, h2 = Hidden("nameplate31"), Hidden("nameplate32")
+  check(h2 and h2.shown and (h2.tex.texture or ""):lower():find("healer") and h2.w == 40, "hidden healer in arena: cross drawn by the game")
+  check(h1 and (h1.tex.texture or "") == "", "hidden healer in arena: nothing on a damage dealer")
+  check(PLATES.nameplate32.UnitFrame.lensHolder.icon.shown, "hidden healer: spec icon stays underneath")
+  he.enemy = false; ns.RefreshAll()
+  check(not h2.shown, "hidden healer: off with 'On enemy healers'")
+  he.enemy = true; ns.RefreshAll()
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate32")
+  check(not h2.shown, "hidden healer: gone with its plate")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate31")
+  WORLD.units.nameplate31, WORLD.units.nameplate32 = nil, nil
+
+  -- Battleground: the scoreboard's hidden role goes to a sprite sheet, only on healing classes.
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "pvp", 902, {}
+  WORLD.scores = {
+    { name = "Hidpriest", classToken = "PRIEST", faction = 0, roleAssigned = SECRET, talentSpec = SECRET },
+    { name = "Hidmage", classToken = "MAGE", faction = 0, roleAssigned = SECRET, talentSpec = SECRET },
+  }
+  WORLD.units.nameplate31 = { player = true, name = "Hidpriest", class = SECRET, role = SECRET }
+  WORLD.units.nameplate32 = { player = true, name = "Hidmage", class = SECRET, role = SECRET }
+  local cells = 0
+  ns.Data.scoreDirty = true
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate31") fire("NAME_PLATE_UNIT_ADDED", "nameplate32")
+  ns.Data.scoreDirty = true
+  TICK()
+  local b1 = Hidden("nameplate31")
+  for _, name in ipairs({ "tex", "disc", "border" }) do
+    b1[name].SetSpriteSheetCell = function(_, cell, rows, cols) if issecretvalue(cell) and rows == 2 and cols == 8 then cells = cells + 1 end end
+  end
+  ns.RefreshAll()
+  check(b1.shown and cells >= 1 and (b1.tex.texture or ""):find("HiddenHealer"), "hidden healer in a battleground: sheet cell picked by the hidden role")
+  local b2 = Hidden("nameplate32")
+  check(not (b2 and b2.shown), "hidden healer: never on a class that can't heal")
+  check(#(ns.state.errors or {}) == errs, "hidden healer: no errors", (ns.state.errors or {})[1])
+  -- A game version that refuses: no cross, the class icon stays, one entry in the error list.
+  b1.tex.SetSpriteSheetCell = function() error("secret value refused") end
+  ns.RefreshAll()
+  check(not b1.shown and PLATES.nameplate31.UnitFrame.lensHolder.icon.shown, "hidden healer: refused by the game leaves the class icon")
+  ns.state.errors = {}
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate31") fire("NAME_PLATE_UNIT_REMOVED", "nameplate32")
+  WORLD.units.nameplate31, WORLD.units.nameplate32, WORLD.scores, WORLD.arenaRoles = nil, nil, {}, nil
+  ic.enabled, ic.enemy, ic.where, ic.enemyKind, he.enabled, he.enemy, he.where, he.size = unpack(keep, 1, 8)
+end
+
+-- A kicked cast takes the Interrupted colour when the game hides the bar's type (PvP).
+do
+  local bar = Region and Region("StatusBar") or CreateFrame("StatusBar")
+  local got
+  bar.SetStatusBarColor = function(_, r, g, b) got = { r, g, b } end
+  bar.lensOn, bar.barType, bar.unit, bar.lensKicked = true, SECRET, "nameplate1", true
+  ns.Cast.Paint(bar)
+  local c = ns.db.cast.interrupted
+  check(got and got[1] == c.r and got[2] == c.g, "kicked cast: Interrupted colour with a hidden bar type")
+  bar.casting = true
+  ns.Cast.Paint(bar)
+  check(bar.lensKicked == nil, "kicked cast: the next cast starts clean")
+end
+
+-- CC and defensives: off by default, kept on the unit frame.
+do
+  local au = ns.db.auras
+  check(au.enabled == false, "auras: off by default")
+  local errs = #(ns.state.errors or {})
+  WORLD.instance, WORLD.instanceID = "none", nil
+  WORLD.units.nameplate33 = { player = true, name = "Auraguy", class = "MAGE" }
+  fire("PLAYER_ENTERING_WORLD") fire("NAME_PLATE_UNIT_ADDED", "nameplate33")
+  local plate = PLATES.nameplate33
+  au.enabled, au.where = true, "always"
+  ns.testMode = true; ns.RefreshAll()
+  local h = plate.UnitFrame.lensAuras
+  local shown = 0
+  for _, f in ipairs(h and h.samples or {}) do if f:IsShown() then shown = shown + 1 end end
+  check(shown == 4 and plate.lensAuras == nil, "auras: test mode shows one sample a kind, kept on the unit frame")
+  ns.testMode = false; ns.RefreshAll()
+  -- The unit leaves: Blizzard has taken the frame already.
+  local uf = plate.UnitFrame
+  plate.UnitFrame = nil
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate33")
+  check(not h.shown, "auras: gone from a frame Blizzard took back")
+  plate.UnitFrame = uf
+  WORLD.units.nameplate33 = nil
+  au.enabled, au.where = false, "pvp"
+  check(#(ns.state.errors or {}) == errs, "auras: no errors")
+end
+
+-- Messages: on screen, news only while switched on, long answers in the window.
+do
+  local said = {}
+  ns.Notice.Echo = function(t) said[#said + 1] = t end
+  ns.db.messages.enabled = false
+  ns.Print("news", true)
+  check(#said == 0, "messages: news off")
+  ns.Print("answer")
+  check(#said == 1 and ns.Notice.toast.shown, "messages: answers always show")
+  ns.db.messages.enabled = true
+  SlashCmdList.LENSPLATES("cvars")
+  check(ns.Notice.window and ns.Notice.window.shown and ns.Notice.window.text:find("nameplateShowAll"), "messages: a long answer opens in the window")
+  ns.Notice.Echo = nil
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

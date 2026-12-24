@@ -717,7 +717,9 @@ local function ColorName(name)
 	local color = name.lensColor
 	if color then
 		name.lensPainting = true
-		name:SetTextColor(color.r, color.g, color.b)
+		-- An arena enemy's class colour is hidden numbers (Data.HiddenClassColor): a game version
+		-- that refuses them leaves the name as Blizzard coloured it.
+		pcall(name.SetTextColor, name, color.r, color.g, color.b)
 		name.lensPainting = nil
 	end
 end
@@ -884,6 +886,9 @@ function Style.Apply(plate, unit, info)
 		if info.isPlayer and info.isEnemy then
 			if s.enemyNameColor == "class" and info.class then
 				color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+			elseif s.enemyNameColor == "class" then
+				local r, g, b = ns.Data.HiddenClassColor(info)
+				if type(r) ~= "nil" then color = { r = r, g = g, b = b } end
 			elseif s.enemyNameColor == "white" then
 				color = WHITE
 			end
