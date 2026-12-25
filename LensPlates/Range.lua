@@ -151,7 +151,7 @@ Range.Tick = Tick
 
 function Range.Apply(plate, unit, info)
 	local uf, db = plate.UnitFrame, ns.db.range
-	local sample = ns.testMode and info.testTarget and ns.previewTab == "range" or false
+	local sample = ns.testMode and info.testTarget and ns.PreviewShows("range") or false
 	if not (db.enabled and info.isEnemy and ns.ShowsHere(db.where)) then return Range.Clear(plate) end
 	local r = uf.lensRange
 	if not r then

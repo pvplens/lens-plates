@@ -65,6 +65,8 @@ for _, tab in ipairs(ns.Options.TABS) do
   add(where, tab.name)
   for _, row in ipairs(tab.rows) do
     add(where, row.header) add(where, row.note) add(where, row.banner) add(where, row.button) add(where, row.tooltip)
+    add(where, row.link) add(where, row.text)
+    for _, b in ipairs(row.buttons or {}) do add(where, b[1]) add(where, b[2]) end
     if row[1] then add(where, row[2]) add(where, row[3]) end
     if row.choices then choices(where, row.choices) end
   end

@@ -65,6 +65,23 @@ local function HealerGlowOff() return not (ns.db.healer.enabled and ns.db.healer
 local function MatchingBGLens()
 	return ns.db.style.matchBGLens and ns.Style.HasBGLens and ns.Style.HasBGLens() and true or false
 end
+-- BG Lens page.
+local BGLENS_URL = "https://www.curseforge.com/wow/addons/lens-bg"
+local SITE_URL = "https://pvplens.com/?utm_source=lensplates"
+local DISCORD_URL = "https://discord.gg/QVZaZCM9st"
+local SYNC = { { false, "Off" }, { true, "Follow BG Lens" } }
+local function HasBGLens() return ns.Style.HasBGLens() end
+local function NoBGLens() return not HasBGLens() end
+-- Who leads the shared look right now, in words.
+local function SyncStatus()
+	local state = ns.Style.SyncState()
+	if state.leader == "bglens" then
+		return L["BG Lens leads. Your plates use its bar (%s) and font (%s). Your own picks on the Health bars and Names pages wait until you choose Off."]:format(state.textureName, state.fontName)
+	elseif state.leader == "lensplates" then
+		return L["Lens Plates leads. BG Lens uses your bar (%s) and font (%s)."]:format(state.textureName, state.fontName)
+	end
+	return L["Not synced. Each addon uses its own bar and font."]
+end
 local TOTEM_GLOW = { { "off", "Off" }, { "important", "Important totems only" }, { "all", "All totems" } }
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
@@ -120,35 +137,46 @@ local function Fonts()
 	return list
 end
 
--- Cast bar fonts: the Names tab's font by default, or any font of their own.
+-- Cast bar fonts: the Names page's font by default, or any font of their own.
 local function CastFonts()
 	local list = { { "names", "Same as Names" } }
 	for _, entry in ipairs(Fonts()) do list[#list + 1] = entry end
 	return list
 end
 
--- Each tab: the settings it owns (for Reset) and its rows. A row is a header, a note, or a
--- control: { "group.key", label, tooltip, choices = ... | min/max/step }.
+-- Each page: its rows, in groups that each start with a header. A row is a header, a note, or a
+-- control: { "group.key", label, tooltip, choices = ... | min/max/step }. when = function leaves
+-- a row off while it returns false. Reset puts back exactly the settings the page shows.
 Options.TABS = {
 	{
-		key = "general", name = "General",
-		owns = { "style.alwaysShow", "style.fullAlpha", "friends.enabled", "friends.where",
-			"style.hideFriendlyNpcs", "style.hideGhosts", "style.stackEnemies", "style.stackFriends",
-			"style.overlapV", "style.stackBy", "messages" },
+		key = "general", name = "General", noPreview = true,
 		rows = {
 			{ header = "Profile" },
+			{ note = "Changes save to this profile as you make them. New copies the current profile." },
 			{ profile = true },
-			{ note = "Every change saves to this profile as you make it; switching profiles never loses it (WoW writes it to disk when you log out or /reload). New characters start on the default profile (on new installs, a profile called Default). New copies the current profile; Rename keeps its settings." },
 			{ header = "Presets" },
-			{ note = "Each preset has a profile of its own; pressing it switches to that profile. If you've changed it, you're asked whether to switch to your version or start it over (your version is then kept as \"(old)\"). Hover a preset to see what it sets." },
-			{ button = "Minimal", tooltip = PresetText("minimal"), click = function() Options.ApplyPreset("minimal") end },
-			{ button = "Arena", tooltip = PresetText("arena"), click = function() Options.ApplyPreset("arena") end },
-			{ button = "Blitz", tooltip = PresetText("blitz"), click = function() Options.ApplyPreset("blitz") end },
-
+			{ note = "Each preset has its own profile. Your changes are never overwritten without asking." },
+			{ buttons = {
+				{ "Minimal", PresetText("minimal"), function() Options.ApplyPreset("minimal") end },
+				{ "Arena", PresetText("arena"), function() Options.ApplyPreset("arena") end },
+				{ "Blitz", PresetText("blitz"), function() Options.ApplyPreset("blitz") end },
+			} },
+			{ header = "More from Lens" },
+			{ note = "Addons can't open a browser, so each button gives you the address to copy." },
+			{ link = "BG Lens", url = BGLENS_URL, text = "Both teams in a battleground as two rosters, healers on top." },
+			{ link = "pvplens.com", url = SITE_URL, text = "Replays and reports of your battlegrounds and arenas." },
+			{ link = "Lens Discord", url = DISCORD_URL, text = "News, help, bug reports and ideas." },
+			{ header = "Commands" },
+			{ note = "/lensplates opens these settings. /lensplates edit opens them in a small window you can drag aside. /lensplates test shows samples on the plates around you. /lensplates reset puts the profile back to its defaults." },
+		},
+	},
+	{
+		key = "show", name = "Which plates show",
+		rows = {
 			{ header = "Which plates show" },
 			{ "style.alwaysShow", "Always show nameplates", "Plates on everyone in range, not only your target and units in combat. Off gives you your own game setting back." },
-			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar. Size and colour are on the Names tab." },
-			{ "friends.where", "Allies as names in", nil, choices = ns.WHERE },
+			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back." },
+			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
 			{ "style.fullAlpha", "Same size and brightness for every plate", "Stops Blizzard fading plates with distance and behind walls, shrinking them with distance, and drawing elites and bosses bigger. Your target can still be bigger (Target and focus page)." },
 			{ header = "Stacking" },
 			{ note = "Stacked plates push each other apart when they meet; plates that don't stack can sit on top of each other." },
@@ -156,55 +184,90 @@ Options.TABS = {
 			{ "style.stackFriends", "Stack friendly plates", "Friendly plates (allies, guards, dummies) move apart instead of overlapping." },
 			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5, floor = 50 },
 			{ "style.stackBy", "Plates push apart by", "What counts when two plates meet. Bar and name keeps names off a neighbour's bar; Bar only stacks tightest; Plate box is Blizzard's.", choices = STACK_BY },
-			{ header = "Other" },
-			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back." },
-			{ "style.hideGhosts", "Hide names and icons of dead players", "Dead and released players (ghosts) are invisible but keep their plate, so their name floats on empty ground." },
-			{ header = "Messages" },
-			{ note = "Lens Plates shows its messages on screen, never in chat: addon lines in chat cause errors in Midnight. Answers to a command always show." },
+			{ header = "Enemies out of range" },
+			{ note = "Enemies you can't reach fade, so the ones you can reach stand out. In test mode, your target fades in and out while this page is open." },
+			{ note = "This character has no spell to measure range with, so nothing fades.", when = function() return ns.Range.Spell() == nil end },
+			{ "range.enabled", "Fade enemies out of range" },
+			{ "range.where", "Fade in", nil, choices = ns.WHERE },
+			{ "range.by", "Measured with", "Your main ranged spell: Frostbolt, Judgment, Heroic Throw and the like, usually 30 to 40 yards. Your kick: fades everyone you couldn't interrupt from where you stand, which is melee range for most melee classes. With no kick, your ranged spell is used.", choices = RANGE_BY },
+			{ "range.alpha", "Opacity out of range, %", "Lower fades more. Together with Other plates' opacity and Blizzard's own fading, a plate never goes below 30%.", min = 30, max = 90, step = 5 },
+			{ "range.keepCasts", "Keep cast bars bright", "A cast from an enemy out of range still shows at full strength." },
+			{ "range.keepTarget", "Never fade your target" },
+			{ header = "On-screen messages" },
+			{ note = "Lens Plates shows its messages on screen, never in chat. Answers to a command always show." },
 			{ "messages.enabled", "Show messages", "News you didn't ask for, such as a setting that waits for /reload." },
 			{ "messages.top", "Distance from the top", nil, min = 0, max = 800, step = 10, disabled = MessagesOff },
 			{ "messages.x", "Horizontal offset", nil, min = -800, max = 800, step = 10, disabled = MessagesOff },
 			{ "messages.size", "Text size", nil, min = 10, max = 30, step = 1, disabled = MessagesOff },
-			{ note = "/lensplates opens these settings (Options > AddOns > Lens Plates). /lensplates edit opens them in a small window you can drag aside to watch the real plates. /lensplates test, /lensplates cvars, /lensplates errors and /lensplates reset also work." },
 		},
 	},
 	{
-		key = "bars", name = "Bars",
-		owns = { "style.plateWidth", "style.enemyHeight", "style.friendlyHeight", "style.raise", "style.matchBGLens", "style.texture", "friends.hideBars",
-			"style.contrast", "style.enemyClassBars", "style.friendlyClassBars", "style.healthText",
-			"style.border", "style.borderSize", "style.borderColor", "style.healthTextPos", "style.healthTextSize",
-			"absorb" },
+		key = "bars", name = "Health bars",
 		rows = {
 			{ header = "Size" },
 			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat. 60 is the narrowest; 0 puts Blizzard's width back.", min = 0, max = 300, step = 5, floor = 60 },
 			{ "style.enemyHeight", "Enemy bar height (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
-			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
 			{ "style.raise", "Raise plates above heads", "Moves every plate up by this many pixels, so bars sit clear of the character instead of over them.", min = 0, max = 60, step = 2 },
 			{ header = "Look" },
-			{ "style.matchBGLens", "Sync Lens styling", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed. If BG Lens's Sync Lens styling is on too, BG Lens leads: Lens Plates follows it and BG Lens keeps its own bar and font.", disabled = function() return not ns.Style.HasBGLens() end },
-			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Sync Lens styling is on.", choices = Textures, disabled = MatchingBGLens },
+			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Sync Lens styling (BG Lens page) is on.", choices = Textures, disabled = MatchingBGLens },
 			{ "style.contrast", "Bar contrast", "Blizzard's: see-through empty bar. Solid dark: the ground never shows through the empty part. Brighter: a lighter empty bar and slightly lifted colours, so dark class colours (warlock, death knight, priest) read at a glance on dark ground.", choices = CONTRAST },
-			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
 			{ "style.enemyClassBars", "Class colour enemy player bars", "Off: plain red bars." },
-			{ "style.friendlyClassBars", "Class colour friendly player bars", "Off: plain green bars." },
+			{ header = "Health text" },
 			{ "style.healthText", "Health text", "Percent, amount, or both, as Blizzard draws them.", choices = HEALTH_TEXT },
 			{ "style.healthTextPos", "Health text position", "Beside the bar keeps the number off the bar itself. Needs Health text set to something.", choices = HEALTH_POS },
 			{ "style.healthTextSize", "Health text size (0 = Blizzard's)", nil, min = 0, max = 24, step = 1 },
+			{ header = "Border" },
+			{ "style.border", "Own border on every bar", "A border around every health bar. Your target and focus can have their own on the Target and focus page." },
+			{ "style.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size, so a thin border stays visible in a fight.", min = 1, max = 8, step = 1 },
+			{ "style.borderColor", "Border colour" },
 			{ header = "Absorbs" },
 			{ note = "Shows shields like Power Word: Shield on the health bar." },
 			{ "absorb.enabled", "Absorb bar", "Drawn as a share of maximum health. Test mode shows a sample on every plate." },
 			{ "absorb.side", "Absorb bar grows", nil, choices = SIDES },
 			{ "absorb.color", "Absorb colour" },
 			{ "absorb.alpha", "Absorb opacity", nil, min = 10, max = 100, step = 5 },
-			{ header = "Border" },
-			{ "style.border", "Own border on every bar", "A border around every health bar. Your target and focus can have their own on the Target and focus page." },
-			{ "style.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size, so a thin border stays visible in a fight.", min = 1, max = 8, step = 1 },
-			{ "style.borderColor", "Border colour" },
+		},
+	},
+	{
+		key = "names", name = "Names",
+		rows = {
+			{ header = "Font" },
+			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Greyed out while Sync Lens styling (BG Lens page) is on.", choices = Fonts, disabled = MatchingBGLens },
+			{ "style.outline", "Outline", nil, choices = OUTLINES },
+			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
+			{ header = "Enemy names" },
+			{ "style.nameSize", "Enemy name size", "Enemy players, and allies that show a bar.", min = 8, max = 30, step = 1 },
+			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: battleground scoreboard and players you can read. In arena, only while the game's own class colours for arena frames are on.", choices = NAME_COLORS },
+			{ "style.hideEnemyRealm", "Hide realm on enemy names", "Shows \"Bust\" instead of \"Bust-Blackmoore\" on enemy players." },
+			{ header = "NPC names" },
+			{ "style.npcNameSize", "NPC name size", nil, min = 8, max = 30, step = 1 },
+			{ "style.nameWidth", "NPC name max width (0 = no limit)", "Cuts long NPC names with ... so they don't run into neighbouring plates. Player names are never cut.", min = 0, max = 300, step = 5 },
+			{ "style.hideNpcNames", "NPC names only on your target", "Hides NPC names except on your current target." },
+			{ header = "Position on plates with a bar" },
+			{ "style.nameAbove", "Name above the health bar", "Off: Blizzard's own place. Allies shown as names keep theirs." },
+			{ "style.nameAlign", "Alignment", nil, choices = ALIGNS },
+			{ "style.nameY", "Height above the bar", nil, min = -10, max = 20, step = 1 },
+		},
+	},
+	{
+		key = "allies", name = "Allies",
+		rows = {
+			{ header = "Names instead of plates" },
+			{ "friends.enabled", "Show allies as names", "Friendly and other-faction players as class-coloured names without a health bar." },
+			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack." },
+			{ "friends.where", "Do this in", "Where the two settings above apply.", choices = ns.WHERE },
+			{ header = "Names" },
+			{ "friends.nameSize", "Ally name size", "Allies shown as names.", min = 8, max = 30, step = 1 },
+			{ "style.friendlyClassNames", "Class colour ally names" },
+			{ "style.hideAllyRealm", "Hide realm on ally names", "Shows \"Gronckowski\" instead of \"Gronckowski-Silvermoon\" on players on your side." },
+			{ header = "Health bars" },
+			{ note = "For friendly plates that show a bar." },
+			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
+			{ "style.friendlyClassBars", "Class colour friendly player bars", "Off: plain green bars." },
 		},
 	},
 	{
 		key = "target", name = "Target and focus",
-		owns = { "target", "focus", "style.targetScale", "style.nonTargetAlpha" },
 		rows = {
 			{ header = "Your target" },
 			{ "target.enabled", "Mark your target", "Border, arrows, bar height and lift below. Off leaves your target as Blizzard draws it." },
@@ -212,13 +275,11 @@ Options.TABS = {
 			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5, floor = 80 },
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
 			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5, floor = 30 },
+			{ header = "Target border" },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
-			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size. Also used for your focus.", min = 1, max = 8, step = 1 },
 			{ "target.borderColor", "Border colour" },
-			{ "target.outline", "Black outline on the border", "A thin black line inside and outside the border, so it still shows on light class colours (Warrior, Priest, Rogue, Paladin) and bright ground. Also used for your focus.", disabled = function() return not ns.db.target.border and not ns.db.focus.border end },
+			{ header = "Target arrows" },
 			{ "target.arrows", "Arrows", "Arrows pointing at your target's bar." },
-			{ "target.arrowPlace", "Arrow position", "Also used for your focus.", choices = ARROW_PLACE },
-			{ "target.arrowSize", "Arrow size", "Also used for your focus.", min = 8, max = 40, step = 1 },
 			{ "target.arrowColor", "Arrow colour" },
 			{ header = "Your focus" },
 			{ "focus.enabled", "Mark your focus", "Border and arrows below. Off leaves your focus as Blizzard draws it." },
@@ -226,83 +287,15 @@ Options.TABS = {
 			{ "focus.borderColor", "Border colour" },
 			{ "focus.arrows", "Arrows" },
 			{ "focus.arrowColor", "Arrow colour" },
-		},
-	},
-	{
-		key = "cast", name = "Cast bars",
-		owns = { "cast" },
-		rows = {
-			{ "cast.enabled", "Style cast bars", "Off: Blizzard's cast bars, exactly as the game draws them." },
-			{ "cast.enemy", "Cast bars on enemies" },
-			{ "cast.friendly", "Cast bars on allies", "Only plates that show a bar: name-only allies have no cast bar." },
-			{ header = "Size and look" },
-			{ "cast.height", "Height (0 = Blizzard's)", nil, min = 0, max = 30, step = 1 },
-			{ "cast.width", "Width (0 = plate width)", "Centred under the health bar.", min = 0, max = 300, step = 5 },
-			{ "cast.texture", "Texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
-			{ header = "Text and icon" },
-			{ "cast.showName", "Spell name" },
-			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
-			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
-			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
-			{ "cast.whoKicked", "Who interrupted", "On a kicked cast: the name of the player who stopped it, in their class colour. The icon is their class's usual kick: the game doesn't say which spell it was.", choices = WHO_KICKED },
-			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
-			{ "cast.outline", "Outline", nil, choices = OUTLINES },
-			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
-			{ "cast.showIcon", "Spell icon" },
-			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
-			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
-			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
-			{ "cast.precogShield", "Precognition shield", "A shield before the spell name while an enemy player casts with Precognition, so no kick will land. Other casts you can't kick only get the \"Can't be interrupted\" colour." },
-			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
-			{ header = "Highlights" },
-			{ note = "Blizzard's own markers for casts that matter." },
-			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },
-			{ "cast.highlightOnMe", "Highlight casts at you", "Blizzard's marker when you are the spell's target." },
-			{ header = "Your kick" },
-			{ note = "On enemy casts you can kick, with the interrupt you have." },
-			{ "cast.kickCheck", "Show when your kick isn't ready", "Enemy casts you could kick use the colour below while your interrupt is on cooldown, or if you have none." },
-			{ "cast.noKick", "Kick not ready", "Purple by default." },
-			{ "cast.kickLine", "Line where your kick is back", "While your interrupt is on cooldown, a line on the cast bar marks the moment it's ready again. No line: it won't be back before the cast ends." },
-			{ "cast.kickLineColor", "Line colour" },
-			{ "cast.kickIcon", "Kick icon", "Your interrupt's icon beside the cast bar, with its cooldown and the seconds left.", choices = KICK_ICON },
-			{ "cast.kickIconPlace", "Kick icon position", "Next to the spell icon when that is outside the bar on the same side.", choices = KICK_ICON_PLACE },
-			{ "cast.kickIconSize", "Kick icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
-			{ header = "Colours" },
-			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
-			{ "cast.uninterruptible", "Can't be interrupted", "Grey by default." },
-			{ "cast.channel", "Channel" },
-			{ "cast.interrupted", "Interrupted or failed" },
-		},
-	},
-	{
-		key = "names", name = "Names",
-		owns = { "style.font", "style.outline", "style.shadow", "style.nameAbove", "style.nameAlign", "style.nameY",
-			"style.nameWidth", "style.nameSize", "friends.nameSize", "style.friendlyClassNames",
-			"style.npcNameSize", "style.enemyNameColor", "style.hideNpcNames", "style.hideAllyRealm", "style.hideEnemyRealm" },
-		rows = {
-			{ header = "Font" },
-			{ "style.font", "Font", "Lens Bold, tight has narrower letter spacing. SharedMedia fonts are listed too. Also used for arena numbers. Greyed out while Sync Lens styling (Bars page) is on.", choices = Fonts, disabled = MatchingBGLens },
-			{ "style.outline", "Outline", nil, choices = OUTLINES },
-			{ "style.shadow", "Shadow", "Drop shadow behind names and arena numbers." },
-			{ header = "Size and colour" },
-			{ "style.nameSize", "Enemy name size", "Enemy players, and allies that show a bar.", min = 8, max = 30, step = 1 },
-			{ "style.npcNameSize", "NPC name size", nil, min = 8, max = 30, step = 1 },
-			{ "friends.nameSize", "Ally name size", "Allies shown as names (General tab).", min = 8, max = 30, step = 1 },
-			{ "style.friendlyClassNames", "Class colour ally names" },
-			{ "style.enemyNameColor", "Enemy player name colour", "Class colour where the game gives the class: battleground scoreboard and players you can read. In arena, only while the game's own class colours for arena frames are on.", choices = NAME_COLORS },
-			{ "style.hideNpcNames", "NPC names only on your target", "Hides NPC names except on your current target." },
-			{ "style.hideAllyRealm", "Hide realm on ally names", "Shows \"Gronckowski\" instead of \"Gronckowski-Silvermoon\" on players on your side." },
-			{ "style.hideEnemyRealm", "Hide realm on enemy names", "Shows \"Bust\" instead of \"Bust-Blackmoore\" on enemy players." },
-			{ header = "Position on plates with a bar" },
-			{ "style.nameAbove", "Name above the health bar", "Off: Blizzard's own place. Allies shown as names keep theirs." },
-			{ "style.nameAlign", "Alignment", nil, choices = ALIGNS },
-			{ "style.nameY", "Height above the bar", nil, min = -10, max = 20, step = 1 },
-			{ "style.nameWidth", "NPC name max width (0 = no limit)", "Cuts long NPC names with ... so they don't run into neighbouring plates. Player names are never cut.", min = 0, max = 300, step = 5 },
+			{ header = "Shared by target and focus" },
+			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size.", min = 1, max = 8, step = 1 },
+			{ "target.outline", "Black outline on the border", "A thin black line inside and outside the border, so it still shows on light class colours (Warrior, Priest, Rogue, Paladin) and bright ground.", disabled = function() return not ns.db.target.border and not ns.db.focus.border end },
+			{ "target.arrowPlace", "Arrow position", "Where the arrows sit on the bar.", choices = ARROW_PLACE },
+			{ "target.arrowSize", "Arrow size", "The same size for target and focus.", min = 8, max = 40, step = 1 },
 		},
 	},
 	{
 		key = "icons", name = "Icons",
-		owns = { "icons", "healer" },
 		rows = {
 			{ header = "Class, spec and role icons" },
 			{ note = "Used everywhere, arenas included." },
@@ -313,11 +306,13 @@ Options.TABS = {
 			{ "icons.enemy", "On enemies", "In battlegrounds enemy classes come from the scoreboard.", disabled = IconsDisabled },
 			{ "icons.enemyKind", "Enemy icon", "Arena specs are drawn by the game.", choices = KINDS, disabled = EnemyKindOff },
 			{ "icons.roleShow", "Role icons on", "Who gets a role icon when Ally or Enemy icon is Role. Everyone: tanks, healers and damage, with the class icon where the game gives no role. The others show nothing on the roles left out. No one: no role icons at all.", choices = ROLE_SHOW, disabled = RoleKindOff },
+			{ header = "Icon look" },
 			{ "icons.roleStyle", "Role icon style", "How role icons and healer crosses are drawn. Blizzard gold ring: Blizzard's own role art. Dark disc: shaded symbols on a dark disc, in the shape below. Symbol only: coloured symbols with no background.", choices = ROLE_STYLES, disabled = NoRoleArt },
 			{ "icons.shape", "Shape", "Class and spec icons, the healer disc and plain symbols. Blizzard's ringed icons stay round.", choices = SHAPES, disabled = NoIconArt },
 			{ "icons.border", "Icon border", "A border on class, spec and role icons and healer crosses, in the shape above. Flag and orb icons stay as drawn. The border is drawn inside the icon size, so every icon is the same size.", disabled = NoIconArt },
 			{ "icons.borderSize", "Border width", nil, min = 1, max = 6, step = 1, disabled = NoBorder },
 			{ "icons.borderColor", "Border colour", nil, disabled = NoBorder },
+			{ header = "Size and position" },
 			{ "icons.size", "Size", nil, min = 12, max = 64, step = 1, disabled = IconSizeOff },
 			{ "icons.x", "Horizontal offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -100, max = 100, step = 1, disabled = SlotOff },
 			{ "icons.y", "Vertical offset", "Also moves healer crosses and carrier icons, which use the same slot.", min = -50, max = 100, step = 1, disabled = SlotOff },
@@ -332,58 +327,65 @@ Options.TABS = {
 		},
 	},
 	{
-		key = "arena", name = "Arena",
-		owns = { "arena" },
+		key = "cast", name = "Cast bars",
 		rows = {
-			{ header = "Arena numbers" },
-			{ banner = "Shown inside arenas and Solo Shuffle only. Never in battlegrounds, Blitz or the world." },
-			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents. Arenas and Solo Shuffle only: never in battlegrounds, Blitz or the world (test mode's samples too)." },
-			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
-			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold. The game hides enemy classes in arena: their numbers are coloured only while its own class colours for arena frames are on." },
-			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
-			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
-			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
-			{ header = "Your team" },
-			{ banner = "Party numbers on your teammates, inside arenas and Solo Shuffle only." },
-			{ "arena.allies", "Numbers on your team", "Party numbers (1, 2) on your teammates' plates, placed on their own, since they are often names only with no health bar." },
-			{ "arena.allyMode", "Position", nil, choices = ARENA_MODES },
-			{ note = "Size, class colour and offsets are shared with enemy numbers. The font is set on the Names tab." },
+			{ header = "Cast bars" },
+			{ note = "Off leaves Blizzard's cast bars exactly as the game draws them." },
+			{ "cast.enabled", "Style cast bars", "Off: Blizzard's cast bars, exactly as the game draws them." },
+			{ "cast.enemy", "Cast bars on enemies" },
+			{ "cast.friendly", "Cast bars on allies", "Only plates that show a bar: name-only allies have no cast bar." },
+			{ header = "Size and look" },
+			{ "cast.height", "Height (0 = Blizzard's)", nil, min = 0, max = 30, step = 1 },
+			{ "cast.width", "Width (0 = plate width)", "Centred under the health bar.", min = 0, max = 300, step = 5 },
+			{ "cast.texture", "Texture", "Textures from SharedMedia addons are listed too.", choices = Textures },
+			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
+			{ header = "Spell name and target" },
+			{ "cast.showName", "Spell name" },
+			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
+			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
+			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
+			{ header = "Spell icon" },
+			{ "cast.showIcon", "Spell icon" },
+			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
+			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
+			{ header = "Time left and interrupts" },
+			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
+			{ "cast.whoKicked", "Who interrupted", "On a kicked cast: the name of the player who stopped it, in their class colour. The icon is their class's usual kick: the game doesn't say which spell it was.", choices = WHO_KICKED },
+			{ header = "Text" },
+			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
+			{ "cast.outline", "Outline", nil, choices = OUTLINES },
+			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
+			{ header = "Highlights" },
+			{ note = "Blizzard's own markers for casts that matter." },
+			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },
+			{ "cast.highlightOnMe", "Highlight casts at you", "Blizzard's marker when you are the spell's target." },
+			{ header = "Colours" },
+			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
+			{ "cast.uninterruptible", "Can't be interrupted", "Grey by default." },
+			{ "cast.channel", "Channel" },
+			{ "cast.interrupted", "Interrupted or failed" },
 		},
 	},
 	{
-		key = "bgs", name = "Battlegrounds",
-		owns = { "carriers" },
+		key = "kick", name = "Your kick",
 		rows = {
-			{ header = "Flag and orb carriers" },
-			{ "carriers.enabled", "Show carriers", "Flag and orb icons on carriers of both teams, in battlegrounds and Blitz." },
-			{ "carriers.flags", "Flags" },
-			{ "carriers.orbs", "Orbs" },
-			{ "carriers.size", "Size", nil, min = 12, max = 64, step = 1 },
-			{ note = "Carrier icons use the icon slot's offsets (Icons tab)." },
+			{ header = "When your kick isn't ready" },
+			{ note = "On enemy casts you can kick, with the interrupt you have." },
+			{ "cast.kickCheck", "Show when your kick isn't ready", "Enemy casts you could kick use the colour below while your interrupt is on cooldown, or if you have none." },
+			{ "cast.noKick", "Kick not ready", "Purple by default." },
+			{ header = "When it will be back" },
+			{ "cast.kickLine", "Line where your kick is back", "While your interrupt is on cooldown, a line on the cast bar marks the moment it's ready again. No line: it won't be back before the cast ends." },
+			{ "cast.kickLineColor", "Line colour" },
+			{ header = "Kick icon" },
+			{ "cast.kickIcon", "Kick icon", "Your interrupt's icon beside the cast bar, with its cooldown and the seconds left.", choices = KICK_ICON },
+			{ "cast.kickIconPlace", "Kick icon position", "Next to the spell icon when that is outside the bar on the same side.", choices = KICK_ICON_PLACE },
+			{ "cast.kickIconSize", "Kick icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
+			{ header = "Precognition" },
+			{ "cast.precogShield", "Precognition shield", "A shield before the spell name while an enemy player casts with Precognition, so no kick will land. Other casts you can't kick only get the \"Can't be interrupted\" colour." },
 		},
 	},
 	{
-		key = "totems", name = "Totems",
-		owns = { "totems" },
-		rows = {
-			{ header = "Enemy totems" },
-			{ "totems.enabled", "Show totem icons", "Icon above enemy totems. Capacitor and Psyfiend are recognised while they cast." },
-			{ "totems.where", "Show in", nil, choices = ns.WHERE },
-			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
-			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
-			{ "totems.colorBar", "Colour totem health bars" },
-			{ "totems.glowWhich", "Totem glow", "A bright edge around totem icons. Psyfiend, Capacitor and totems with an important buff such as Grounding glow in their own colour.", choices = TOTEM_GLOW },
-			{ "totems.glowColor", "Glow colour, other totems", nil, disabled = function() return ns.db.totems.glowWhich ~= "all" end },
-			{ "totems.timer", "Time left on Psyfiend", "A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can't be read in Midnight." },
-			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
-			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
-			{ "totems.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
-			{ "totems.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
-		},
-	},
-	{
-		key = "dr", name = "Diminishing returns",
-		owns = { "dr" },
+		key = "control", name = "Crowd control",
 		rows = {
 			{ header = "Diminishing returns on enemies" },
 			{ note = "Shows when your next crowd control on an enemy player will be cut short: half length, or immune. No icon means full length." },
@@ -397,23 +399,28 @@ Options.TABS = {
 			{ "dr.timer", "Time left", "Seconds until that kind is back to full length. In battlegrounds the longest crowd control is assumed, so it can run a few seconds long." },
 			{ "dr.halfColor", "Next one is half length" },
 			{ "dr.immuneColor", "Immune" },
+			{ header = "Size and position" },
 			{ "dr.place", "Position", "Under the plate, the icons move below the cast bar while the enemy casts.", choices = DR_PLACE },
 			{ "dr.size", "Size", nil, min = 12, max = 40, step = 1 },
 			{ "dr.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
 			{ "dr.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
+			{ header = "MiniAuras" },
+			{ note = "Lens Plates works with the MiniAuras addon for crowd control, defensives and big cooldowns on nameplates. Install MiniAuras to see its icons on these plates, and to set it up from this page.", when = NoMiniAuras },
+			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies.", when = HasMiniAuras },
+			{ button = "Line up with health bars", tooltip = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars.", click = function() ns.Auras.LineUpMiniAuras() end, when = HasMiniAuras },
+			{ button = "Open MiniAuras", tooltip = "MiniAuras has its own settings for which icons show, and their size and place.", click = function() ns.Auras.OpenMiniAuras() end, when = HasMiniAuras },
 		},
 	},
 	{
-		key = "targets", name = "Target count",
-		owns = { "targets" },
+		key = "who", name = "Who targets who",
 		rows = {
-			{ header = "Target count on enemies" },
+			{ header = "Your team on an enemy" },
 			{ note = "Shows how many of your team are targeting an enemy player. Nothing shows when no one is." },
 			{ "targets.enabled", "Show target count" },
 			{ "targets.where", "Show in", nil, choices = ns.WHERE },
 			{ "targets.you", "Count yourself", "Off counts only your teammates." },
 			{ "targets.min", "Show from", "The fewest players on an enemy before the count shows.", min = 1, max = 5, step = 1 },
-			{ header = "Look" },
+			{ header = "Target count look" },
 			{ "targets.style", "Show as", "Pips: one square per player, up to five.", choices = COUNT_STYLE },
 			{ "targets.classColors", "Class-coloured pips", "Each pip in the class colour of the player targeting, you first." },
 			{ "targets.color", "Colour" },
@@ -422,24 +429,18 @@ Options.TABS = {
 			{ "targets.size", "Size", nil, min = 5, max = 20, step = 1 },
 			{ "targets.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
 			{ "targets.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
-		},
-	},
-	{
-		key = "targetedBy", name = "Targeted by",
-		owns = { "targetedBy" },
-		rows = {
-			{ header = "Who is targeting you" },
-			{ note = "A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets. The game hides the answer from addons and only lets them draw it, so lit spots can't be counted or moved together." },
+			{ header = "Enemies on you" },
+			{ note = "A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets." },
 			{ "targetedBy.enabled", "Show who is targeting you" },
 			{ "targetedBy.where", "Show in", nil, choices = ns.WHERE },
-			{ header = "Look" },
+			{ header = "Row look" },
 			{ "targetedBy.style", "Show as", "Class icons take the icon shape from the Icons page.", choices = BY_STYLE },
 			{ "targetedBy.dim", "Opacity when not targeting you, %", "0 hides an enemy until they target you. Higher keeps them in the row, dimmed.", min = 0, max = 80, step = 5 },
 			{ "targetedBy.strip", "Dark background", "A dark strip behind the row. Needs dimmed enemies to show, so it isn't an empty bar." },
 			{ "targetedBy.size", "Size", nil, min = 6, max = 40, step = 1 },
 			{ "targetedBy.gap", "Spacing", nil, min = 0, max = 20, step = 1 },
 			{ "targetedBy.max", "Most enemies shown", "Enemies past this number are left out, even while they target you.", min = 1, max = 15, step = 1 },
-			{ header = "Place" },
+			{ header = "Row position" },
 			{ note = "While this page is open, or in test mode, the row shows samples and can be dragged. Edit on screen gets this panel out of the way." },
 			{ "targetedBy.grow", "Row grows", nil, choices = BY_GROW },
 			{ "targetedBy.x", "Horizontal offset", "From the middle of the screen.", min = -1000, max = 1000, step = 1 },
@@ -447,32 +448,78 @@ Options.TABS = {
 		},
 	},
 	{
-		key = "range", name = "Out of range",
-		owns = { "range" },
+		key = "totems", name = "Totems",
 		rows = {
-			{ header = "Enemies out of range" },
-			{ note = "Enemies you can't reach fade, so the ones you can reach stand out. In test mode, your target fades in and out while this page is open." },
-			{ note = "This character has no spell to measure range with, so nothing fades.", when = function() return ns.Range.Spell() == nil end },
-			{ "range.enabled", "Fade enemies out of range" },
-			{ "range.where", "Fade in", nil, choices = ns.WHERE },
-			{ "range.by", "Measured with", "Your main ranged spell: Frostbolt, Judgment, Heroic Throw and the like, usually 30 to 40 yards. Your kick: fades everyone you couldn't interrupt from where you stand, which is melee range for most melee classes. With no kick, your ranged spell is used.", choices = RANGE_BY },
-			{ "range.alpha", "Opacity out of range, %", "Lower fades more. Together with Other plates' opacity and Blizzard's own fading, a plate never goes below 30%.", min = 30, max = 90, step = 5 },
-			{ "range.keepCasts", "Keep cast bars bright", "A cast from an enemy out of range still shows at full strength." },
-			{ "range.keepTarget", "Never fade your target" },
+			{ header = "Enemy totems" },
+			{ "totems.enabled", "Show totem icons", "Icon above enemy totems. Capacitor and Psyfiend are recognised while they cast." },
+			{ "totems.where", "Show in", nil, choices = ns.WHERE },
+			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
+			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
+			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
+			{ header = "Look" },
+			{ "totems.colorBar", "Colour totem health bars" },
+			{ "totems.glowWhich", "Totem glow", "A bright edge around totem icons. Psyfiend, Capacitor and totems with an important buff such as Grounding glow in their own colour.", choices = TOTEM_GLOW },
+			{ "totems.glowColor", "Glow colour, other totems", nil, disabled = function() return ns.db.totems.glowWhich ~= "all" end },
+			{ "totems.timer", "Time left on Psyfiend", "A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can't be read in Midnight." },
+			{ header = "Size and position" },
+			{ "totems.size", "Size", nil, min = 12, max = 64, step = 1 },
+			{ "totems.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
+			{ "totems.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
 		},
 	},
 	{
-		key = "auras", name = "CC and defensives",
-		owns = {},
+		key = "matches", name = "Arena and battlegrounds",
 		rows = {
-			{ header = "MiniAuras" },
-			{ note = "Lens Plates works with the MiniAuras addon for crowd control, defensives and big cooldowns on nameplates. Install MiniAuras to see its icons on these plates, and to set it up from this page.", when = NoMiniAuras },
-			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies.", when = HasMiniAuras },
-			{ button = "Line up with health bars", tooltip = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars.", click = function() ns.Auras.LineUpMiniAuras() end, when = HasMiniAuras },
-			{ button = "Open MiniAuras", tooltip = "MiniAuras has its own settings for which icons show, and their size and place.", click = function() ns.Auras.OpenMiniAuras() end, when = HasMiniAuras },
+			{ header = "Arena numbers" },
+			{ banner = "Shown inside arenas and Solo Shuffle only. Never in battlegrounds, Blitz or the world." },
+			{ "arena.enabled", "Show arena numbers", "1, 2 or 3 on arena opponents." },
+			{ "arena.mode", "Position", nil, choices = ARENA_MODES },
+			{ "arena.colorByClass", "Class colour", "Colour the number by class instead of gold. The game hides enemy classes in arena: their numbers are coloured only while its own class colours for arena frames are on." },
+			{ "arena.size", "Text size", nil, min = 8, max = 40, step = 1 },
+			{ "arena.x", "Horizontal offset", nil, min = -60, max = 60, step = 1 },
+			{ "arena.y", "Vertical offset", nil, min = -30, max = 30, step = 1 },
+			{ header = "Your team" },
+			{ banner = "Party numbers on your teammates, inside arenas and Solo Shuffle only." },
+			{ "arena.allies", "Numbers on your team", "Party numbers (1, 2) on your teammates' plates, placed on their own, since they are often names only with no health bar." },
+			{ "arena.allyMode", "Position", nil, choices = ARENA_MODES },
+			{ note = "Size, class colour and offsets are shared with enemy numbers. The font is on the Names page." },
+			{ header = "Flag and orb carriers" },
+			{ note = "Battlegrounds and Blitz only." },
+			{ "carriers.enabled", "Show carriers", "Flag and orb icons on carriers of both teams, in battlegrounds and Blitz." },
+			{ "carriers.flags", "Flags" },
+			{ "carriers.orbs", "Orbs" },
+			{ "carriers.size", "Size", nil, min = 12, max = 64, step = 1 },
+			{ note = "Carrier icons use the offsets on the Icons page." },
+		},
+	},
+	{
+		key = "bglens", name = "BG Lens", noPreview = true,
+		rows = {
+			{ header = "BG Lens isn't installed", when = NoBGLens },
+			{ note = "BG Lens shows both teams in a battleground as two rosters, with healers on top and flag carriers marked. With both installed, they can share one bar and font.", when = NoBGLens },
+			{ link = "BG Lens", url = BGLENS_URL, text = "On CurseForge, free.", when = NoBGLens },
+			{ header = "Shared look", when = HasBGLens },
+			{ note = "Use one bar texture and font across both addons.", when = HasBGLens },
+			{ "style.matchBGLens", "Sync Lens styling", "Follow BG Lens: health bars and names use the bar texture and font of the BG Lens profile you're on, and change with it.", choices = SYNC, when = HasBGLens },
+			{ status = SyncStatus, when = HasBGLens },
+			{ note = "Want BG Lens to follow your plates instead? Choose Off here, then tick Sync Lens styling in BG Lens. The cast bar texture stays separate: set it on the Cast bars page.", when = HasBGLens },
+			{ header = "BG Lens settings", when = HasBGLens },
+			{ button = "Open BG Lens", tooltip = "Opens BG Lens's own settings.", click = function() Options.OpenBGLens() end, when = HasBGLens },
 		},
 	},
 }
+
+-- Settings a page resets: the ones it shows.
+for _, tab in ipairs(Options.TABS) do
+	tab.owns = {}
+	for _, row in ipairs(tab.rows) do
+		if row[1] then tab.owns[#tab.owns + 1] = row[1] end
+	end
+end
+
+-- Pages that were renamed or merged (0.5.7), for the page remembered from an older version.
+local MOVED = { arena = "matches", bgs = "matches", dr = "control", auras = "control",
+	targets = "who", targetedBy = "who", range = "show" }
 
 -- Rows that can't change anything while another setting is off are greyed out (as the Icons
 -- page's rows above are), so no setting looks like it does something when it can't.
@@ -541,21 +588,20 @@ do
 		-- Battlegrounds.
 		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
 	}
-	-- Pages with one main switch: everything under it is off with it.
-	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled", targets = "targets.enabled", targetedBy = "targetedBy.enabled" }
+	-- Features with one main switch: everything of theirs is off with it.
+	local MASTER = { cast = true, arena = true, carriers = true, totems = true, dr = true, range = true, targets = true, targetedBy = true }
 	for _, tab in ipairs(Options.TABS) do
-		local master = MASTER[tab.key]
-		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
 		for _, row in ipairs(tab.rows) do
 			local path = row[1]
 			if path then
 				local own, more = row.disabled, OFF[path]
-				local under = master and path ~= master
+				local group, key = path:match("^(%w+)%.(%w+)")
+				local under = MASTER[group] and key ~= "enabled"
 				-- Cast bars: with neither enemies nor allies ticked there is no bar to style.
-				local noSide = tab.key == "cast" and path ~= "cast.enabled" and path ~= "cast.enemy" and path ~= "cast.friendly"
+				local noSide = under and group == "cast" and key ~= "enemy" and key ~= "friendly"
 				if more or under then
 					row.disabled = function()
-						if under and not db()[group][key] then return true end
+						if under and not db()[group].enabled then return true end
 						if noSide and not (C().enemy or C().friendly) then return true end
 						if more and more() then return true end
 						return own and own() or false
@@ -608,6 +654,7 @@ local function Changed()
 	if ns.Style.ApplyWidth then ns.Style.ApplyWidth() end
 	ns.RefreshAll()
 	for _, control in ipairs(Options.dependents) do pcall(control.Refresh) end
+	for _, control in ipairs(Options.statuses) do pcall(control.Refresh) end
 	if Options.UpdatePreview then Options.UpdatePreview() end
 end
 
@@ -699,6 +746,7 @@ local C = { -- Lens colours, as BG Lens.
 local WIDTH, HEIGHT, TABS_W, PREVIEW_H, ROW_H = 780, 600, 150, 130, 34
 
 Options.controls = {}
+Options.statuses = {} -- lines that describe the current state; refreshed on every change
 Options.dependents = {} -- controls greyed out by another setting; refreshed on every change
 
 local function Fill(frame, color)
@@ -905,10 +953,21 @@ local function BuildPage(tab, parent)
 	page:SetPoint("TOPLEFT")
 	page:SetWidth(WIDTH - TABS_W - 50)
 	local y = -6
+	local grouped = false
 	for _, row in ipairs(tab.rows) do
 		if row.when and not row.when() then
 			-- Not for this player: another addon it needs isn't loaded.
 		elseif row.header then
+			-- A line between groups.
+			if grouped then
+				y = y - 10
+				local line = page:CreateTexture(nil, "ARTWORK")
+				line:SetPoint("TOPLEFT", 8, y)
+				line:SetSize(WIDTH - TABS_W - 80, 1)
+				line:SetColorTexture(unpack(C.line))
+				y = y - 6
+			end
+			grouped = true
 			y = y - 8
 			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			fs:SetPoint("TOPLEFT", 8, y)
@@ -954,6 +1013,40 @@ local function BuildPage(tab, parent)
 		elseif row.profile then
 			Options.controls[#Options.controls + 1] = Options.ProfileRow(page, y)
 			y = y - ROW_H - 30
+		elseif row.status then
+			-- A line that says how things stand now, read again after every change.
+			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			fs:SetPoint("TOPLEFT", 12, y - 4)
+			fs:SetWidth(WIDTH - TABS_W - 80)
+			fs:SetJustifyH("LEFT")
+			fs:SetTextColor(0.56, 0.88, 0.56)
+			local control = { widget = fs, Refresh = function() fs:SetText(row.status()) end }
+			control.Refresh()
+			Options.statuses[#Options.statuses + 1] = control
+			y = y - 44
+		elseif row.link then
+			Label(page, T(row.link), y):SetWidth(140)
+			local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+			b:SetPoint("TOPLEFT", 160, y - 2)
+			b:SetSize(110, 24)
+			b:SetText(L["Get link"])
+			b:SetScript("OnClick", function() Options.ShowLink(T(row.link), row.url) end)
+			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			fs:SetPoint("LEFT", b, "RIGHT", 12, 0)
+			fs:SetWidth(WIDTH - TABS_W - 80 - 282)
+			fs:SetJustifyH("LEFT")
+			fs:SetText(T(row.text))
+			y = y - ROW_H
+		elseif row.buttons then
+			for i, entry in ipairs(row.buttons) do
+				local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+				b:SetPoint("TOPLEFT", 12 + (i - 1) * 140, y - 2)
+				b:SetSize(130, 24)
+				b:SetText(T(entry[1]))
+				b:SetScript("OnClick", function() entry[3]() Options.UpdatePreview() end)
+				Tooltip(b, T(entry[1]), T(entry[2]))
+			end
+			y = y - ROW_H
 		elseif row.button then
 			local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 			b:SetPoint("TOPLEFT", CONTROL_X, y - 2)
@@ -966,7 +1059,7 @@ local function BuildPage(tab, parent)
 		else
 			local ok, control = pcall(function()
 				local default = Get(ns.defaults, row[1])
-				if type(default) == "boolean" then return Checkbox(page, row, y) end
+				if type(default) == "boolean" and not row.choices then return Checkbox(page, row, y) end
 				if type(default) == "table" and default.r then return Color(page, row, y) end
 				if row.choices then return Dropdown(page, row, y) end
 				return Slider(page, row, y)
@@ -982,7 +1075,7 @@ local function BuildPage(tab, parent)
 	local reset = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	reset:SetPoint("TOPLEFT", CONTROL_X, y - 12)
 	reset:SetSize(160, 24)
-	reset:SetText(L["Reset this tab"])
+	reset:SetText(L["Reset this page"])
 	reset:SetShown(#tab.owns > 0)
 	reset:SetScript("OnClick", function()
 		Options.Confirm(L["Put every setting on the %s page back to its default, in the profile %s?"]:format(T(tab.name), ns.Profiles.Current()),
@@ -1089,6 +1182,33 @@ local function Confirm(text, yes, onAccept)
 end
 Options.Confirm = Confirm
 
+-- A web address to copy, selected and ready for Ctrl+C: addons can't open a browser. The same
+-- window BG Lens uses. Only ever shown from a button.
+function Options.ShowLink(name, url)
+	if not StaticPopupDialogs then return end
+	local function Box(popup) return popup.editBox or popup.EditBox or (popup.GetEditBox and popup:GetEditBox()) end
+	local function Fill(box) box:SetText(url) box:HighlightText() end
+	StaticPopupDialogs.LENSPLATES_LINK = {
+		text = L["%s\n\nThe address below is selected. Press Ctrl+C to copy it, then paste it in your browser."]:format(name),
+		button1 = CLOSE or "Close", hasEditBox = true, editBoxWidth = 300,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+		OnShow = function(popup)
+			local box = Box(popup)
+			if box then box:SetMaxLetters(0) Fill(box) box:SetFocus() end
+		end,
+		EditBoxOnEnterPressed = function(box) box:GetParent():Hide() end,
+		EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
+		-- Typing over the address by accident puts it back.
+		EditBoxOnTextChanged = function(box) if box:GetText() ~= url then Fill(box) end end,
+	}
+	StaticPopup_Show("LENSPLATES_LINK")
+end
+
+function Options.OpenBGLens()
+	local open = SlashCmdList and SlashCmdList.LENSBATTLEGROUNDS
+	if open and not (InCombatLockdown and InCombatLockdown()) then pcall(open, "") end
+end
+
 -- Pressing a preset switches to its profile. Only a preset profile you have changed asks
 -- whether to keep your changes or start it over from the preset.
 function Options.ApplyPreset(key)
@@ -1158,6 +1278,7 @@ end
 
 function Options.RefreshControls()
 	for _, control in ipairs(Options.controls) do pcall(control.Refresh) end
+	for _, control in ipairs(Options.statuses) do pcall(control.Refresh) end
 end
 
 -------------------------------------------------------------------------------
@@ -1201,7 +1322,7 @@ local function BuildCanvas(tab, isMain)
 	local testLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	testLabel:SetPoint("LEFT", test, "RIGHT", 2, 0)
 	testLabel:SetText(L["Test mode"])
-	Tooltip(test, L["Test mode"], L["Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options."])
+	Tooltip(test, L["Test mode"], L["Sample icons, numbers and carriers on every visible plate (flag and orb carriers only on the Arena and battlegrounds page, in a battleground, or with arena numbers off), and whatever you target (a player or a training dummy) is drawn as an enemy, so you can tune enemy settings anywhere (a city, say). Your target also stands for the page you are on: on Totems it becomes an enemy totem (Psyfiend, Capacitor, Grounding and a buffed totem in turn, a few seconds each), and on Arena and battlegrounds it carries a flag. For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options."])
 	test:SetScript("OnClick", function(self)
 		if (ns.testMode and true or false) ~= (self:GetChecked() and true or false) then SlashCmdList.LENSPLATES("test") end
 		self:SetChecked(ns.testMode and true or false)
@@ -1216,7 +1337,9 @@ local function BuildCanvas(tab, isMain)
 	Tooltip(onScreen, L["Edit on screen"], L["Closes this panel and opens these settings in a small window you can drag anywhere, so you can watch the real plates around you change as you edit. Also /lensplates edit."])
 	onScreen:SetScript("OnClick", function() Options.OpenLive(tab.key) end)
 
-	local preview = CreateFrame("Frame", nil, f)
+	local preview
+	if not tab.noPreview then
+	preview = CreateFrame("Frame", nil, f)
 	preview:SetPoint("TOPLEFT", 4, -44)
 	preview:SetPoint("TOPRIGHT", -24, -44)
 	preview:SetHeight(PREVIEW_H)
@@ -1224,9 +1347,10 @@ local function BuildCanvas(tab, isMain)
 	if preview.SetClipsChildren then preview:SetClipsChildren(true) end
 	Fill(preview, C.panel)
 	Options.BuildPreview(preview)
+	end
 
 	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -8)
+	if preview then scroll:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -8) else scroll:SetPoint("TOPLEFT", 4, -44) end
 	scroll:SetPoint("BOTTOMRIGHT", -28, 8)
 	local page = BuildPage(tab, scroll)
 	scroll:SetScrollChild(page)
@@ -1284,7 +1408,7 @@ end
 -- Opens Options > AddOns > Lens Plates, on the given tab (or the last one used).
 function Options.SelectTab(key)
 	if not category and not Options.Build() then return false end
-	local page = pages[key] or pages.general
+	local page = pages[MOVED[key] or key] or pages.general
 	if not page then return false end
 	if Settings and Settings.OpenToCategory then
 		local ok = pcall(Settings.OpenToCategory, CategoryID(page.category) or CategoryID(category))
@@ -1324,7 +1448,7 @@ end
 
 -- For tests: the page for a tab.
 function Options.Page(key)
-	local page = pages[key]
+	local page = pages[MOVED[key] or key]
 	if page then page.Ensure() end
 	return page
 end
@@ -1698,7 +1822,7 @@ local function DrawPlate(p, sample, tabKey)
 	if asTarget and (db.target.height or 0) > 0 then height = db.target.height end
 	p.bar:ClearAllPoints()
 	p.bar:SetPoint("CENTER", p, "CENTER", 0, -14)
-	p.bar:SetSize(math.min(width, 260), height)
+	p.bar:SetSize(math.min(width, p.maxBar or 260), height)
 	p.bar:SetStatusBarTexture(ns.Style.TexturePath(ns.Style.BarTextureKey()) or "Interface\\TargetingFrame\\UI-StatusBar")
 	local r, g, b = 0.8, 0.12, 0.1
 	if sample.friendly then r, g, b = 0.1, 0.75, 0.2 end
@@ -1759,7 +1883,7 @@ local function DrawPlate(p, sample, tabKey)
 	else
 		p.name:SetPoint("LEFT", p.bar, "LEFT", 4, 0)
 		p.name:SetJustifyH("LEFT")
-		p.name:SetWidth(math.min(width, 260) - 8)
+		p.name:SetWidth(math.min(width, p.maxBar or 260) - 8)
 	end
 	p.name:Show()
 
@@ -1801,24 +1925,42 @@ end
 local function DrawTargetedBy(preview)
 	if not preview.row then
 		preview.row = ns.TargetedBy.NewRow(preview)
-		preview.row:SetPoint("CENTER")
+		preview.row:SetPoint("CENTER", preview, "LEFT", 150, 0)
 	end
 	preview.row:SetShown(ns.db.targetedBy.enabled)
 	ns.TargetedBy.Layout(preview.row)
 	ns.TargetedBy.DrawSamples(preview.row)
 end
 
+-- What the sample plates show on pages that hold more than one feature.
+local PREVIEW_DRAWS = { show = "range", control = "dr", who = "targets", matches = "arena", kick = "cast" }
+
 function Options.UpdatePreview()
 	if not (active and active.preview and active:IsShown()) then return end
 	local tabKey = active.tab.key
 	local ok, err = pcall(function()
-		-- The Targeted by page previews its row; it has nothing to do with plates.
-		local isRow = tabKey == "targetedBy"
-		active.preview.ally:SetShown(not isRow)
-		active.preview.enemy:SetShown(not isRow)
-		if isRow then return DrawTargetedBy(active.preview) end
-		DrawPlate(active.preview.ally, SAMPLE.ally, tabKey)
-		DrawPlate(active.preview.enemy, SAMPLE.enemy, tabKey)
+		local preview = active.preview
+		local draw = PREVIEW_DRAWS[tabKey] or tabKey
+		-- Who targets who: the row of enemies on you stands where the ally plate is.
+		local withRow = tabKey == "who"
+		preview.ally:SetShown(not withRow)
+		if withRow then DrawTargetedBy(preview) else DrawPlate(preview.ally, SAMPLE.ally, draw) end
+		DrawPlate(preview.enemy, SAMPLE.enemy, draw)
+		if tabKey == "matches" then
+			-- An arena enemy with its number, and a battleground enemy with the flag.
+			if not preview.carrier then
+				preview.carrier = FakePlate(preview)
+				preview.carrier:SetPoint("CENTER", 0, 0)
+				preview.carrier:SetPoint("TOP", 0, -10)
+				preview.carrier:SetPoint("BOTTOM", 0, 6)
+				for _, p in ipairs({ preview.ally, preview.enemy, preview.carrier }) do p.maxBar = 170 end
+			end
+			DrawPlate(preview.enemy, SAMPLE.enemy, draw)
+			DrawPlate(preview.carrier, SAMPLE.enemy, "bgs")
+			preview.carrier.caption:SetText(L["Battleground enemy"])
+			preview.enemy.caption:SetText(L["Arena enemy"])
+			preview.ally.caption:SetText(L["Arena teammate"])
+		end
 	end)
 	if not ok then ns.LogError("preview", err) end
 end
@@ -1876,6 +2018,7 @@ local live
 local LIVE_W, LIVE_H = 640, 440
 
 local function LiveShowTab(key)
+	key = MOVED[key] or key
 	local tab
 	for _, t in ipairs(Options.TABS) do if t.key == key then tab = t end end
 	tab = tab or Options.TABS[1]

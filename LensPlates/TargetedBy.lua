@@ -273,7 +273,7 @@ function By.Refresh()
 	if not ns.db then return end
 	local db = ns.db.targetedBy
 	-- Setting up: on this settings page and in test mode, the row shows samples to drag.
-	local sample = db.enabled and (ns.testMode or ns.previewTab == "targetedBy") and true or false
+	local sample = db.enabled and (ns.testMode or ns.PreviewShows("targetedBy")) and true or false
 	local on = sample or (db.enabled and ns.ShowsHere(db.where))
 	if not on then
 		if ticker then ticker:Cancel() ticker = nil end

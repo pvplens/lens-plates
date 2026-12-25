@@ -938,6 +938,37 @@ for _, tab in ipairs(ns.Options.TABS) do
 end
 ns.db.cast.texture = "lensflat"
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
+do
+  -- The pages were sorted anew in 0.5.7: every setting is on exactly one of them.
+  local seen, twice, n = {}, nil, 0
+  for _, tab in ipairs(ns.Options.TABS) do for _, row in ipairs(tab.rows) do if row[1] then
+    if seen[row[1]] then twice = row[1] end
+    seen[row[1]] = true n = n + 1
+  end end end
+  local missing
+  for group, settings in pairs(ns.defaults) do for key in pairs(settings) do
+    if not seen[group .. "." .. key] and not (group == "style" and key == "enabled") then missing = group .. "." .. key end
+  end end
+  check(n == 186 and not twice and not missing, "every setting is on one page (" .. n .. ", twice: " .. tostring(twice) .. ", missing: " .. tostring(missing) .. ")")
+  check(ns.Options.Page("bgs") == ns.Options.Page("matches") and ns.Options.Page("auras") == ns.Options.Page("control"), "old page names open the page they went to")
+  -- The preview draws an arena enemy, a flag carrier and a teammate side by side.
+  local page = ns.Options.Page("matches") page:Show() page.scripts.OnShow(page)
+  check(page.preview.carrier and page.preview.enemy.number.shown and not page.preview.carrier.number.shown, "arena and battlegrounds page previews both")
+  page:Hide() page.scripts.OnHide(page)
+  -- Links: the address goes in a box to copy.
+  local realShow, realDialogs, shown = StaticPopup_Show, StaticPopupDialogs, nil
+  StaticPopupDialogs = {}
+  StaticPopup_Show = function(which) shown = which end
+  ns.Options.ShowLink("BG Lens", "https://www.curseforge.com/wow/addons/lens-bg")
+  local text
+  local box = { SetMaxLetters = function() end, SetText = function(_, t) text = t end, HighlightText = function() end, SetFocus = function() end, GetText = function() return text end }
+  StaticPopupDialogs.LENSPLATES_LINK.OnShow({ editBox = box })
+  check(shown == "LENSPLATES_LINK" and text == "https://www.curseforge.com/wow/addons/lens-bg", "a link button shows the address to copy")
+  text = "typed over"
+  StaticPopupDialogs.LENSPLATES_LINK.EditBoxOnTextChanged(box)
+  check(text == "https://www.curseforge.com/wow/addons/lens-bg", "typing over a link puts it back")
+  StaticPopup_Show, StaticPopupDialogs = realShow, realDialogs
+end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("target.borderColor.r", 1)
 -- Edit on screen: the same settings in a small window; changes reach the real plates.
@@ -2115,7 +2146,8 @@ do
   check(off("friends.nameSize"), "options: ally name size needs allies as names")
   f.hideBars, f.where = true, "always"
   check(off("style.friendlyClassBars") and not off("friends.nameSize"), "options: no ally bars to colour")
-  check(off("style.matchBGLens") == not ns.Style.HasBGLens(), "options: Sync Lens styling needs BG Lens")
+  local sync = rows["style.matchBGLens"]
+  check((sync.when() and true or false) == ns.Style.HasBGLens(), "options: Sync Lens styling only shows with BG Lens")
   local plate = ns.API.CreateSamplePlate(UIParent)
   local r
   plate.bar.SetStatusBarColor = function(_, red) r = red end

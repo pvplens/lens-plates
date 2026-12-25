@@ -96,13 +96,23 @@ function ns.ShowsHere(where)
 	return match[ns.context or ns.Context()] == true
 end
 
+-- Which features the open settings page shows samples of (ns.previewTab is the page's key).
+local PAGE_SHOWS = { show = { range = true }, who = { targets = true, targetedBy = true }, matches = { arena = true, bgs = true } }
+
 -- Arena numbers only mean something in an arena (Solo Shuffle included). Test mode's sample
 -- numbers show only while the Arena settings page is open, and never in a battleground or
 -- Blitz; in an arena only the real numbers show.
+function ns.PreviewShows(feature)
+	local page = ns.previewTab
+	if page == nil then return false end
+	local more = PAGE_SHOWS[page]
+	return page == feature or (more ~= nil and more[feature] == true)
+end
+
 function ns.TestShowsArenaNumbers()
 	local where = ns.context
 	if where == "arena" or where == "bg" or where == "blitz" then return false end
-	return ns.previewTab == "arena"
+	return ns.PreviewShows("arena")
 end
 
 -- The icon slot's settings. Arenas use the Icons page like everywhere else (0.3.91).
@@ -117,7 +127,7 @@ function ns.TestShowsCarriers()
 	local where = ns.context
 	if where == "bg" or where == "blitz" then return true end
 	if where == "arena" then return false end
-	if ns.previewTab == "bgs" then return true end
+	if ns.PreviewShows("bgs") then return true end
 	return not (ns.db and ns.db.arena and ns.db.arena.enabled)
 end
 
