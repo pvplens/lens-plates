@@ -10,3 +10,4 @@ ignore:
   - build.sh
   - README.md
   - .gitignore
+  - .github
