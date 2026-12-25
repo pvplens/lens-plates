@@ -12,7 +12,9 @@ local Notice = {}
 ns.Notice = Notice
 
 local LINE_TIME, FADE_TIME, MAX_LINES, WIDTH = 8, 1, 5, 560
-local DEFAULTS = { enabled = true, top = 150, x = 0, size = 14 }
+-- 290 is clear of BG Lens's messages (from 150), the game's errors (122 to 182) and its raid
+-- warnings (182 to 282).
+local DEFAULTS = { enabled = true, top = 290, x = 0, size = 14 }
 
 local function Setting(key)
 	local s = ns.db and ns.db.messages

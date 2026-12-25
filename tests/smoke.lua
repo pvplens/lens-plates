@@ -2158,5 +2158,15 @@ do
   s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars = unpack(was, 1, 11)
 end
 
+-- 0.5.8: messages move down in saved profiles, unless the player placed them. Last, as it loads another save.
+LensPlatesDB = { profiles = { Default = { messages = { enabled = true, top = 150, x = 0, size = 18 } },
+  Mine = { messages = { top = 150, x = 40 } }, Low = { messages = { top = 400, x = 0 } } } }
+fire("ADDON_LOADED", "LensPlates")
+check(ns.db.messages.top == 290 and ns.db.messages.size == 18, "messages: moved below BG Lens's, text size kept")
+check(LensPlatesDB.profiles.Mine.messages.top == 150 and LensPlatesDB.profiles.Low.messages.top == 400, "messages: a place of your own is kept")
+ns.db.messages.top = 150
+fire("ADDON_LOADED", "LensPlates")
+check(ns.db.messages.top == 150, "messages: moved once only")
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

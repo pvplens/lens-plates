@@ -207,7 +207,7 @@ ns.defaults = {
 		grow = "RIGHT", x = -70, y = -140,
 	},
 	-- Our own messages on screen (Notice.lua).
-	messages = { enabled = true, top = 150, x = 0, size = 14 },
+	messages = { enabled = true, top = 290, x = 0, size = 14 },
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
 	},
@@ -1263,6 +1263,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
 				end
 			end
 			LensPlatesDB.migrated0391 = true
+		end
+		-- 0.5.8: messages moved down, clear of BG Lens's; a place of the player's own is kept.
+		if not LensPlatesDB.migrated058 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local m = type(profile) == "table" and profile.messages
+				if type(m) == "table" and m.top == 150 and (m.x or 0) == 0 then m.top = nil end
+			end
+			LensPlatesDB.migrated058 = true
 		end
 		-- 0.3.83: "Kick not ready" was the same grey as "Can't be interrupted"; it gets its own colour.
 		if not LensPlatesDB.migrated0383 then
