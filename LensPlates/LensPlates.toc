@@ -28,6 +28,7 @@ Target.lua
 Absorb.lua
 Auras.lua
 DR.lua
+TargetCount.lua
 Range.lua
 Style.lua
 Options.lua

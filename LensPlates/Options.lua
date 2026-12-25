@@ -30,6 +30,8 @@ local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizza
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local RANGE_BY = { { "spell", "Your main ranged spell" }, { "kick", "Your kick" } }
 local DR_PLACE = { { "under", "Under the plate" }, { "above", "Above the class icon" } }
+local COUNT_STYLE = { { "pips", "Pips" }, { "number", "Number" } }
+local COUNT_PLACE = { { "icon", "Beside the class icon" }, { "corner", "On the class icon's corner" }, { "name", "After the name" }, { "bar", "On the health bar" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -400,6 +402,27 @@ Options.TABS = {
 		},
 	},
 	{
+		key = "targets", name = "Target count",
+		owns = { "targets" },
+		rows = {
+			{ header = "Target count on enemies" },
+			{ note = "Shows how many of your team are targeting an enemy player. Nothing shows when no one is." },
+			{ "targets.enabled", "Show target count" },
+			{ "targets.where", "Show in", nil, choices = ns.WHERE },
+			{ "targets.you", "Count yourself", "Off counts only your teammates." },
+			{ "targets.min", "Show from", "The fewest players on an enemy before the count shows.", min = 1, max = 5, step = 1 },
+			{ header = "Look" },
+			{ "targets.style", "Show as", "Pips: one square per player, up to five.", choices = COUNT_STYLE },
+			{ "targets.classColors", "Class-coloured pips", "Each pip in the class colour of the player targeting, you first." },
+			{ "targets.color", "Colour" },
+			{ "targets.badge", "Dark background" },
+			{ "targets.place", "Position", "After the name needs the name above the bar; otherwise the count goes beside the class icon.", choices = COUNT_PLACE },
+			{ "targets.size", "Size", nil, min = 5, max = 20, step = 1 },
+			{ "targets.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
+			{ "targets.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
+		},
+	},
+	{
 		key = "range", name = "Out of range",
 		owns = { "range" },
 		rows = {
@@ -475,13 +498,16 @@ do
 		["cast.kickLineColor"] = function() return not C().kickLine end,
 		["cast.kickIconPlace"] = function() return (C().kickIcon or "off") == "off" end,
 		["cast.kickIconSize"] = function() return (C().kickIcon or "off") == "off" end,
+		-- Target count: a number has one colour.
+		["targets.classColors"] = function() return db().targets.style == "number" end,
+		["targets.color"] = function() return db().targets.style ~= "number" and db().targets.classColors end,
 		-- Arena: your team's numbers.
 		["arena.allyMode"] = function() return not A().allies end,
 		-- Battlegrounds.
 		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
 	}
 	-- Pages with one main switch: everything under it is off with it.
-	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled" }
+	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled", targets = "targets.enabled" }
 	for _, tab in ipairs(Options.TABS) do
 		local master = MASTER[tab.key]
 		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
@@ -1600,6 +1626,22 @@ local function DrawDR(p, sample, tabKey)
 	end
 end
 
+-- Sample target count on the enemy, on the Target count page.
+local function DrawTargets(p, sample, tabKey)
+	if not (tabKey == "targets" and not sample.friendly and ns.db.targets.enabled) then
+		if p.targets then p.targets:Hide() end
+		return
+	end
+	if not p.targets then
+		p.targets = ns.TargetCount.NewHolder(p)
+		p.targets:SetFrameLevel((p:GetFrameLevel() or 1) + 12)
+	end
+	-- The border goes round the outside of the icon.
+	local icon = (p.iconBorder:IsShown() and p.iconBorder) or (p.icon:IsShown() and p.icon) or (p.roleIcon:IsShown() and p.roleIcon) or nil
+	ns.TargetCount.Fill(p.targets, ns.TargetCount.Samples())
+	ns.TargetCount.Place(p.targets, icon, ns.db.style.nameAbove and p.name or nil, p.bar, p.name)
+end
+
 local function DrawPlate(p, sample, tabKey)
 	local db, s, f = ns.db, ns.db.style, ns.db.friends
 	local asName = sample.friendly and f.enabled
@@ -1702,6 +1744,7 @@ local function DrawPlate(p, sample, tabKey)
 	DrawIcon(p, sample, tabKey)
 	DrawCast(p, sample, tabKey)
 	DrawDR(p, sample, tabKey)
+	DrawTargets(p, sample, tabKey)
 	-- On the Out of range page the enemy is out of range.
 	local far = tabKey == "range" and not sample.friendly and db.range.enabled
 	p:SetAlpha(far and db.range.alpha / 100 or 1)

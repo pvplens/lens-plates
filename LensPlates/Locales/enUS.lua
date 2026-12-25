@@ -450,6 +450,28 @@ L["Under the plate, the icons move below the cast bar while the enemy casts."] =
 L["Under the plate"] = "Under the plate"
 L["Above the class icon"] = "Above the class icon"
 
+-- Options.lua: targets
+L["Target count"] = "Target count"
+L["Target count on enemies"] = "Target count on enemies"
+L["Shows how many of your team are targeting an enemy player. Nothing shows when no one is."] = "Shows how many of your team are targeting an enemy player. Nothing shows when no one is."
+L["Show target count"] = "Show target count"
+L["Count yourself"] = "Count yourself"
+L["Off counts only your teammates."] = "Off counts only your teammates."
+L["Show from"] = "Show from"
+L["The fewest players on an enemy before the count shows."] = "The fewest players on an enemy before the count shows."
+L["Show as"] = "Show as"
+L["Pips: one square per player, up to five."] = "Pips: one square per player, up to five."
+L["Pips"] = "Pips"
+L["Number"] = "Number"
+L["Class-coloured pips"] = "Class-coloured pips"
+L["Each pip in the class colour of the player targeting, you first."] = "Each pip in the class colour of the player targeting, you first."
+L["Dark background"] = "Dark background"
+L["After the name needs the name above the bar; otherwise the count goes beside the class icon."] = "After the name needs the name above the bar; otherwise the count goes beside the class icon."
+L["Beside the class icon"] = "Beside the class icon"
+L["On the class icon's corner"] = "On the class icon's corner"
+L["After the name"] = "After the name"
+L["On the health bar"] = "On the health bar"
+
 -- Options.lua: range
 L["Out of range"] = "Out of range"
 L["Enemies out of range"] = "Enemies out of range"
