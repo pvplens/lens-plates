@@ -2164,7 +2164,21 @@ do
   local c, st, i, h = ns.db.cast, ns.db.style, ns.db.icons, ns.db.healer
   local was = { c.enabled, c.enemy, c.friendly, c.height, c.textSize, c.showTarget, c.targetPlace, c.kickIcon, c.kickIconPlace, st.plateWidth, i.size, h.size }
   c.enabled, c.enemy, c.friendly, c.showTarget, c.targetPlace, c.kickIcon, c.kickIconPlace, st.plateWidth = true, true, true, true, "right", "always", "right", 185
-  local bad, moved
+  local bad, moved, side
+  do -- a page title stops short of the buttons, whatever its length
+    local function Text(size, len)
+      local t = { size = size }
+      function t:GetFont() return "f", self.size, "" end
+      function t:SetFont(_, s) self.size = s end
+      function t:GetStringWidth() return self.size * 0.53 * len end
+      return t
+    end
+    local page = { GetWidth = function() return 691 end }
+    local normal, long = Text(16, 36), Text(16, 48)
+    ns.Options.FitTitle(page, normal, Text(10, 6)) ns.Options.FitTitle(page, long, Text(10, 6))
+    check(normal.size == 16, "options title: Arena and battlegrounds fits at full size")
+    check(long.size < 16 and 10 + long:GetStringWidth() + 8 + 32 < 691 - 312, "options title: a longer one shrinks to fit")
+  end
   for _, look in ipairs({ { 0, 0, 26, 0 }, { 30, 16, 26, 0 }, { 30, 20, 64, 64 } }) do
     c.height, c.textSize, i.size, h.size = unpack(look)
     for _, tab in ipairs(ns.Options.TABS) do if not tab.noPreview then
@@ -2173,11 +2187,17 @@ do
         local f = p.fit
         if not f or f.top > f.room / 2 - 3.9 or f.bottom < -f.room / 2 + 17.9 then bad = tab.key .. " " .. look[1] end
       end
-      if page.preview.enemy.fit.right > 116.1 then bad = tab.key .. " right edge" end
+      if tab.key ~= "matches" and page.preview.enemy.fit.right > 116.1 then bad = tab.key .. " right edge" end
       if tab.key == "names" and look[1] == 30 and look[3] == 26 then moved = page.preview.enemy.fit.scale end
+      if tab.key == "matches" then
+        local a, b, e = page.preview.ally.fit, page.preview.carrier.fit, page.preview.enemy.fit
+        if a.from < 7.9 or b.from < a.to + 7.9 or e.from < b.to + 7.9 or e.to > e.width - 7.9 then bad = "matches side by side " .. look[1] end
+        if look[1] == 30 and look[3] == 26 then side = e.scale end
+      end
       page:Hide() page.scripts.OnHide(page)
     end end
   end
+  check(side and side > 0.9, "preview: three samples side by side stay readable (" .. tostring(side) .. ")")
   check(not bad, "preview: samples fit in the box on every page (" .. tostring(bad) .. ")")
   check(moved == 1, "preview: Oliver's cast bar fits at full size (" .. tostring(moved) .. ")")
   check(#(ns.state.errors or {}) == errs, "preview: no errors " .. tostring((ns.state.errors or {})[1]))

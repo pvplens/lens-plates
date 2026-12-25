@@ -1299,6 +1299,21 @@ local function SetPreviewTab(key)
 	if ns.testMode and ns.RefreshAll then pcall(ns.RefreshAll) end
 end
 
+-- The title and the version number share the top line with the buttons: every page uses the
+-- same size, and a title still too long for the room (another language, say) gets smaller.
+function Options.FitTitle(f, title, version)
+	local width = tonumber(f.GetWidth and f:GetWidth() or 0) or 0
+	if width <= 0 then width = 680 end
+	local room = width - 312 - 10 - 8 -- the buttons, the left margin and a gap
+		- 8 - (tonumber(version.GetStringWidth and version:GetStringWidth() or 0) or 0)
+	local font, size, flags = title:GetFont()
+	size = tonumber(size) or 16
+	while size > 11 and (tonumber(title.GetStringWidth and title:GetStringWidth() or 0) or 0) > room do
+		size = size - 1
+		title:SetFont(font, size, flags)
+	end
+end
+
 local function BuildCanvas(tab, isMain)
 	local f = CreateFrame("Frame")
 	f:Hide()
@@ -1308,12 +1323,14 @@ local function BuildCanvas(tab, isMain)
 	function f.Ensure()
 	if f.built then return end
 	f.built = true
-	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
-	title:SetPoint("TOPLEFT", 10, -14)
+	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	title:SetPoint("TOPLEFT", 10, -16)
 	title:SetText(isMain and "Lens Plates" or ("Lens Plates: " .. T(tab.name)))
 	local version = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	version:SetPoint("LEFT", title, "RIGHT", 8, -2)
 	version:SetText(ns.version or "")
+	Options.FitTitle(f, title, version)
+	f.title, f.version = title, version
 
 	-- Test mode on every page, next to the title.
 	local test = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
@@ -1940,7 +1957,7 @@ end
 -- tall cast bar with the target's name under it needs more room below the health bar, a big icon
 -- more above. Only when it is still too tall is the whole sample drawn smaller.
 local CAPTION_H, EDGE = 18, 4 -- room for the caption, and at the top and sides
-local function FitPreview(p, draw, side)
+local function FitPreview(p, draw, side, maxScale)
 	local db = ns.db
 	local c, t = db.cast, db.target
 	local casting, bar = p.cast and p.cast:IsShown(), p.bar:IsShown()
@@ -1984,12 +2001,13 @@ local function FitPreview(p, draw, side)
 	end
 	-- The plate frame is 16 shorter than the box (10 off the top, 6 off the bottom).
 	local need = above + below
-	local scale = math.min(1, PREVIEW_H / (need + CAPTION_H + EDGE + 16))
+	local scale = math.min(maxScale or 1, PREVIEW_H / (need + CAPTION_H + EDGE + 16))
 	local room = PREVIEW_H / scale - 16
 	local y = -room / 2 + CAPTION_H + (room - CAPTION_H - EDGE - need) / 2 + below
 	-- Sideways: away from the edge of the box this sample stands at (20 away, 200 wide).
+	-- With maxScale the caller places the samples side by side itself (SpreadPreview).
 	local x = 0
-	if side == "RIGHT" then x = math.min(0, 120 - EDGE - right) elseif side == "LEFT" then x = math.max(0, left - (120 - EDGE)) end
+	if maxScale then x = 0 elseif side == "RIGHT" then x = math.min(0, 120 - EDGE - right) elseif side == "LEFT" then x = math.max(0, left - (120 - EDGE)) end
 	p:SetScale(scale)
 	-- The bar moves even when hidden: an arena number that replaces the name sits on it.
 	for _, part in ipairs({ p.bar, not bar and p.name or nil }) do
@@ -1999,6 +2017,40 @@ local function FitPreview(p, draw, side)
 	p.caption:ClearAllPoints()
 	p.caption:SetPoint("BOTTOM", p, "BOTTOM", x, 2)
 	p.fit = { top = y + above, bottom = y - below, room = room, scale = scale, left = x - left, right = x + right }
+end
+
+-- Three samples side by side: each gets the width it needs, with even gaps, and all are drawn
+-- smaller together when they don't fit next to each other. Captions need about 60 each side.
+local function SpreadPreview(preview, samples)
+	local width = tonumber(preview.GetWidth and preview:GetWidth() or 0) or 0
+	if width < 300 then width = 650 end
+	local function Reach(p) return math.max(60, -p.fit.left), math.max(60, p.fit.right) end
+	local need = 0
+	for _, s in ipairs(samples) do
+		FitPreview(s[1], s[2], s[3], 1)
+		local l, r = Reach(s[1])
+		need = need + l + r
+	end
+	local gaps = 8 * (#samples + 1)
+	local scale = math.min(1, (width - gaps) / need)
+	local used = 0
+	for _, s in ipairs(samples) do
+		FitPreview(s[1], s[2], s[3], scale)
+		local l, r = Reach(s[1])
+		used = used + (l + r) * s[1].fit.scale
+	end
+	local gap = (width - used) / (#samples + 1)
+	local at = gap
+	for _, s in ipairs(samples) do
+		local p = s[1]
+		local l, r = Reach(p)
+		local k = p.fit.scale
+		p:ClearAllPoints() -- offsets count in the sample's own scale
+		p:SetPoint("TOP", preview, "TOPLEFT", at / k + l, -10)
+		p:SetPoint("BOTTOM", preview, "BOTTOMLEFT", at / k + l, 6)
+		p.fit.from, p.fit.to, p.fit.width = at, at + (l + r) * k, width
+		at = at + (l + r) * k + gap
+	end
 end
 
 -- What the sample plates show on pages that hold more than one feature.
@@ -2019,9 +2071,6 @@ function Options.UpdatePreview()
 			-- An arena enemy with its number, and a battleground enemy with the flag.
 			if not preview.carrier then
 				preview.carrier = FakePlate(preview)
-				preview.carrier:SetPoint("CENTER", 0, 0)
-				preview.carrier:SetPoint("TOP", 0, -10)
-				preview.carrier:SetPoint("BOTTOM", 0, 6)
 				for _, p in ipairs({ preview.ally, preview.enemy, preview.carrier }) do p.maxBar = 170 end
 			end
 			DrawPlate(preview.enemy, SAMPLE.enemy, draw)
@@ -2029,7 +2078,8 @@ function Options.UpdatePreview()
 			preview.carrier.caption:SetText(L["Battleground enemy"])
 			preview.enemy.caption:SetText(L["Arena enemy"])
 			preview.ally.caption:SetText(L["Arena teammate"])
-			FitPreview(preview.carrier, "bgs")
+			SpreadPreview(preview, { { preview.ally, draw, "LEFT" }, { preview.carrier, "bgs" }, { preview.enemy, draw, "RIGHT" } })
+			return
 		end
 		if not withRow then FitPreview(preview.ally, draw, "LEFT") end
 		FitPreview(preview.enemy, draw, "RIGHT")
