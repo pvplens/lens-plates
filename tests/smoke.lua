@@ -1885,6 +1885,101 @@ do
   WORLD.units, UnitIsUnit, ns.testMode, IsInRaid, GetNumGroupMembers = {}, realIs, realTest, nil, nil
 end
 
+-- Targeted by (TargetedBy.lua)
+do
+  local errs = #(ns.state.errors or {})
+  local By, db = ns.TargetedBy, ns.db.targetedBy
+  local realIs, realEnemy, realTest, realTab, realTimer, realSpec = UnitIsUnit, UnitIsEnemy, ns.testMode, ns.previewTab, C_Timer, GetArenaOpponentSpec
+  local realCurve = C_CurveUtil
+  ns.testMode, ns.previewTab = nil, nil
+  local onMe, tick, cancelled = {}, nil, 0
+  UnitIsUnit = function(a, b) if b == "player" and a:find("target$") then return onMe[a:gsub("target$", "")] end return a == b end
+  UnitIsEnemy = function(_, u) local x = WORLD.units[u] or WORLD.arena[u] return x and not x.friend or false end
+  C_Timer = { NewTicker = function(_, fn) tick = fn return { Cancel = function() tick = nil cancelled = cancelled + 1 end } end, After = function() end }
+  local curved
+  C_CurveUtil = { EvaluateColorValueFromBoolean = function(v, a, b) curved = { v, a, b } return SECRET end }
+  local function event(...) By.frame.scripts.OnEvent(By.frame, ...) end
+  local function lit() local s = "" for i, spot in ipairs(By.row.spots) do s = s .. (not spot.shown and "" or rawequal(spot.alpha, SECRET) and "s" or spot.alpha == 1 and "1" or "0") end return s end
+
+  check(ns.defaults.targetedBy.enabled == false and not (By.row and By.row.shown), "targeted by: off by default")
+  WORLD.instance, WORLD.instanceID = "pvp", 9201
+  local a, b = { player = true, name = "Aone", class = "MAGE" }, { player = true, name = "Btwo", class = "ROGUE" }
+  WORLD.units = { nameplate1 = a, nameplate2 = b, nameplate3 = { player = true, name = "Pal", class = "PRIEST", friend = true },
+    nameplate4 = { name = "Boar" }, target = a, party1target = { player = true, name = "Cfar", class = "HUNTER" } }
+  fire("PLAYER_ENTERING_WORLD")
+  check(not tick, "targeted by: nothing runs while it is off")
+  onMe.nameplate1, onMe.nameplate2, onMe.party1target = true, false, SECRET
+  ns.Options.SetValue("targetedBy.enabled", true)
+  check(tick and By.row.shown and lit() == "10s", "targeted by: enemy players once each, no allies or creatures (" .. lit() .. ")")
+  check(rawequal(curved[1], SECRET) and curved[2] == 1 and curved[3] == 0, "targeted by: a hidden answer goes to the game unread")
+  check(By.row.spots[1].class == "MAGE" and By.row.spots[3].class == "HUNTER", "targeted by: class of each")
+  check(not By.row.sample and not By.row.handle.shown, "targeted by: no samples in a match")
+  -- Spots don't move when someone leaves; the next enemy takes the free one.
+  WORLD.units.nameplate1, WORLD.units.target = nil, nil
+  event("NAME_PLATE_UNIT_REMOVED") tick()
+  check(not By.row.spots[1].shown and By.row.spots[2].class == "ROGUE", "targeted by: others keep their spot")
+  WORLD.units.nameplate5 = { player = true, name = "Dnew", class = SECRET }
+  onMe.nameplate5 = true
+  event("NAME_PLATE_UNIT_ADDED") tick()
+  check(By.row.spots[1].shown and By.row.spots[1].class == "?" and By.row.spots[1].alpha == 1, "targeted by: hidden class is grey, still lit")
+  WORLD.scores = { { name = "Dnew", classToken = "DRUID" } }
+  ns.Data.scoreDirty = true ns.Data.Update() event("GROUP_ROSTER_UPDATE") tick()
+  check(By.row.spots[1].class == "DRUID", "targeted by: class from the scoreboard")
+  WORLD.scores = {}
+  -- Settings.
+  ns.Options.SetValue("targetedBy.dim", 20)
+  check(By.row.spots[2].alpha == 0.2 and By.row.strip.shown, "targeted by: dimmed, on a strip")
+  ns.Options.SetValue("targetedBy.dim", 0)
+  check(By.row.spots[2].alpha == 0 and not By.row.strip.shown, "targeted by: no strip behind hidden spots")
+  ns.Options.SetValue("targetedBy.max", 1)
+  check(By.row.spots[1].shown and not By.row.spots[2].shown, "targeted by: no more than asked for")
+  ns.Options.SetValue("targetedBy.max", 8)
+  ns.Options.SetValue("targetedBy.style", "icons")
+  check(By.row.spots[2].icon.shown and not By.row.spots[2].fill.shown, "targeted by: class icons")
+  ns.Options.SetValue("targetedBy.style", "squares")
+  for grow, side in pairs({ RIGHT = "LEFT", LEFT = "RIGHT", UP = "BOTTOM", DOWN = "TOP" }) do
+    ns.Options.SetValue("targetedBy.grow", grow)
+    check(By.row.points[1][1] == side and By.row.spots[2].points[1][1] == side, "targeted by: grows " .. grow)
+  end
+  ns.Options.SetValue("targetedBy.grow", "RIGHT")
+  -- Setting it up: samples to drag, and where it is dropped is saved.
+  ns.previewTab = "targetedBy" By.Refresh()
+  check(By.row.sample and not tick and By.row.handle.shown and lit() == "10010010", "targeted by: samples on its settings page (" .. lit() .. ")")
+  check(By.row.spots[2].alpha == 0.2, "targeted by: hidden spots show faintly while setting up")
+  local w = By.row.w
+  By.row.GetCenter = function() return 500 + w / 2, 300.4 end
+  By.row.GetWidth = function() return w end
+  local realParent = UIParent
+  UIParent = { GetCenter = function() return 800, 400 end }
+  By.row.scripts.OnDragStop(By.row)
+  check(db.x == -300 and db.y == -100, "targeted by: dropped place saved (" .. db.x .. ", " .. db.y .. ")")
+  UIParent = realParent
+  ns.previewTab = nil By.Refresh()
+  check(tick and not By.row.sample, "targeted by: live again when the page closes")
+  -- Arena units, one spot each even with hidden names.
+  WORLD.units = {}
+  WORLD.instance, WORLD.instanceID = "arena", 9202
+  WORLD.arena = { arena1 = { player = true, name = SECRET, class = "MAGE" }, arena2 = { player = true, name = SECRET, class = SECRET } }
+  GetArenaOpponentSpec = function() return 257 end
+  onMe.arena1, onMe.arena2 = false, true
+  fire("PLAYER_ENTERING_WORLD") tick()
+  check(lit() == "01", "targeted by: arena opponents (" .. lit() .. ")")
+  WORLD.arena, WORLD.instance = {}, "none"
+  fire("PLAYER_ENTERING_WORLD")
+  check(not By.row.shown and not tick, "targeted by: PvP only by default")
+  local page = ns.Options.Page("targetedBy")
+  page:Show() page.scripts.OnShow(page)
+  check(page.preview.row and page.preview.row.shown and not page.preview.ally.shown, "targeted by: the page previews the row")
+  page:Hide() page.scripts.OnHide(page)
+  ns.Options.SetValue("targetedBy.enabled", false)
+  check(not By.row.shown, "targeted by: off")
+  check(#(ns.state.errors or {}) == errs, "targeted by: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  ns.db.targetedBy.x, ns.db.targetedBy.y = ns.defaults.targetedBy.x, ns.defaults.targetedBy.y
+  UnitIsUnit, UnitIsEnemy, ns.testMode, ns.previewTab, C_Timer, GetArenaOpponentSpec, C_CurveUtil = realIs, realEnemy, realTest, realTab, realTimer, realSpec, realCurve
+  WORLD.units = {}
+end
+
 -- Out of range (Range.lua)
 do
   local realTime, realSpell, realIsUnit, realKnown, realUnitClass = GetTime, C_Spell, UnitIsUnit, IsPlayerSpell, UnitClass

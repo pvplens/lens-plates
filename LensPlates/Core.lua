@@ -191,6 +191,11 @@ ns.defaults = {
 	},
 	-- Enemies out of range fade (Range.lua).
 	range = { enabled = true, where = "pvp", alpha = 50, by = "spell", keepCasts = true, keepTarget = true },
+	-- Which enemies are targeting you, as a row on screen (TargetedBy.lua).
+	targetedBy = {
+		enabled = false, where = "pvp", style = "squares", dim = 0, strip = true, size = 14, gap = 4, max = 8,
+		grow = "RIGHT", x = -70, y = -140,
+	},
 	-- Our own messages on screen (Notice.lua).
 	messages = { enabled = true, top = 150, x = 0, size = 14 },
 	carriers = {

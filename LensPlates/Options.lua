@@ -32,6 +32,8 @@ local RANGE_BY = { { "spell", "Your main ranged spell" }, { "kick", "Your kick" 
 local DR_PLACE = { { "under", "Under the plate" }, { "above", "Above the class icon" } }
 local COUNT_STYLE = { { "pips", "Pips" }, { "number", "Number" } }
 local COUNT_PLACE = { { "icon", "Beside the class icon" }, { "corner", "On the class icon's corner" }, { "name", "After the name" }, { "bar", "On the health bar" } }
+local BY_STYLE = { { "squares", "Class-coloured squares" }, { "icons", "Class icons" } }
+local BY_GROW = { { "RIGHT", "To the right" }, { "LEFT", "To the left" }, { "UP", "Upwards" }, { "DOWN", "Downwards" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -423,6 +425,28 @@ Options.TABS = {
 		},
 	},
 	{
+		key = "targetedBy", name = "Targeted by",
+		owns = { "targetedBy" },
+		rows = {
+			{ header = "Who is targeting you" },
+			{ note = "A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets. The game hides the answer from addons and only lets them draw it, so lit spots can't be counted or moved together." },
+			{ "targetedBy.enabled", "Show who is targeting you" },
+			{ "targetedBy.where", "Show in", nil, choices = ns.WHERE },
+			{ header = "Look" },
+			{ "targetedBy.style", "Show as", "Class icons take the icon shape from the Icons page.", choices = BY_STYLE },
+			{ "targetedBy.dim", "Opacity when not targeting you, %", "0 hides an enemy until they target you. Higher keeps them in the row, dimmed.", min = 0, max = 80, step = 5 },
+			{ "targetedBy.strip", "Dark background", "A dark strip behind the row. Needs dimmed enemies to show, so it isn't an empty bar." },
+			{ "targetedBy.size", "Size", nil, min = 6, max = 40, step = 1 },
+			{ "targetedBy.gap", "Spacing", nil, min = 0, max = 20, step = 1 },
+			{ "targetedBy.max", "Most enemies shown", "Enemies past this number are left out, even while they target you.", min = 1, max = 15, step = 1 },
+			{ header = "Place" },
+			{ note = "While this page is open, or in test mode, the row shows samples and can be dragged. Edit on screen gets this panel out of the way." },
+			{ "targetedBy.grow", "Row grows", nil, choices = BY_GROW },
+			{ "targetedBy.x", "Horizontal offset", "From the middle of the screen.", min = -1000, max = 1000, step = 1 },
+			{ "targetedBy.y", "Vertical offset", "From the middle of the screen.", min = -600, max = 600, step = 1 },
+		},
+	},
+	{
 		key = "range", name = "Out of range",
 		owns = { "range" },
 		rows = {
@@ -501,13 +525,15 @@ do
 		-- Target count: a number has one colour.
 		["targets.classColors"] = function() return db().targets.style == "number" end,
 		["targets.color"] = function() return db().targets.style ~= "number" and db().targets.classColors end,
+		-- Targeted by: a strip behind hidden spots would be an empty bar.
+		["targetedBy.strip"] = function() return db().targetedBy.dim == 0 end,
 		-- Arena: your team's numbers.
 		["arena.allyMode"] = function() return not A().allies end,
 		-- Battlegrounds.
 		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
 	}
 	-- Pages with one main switch: everything under it is off with it.
-	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled", targets = "targets.enabled" }
+	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled", targets = "targets.enabled", targetedBy = "targetedBy.enabled" }
 	for _, tab in ipairs(Options.TABS) do
 		local master = MASTER[tab.key]
 		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
@@ -1134,6 +1160,7 @@ local category     -- Blizzard Settings category for the main page
 local function SetPreviewTab(key)
 	if ns.previewTab == key then return end
 	ns.previewTab = key
+	if ns.TargetedBy then ns.TargetedBy.Refresh() end
 	if ns.testMode and ns.RefreshAll then pcall(ns.RefreshAll) end
 end
 
@@ -1754,10 +1781,25 @@ local function DrawPlate(p, sample, tabKey)
 		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))
 end
 
+local function DrawTargetedBy(preview)
+	if not preview.row then
+		preview.row = ns.TargetedBy.NewRow(preview)
+		preview.row:SetPoint("CENTER")
+	end
+	preview.row:SetShown(ns.db.targetedBy.enabled)
+	ns.TargetedBy.Layout(preview.row)
+	ns.TargetedBy.DrawSamples(preview.row)
+end
+
 function Options.UpdatePreview()
 	if not (active and active.preview and active:IsShown()) then return end
 	local tabKey = active.tab.key
 	local ok, err = pcall(function()
+		-- The Targeted by page previews its row; it has nothing to do with plates.
+		local isRow = tabKey == "targetedBy"
+		active.preview.ally:SetShown(not isRow)
+		active.preview.enemy:SetShown(not isRow)
+		if isRow then return DrawTargetedBy(active.preview) end
 		DrawPlate(active.preview.ally, SAMPLE.ally, tabKey)
 		DrawPlate(active.preview.enemy, SAMPLE.enemy, tabKey)
 	end)

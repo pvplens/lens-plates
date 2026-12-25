@@ -36,6 +36,9 @@ L["Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor 
 L["MiniAuras already follows your health bars."] = "MiniAuras already follows your health bars."
 L["MiniAuras now follows your health bars. Type /reload to move the icons already on screen."] = "MiniAuras now follows your health bars. Type /reload to move the icons already on screen."
 
+-- TargetedBy.lua
+L["Targeted by: drag to move"] = "Targeted by: drag to move"
+
 -- Options.lua
 L["Colour"] = "Colour"
 L["Copy this colour"] = "Copy this colour"
@@ -471,6 +474,29 @@ L["Beside the class icon"] = "Beside the class icon"
 L["On the class icon's corner"] = "On the class icon's corner"
 L["After the name"] = "After the name"
 L["On the health bar"] = "On the health bar"
+
+-- Options.lua: targetedBy
+L["Targeted by"] = "Targeted by"
+L["Who is targeting you"] = "Who is targeting you"
+L["A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets. The game hides the answer from addons and only lets them draw it, so lit spots can't be counted or moved together."] = "A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets. The game hides the answer from addons and only lets them draw it, so lit spots can't be counted or moved together."
+L["Show who is targeting you"] = "Show who is targeting you"
+L["Class icons take the icon shape from the Icons page."] = "Class icons take the icon shape from the Icons page."
+L["Class-coloured squares"] = "Class-coloured squares"
+L["Class icons"] = "Class icons"
+L["Opacity when not targeting you, %"] = "Opacity when not targeting you, %"
+L["0 hides an enemy until they target you. Higher keeps them in the row, dimmed."] = "0 hides an enemy until they target you. Higher keeps them in the row, dimmed."
+L["A dark strip behind the row. Needs dimmed enemies to show, so it isn't an empty bar."] = "A dark strip behind the row. Needs dimmed enemies to show, so it isn't an empty bar."
+L["Spacing"] = "Spacing"
+L["Most enemies shown"] = "Most enemies shown"
+L["Enemies past this number are left out, even while they target you."] = "Enemies past this number are left out, even while they target you."
+L["Place"] = "Place"
+L["While this page is open, or in test mode, the row shows samples and can be dragged. Edit on screen gets this panel out of the way."] = "While this page is open, or in test mode, the row shows samples and can be dragged. Edit on screen gets this panel out of the way."
+L["Row grows"] = "Row grows"
+L["To the right"] = "To the right"
+L["To the left"] = "To the left"
+L["Upwards"] = "Upwards"
+L["Downwards"] = "Downwards"
+L["From the middle of the screen."] = "From the middle of the screen."
 
 -- Options.lua: range
 L["Out of range"] = "Out of range"

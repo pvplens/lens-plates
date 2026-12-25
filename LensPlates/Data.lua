@@ -247,6 +247,11 @@ function Data.HiddenClassColor(info)
 	if ok and type(shown) == "table" then return shown.barColorR, shown.barColorG, shown.barColorB end
 end
 
+-- The class the scoreboard gave for a player (name key), or nil.
+function Data.ClassOf(key)
+	return roster[key] and roster[key].class
+end
+
 -- Fill in what the nameplate unit itself could not tell us.
 function Data.Enrich(unit, info)
 	if not info.isPlayer then return end
