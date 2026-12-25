@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.2"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.3"
 
 local issecret = issecretvalue or function() return false end
 
@@ -182,7 +182,7 @@ ns.defaults = {
 		cc = true, big = true, external = true, important = true, purge = true, purgeAll = true,
 		purgeWhich = "all", purgeMax = 60,
 		size = 24, place = "right", x = 0, y = 0, timer = true,
-		max = 4, gap = 2, border = 2,
+		max = 4, gap = 2, border = 2, skipMiniAuras = true,
 		-- A kind with <kind>Own sits in a spot of its own instead of the group. These places
 		-- don't overlap each other or the group's.
 		ccOwn = false, ccPlace = "above", ccX = 0, ccY = 0, ccSize = 24, ccColor = { r = 0.9, g = 0.16, b = 0.16 },

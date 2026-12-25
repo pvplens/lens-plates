@@ -398,6 +398,7 @@ Options.TABS = {
 			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
 			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
 			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
+			{ "auras.skipMiniAuras", "Leave out what MiniAuras shows", "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds. Greyed out without MiniAuras.", disabled = function() return AurasOff() or not ns.Auras.HasMiniAuras() end },
 			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
 			{ "auras.max", "Most icons of each kind", nil, min = 1, max = 8, step = 1, disabled = AurasOff },
 			{ "auras.gap", "Space between icons", nil, min = 0, max = 12, step = 1, disabled = AurasOff },

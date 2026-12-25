@@ -76,13 +76,47 @@ local function Filter(kind, s, purgeAll)
 	return kind.filter
 end
 
+-- MiniAuras draws the same Blizzard groups on nameplates (two bars a side). Its settings are only
+-- read, never changed: MiniAurasDB.Modules.Nameplates, as of 5.50. Anything we don't recognise
+-- counts as not showing, so our icon stays.
+local MINI_FLAG = { cc = "ShowCrowdControl", big = "ShowDefensives", external = "ShowDefensives", important = "ShowImportant" }
+
+function Auras.HasMiniAuras()
+	return (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("MiniAuras")) == true
+end
+
+-- True when MiniAuras shows this kind on this side. preview: as it would be in an arena.
+local function InMiniAuras(s, kind, isEnemy, preview)
+	if not s.skipMiniAuras or not Auras.HasMiniAuras() then return false end
+	local flag = MINI_FLAG[kind.key]
+	if kind.key == "purge" and s.purgeWhich == "important" then flag = MINI_FLAG.important end
+	if not flag then return false end
+	local db = rawget(_G, "MiniAurasDB")
+	local np = type(db) == "table" and type(db.Modules) == "table" and db.Modules.Nameplates
+	local side = type(np) == "table" and np[isEnemy and "Enemy" or "Friendly"]
+	local where = type(np) == "table" and np.Enabled
+	if type(side) ~= "table" or type(where) ~= "table" then return false end
+	local _, instance = IsInInstance()
+	local raid = IsInRaid and IsInRaid()
+	local place = instance == "arena" and "Arena" or instance == "pvp" and "BattleGrounds"
+		or preview and "Arena" or raid and "Raid" or instance == "none" and "World" or "Dungeons"
+	if not (where.Always or where[place]) then return false end
+	for _, bar in ipairs({ "Bar1", "Bar2" }) do
+		local b = side[bar]
+		if type(b) == "table" and b.Enabled and b[flag] then return true end
+	end
+	return false
+end
+
 -- Where the kinds that are on go: first the group, then each kind that has a spot of its own.
-local function Spots(s)
+local function Spots(s, skip)
 	local group = { id = "group", kinds = {}, place = PLACE[s.place] or PLACE.right, x = s.x or 0, y = s.y or 0, size = s.size }
 	local spots = { group }
 	for _, kind in ipairs(Auras.KINDS) do
 		local k = kind.key
-		if s[k] and s[k .. "Own"] then
+		if skip and skip(kind) then
+			-- MiniAuras has it.
+		elseif s[k] and s[k .. "Own"] then
 			spots[#spots + 1] = { id = k, kinds = { kind }, place = PLACE[s[k .. "Place"]] or PLACE.right,
 				x = s[k .. "X"] or 0, y = s[k .. "Y"] or 0, size = s[k .. "Size"] or s.size }
 		elseif s[k] then
@@ -280,12 +314,14 @@ local function Sample(f, kind, i)
 	return icon
 end
 
-local function ShowSamples(f, spot)
+-- A kind MiniAuras shows in a match is faded: it won't be drawn there.
+local function ShowSamples(f, spot, isEnemy)
 	local left = spot.place.grow == "Left"
 	local step = (spot.size + Settings().gap) * (left and -1 or 1)
 	for i, kind in ipairs(spot.kinds) do
 		local icon = Sample(f, kind, i)
 		icon:SetSize(spot.size, spot.size)
+		icon:SetAlpha(InMiniAuras(Settings(), kind, isEnemy, true) and 0.3 or 1)
 		icon:ClearAllPoints()
 		icon:SetPoint(left and "RIGHT" or "LEFT", f, "CENTER", (i - 1) * step, 0)
 		icon:Show()
@@ -300,9 +336,9 @@ local function SpotOff(f)
 end
 
 -- Draws each spot in use with draw(frame, spot) and switches the others off.
-local function DrawSpots(h, rel, draw)
+local function DrawSpots(h, rel, draw, skip)
 	local used = {}
-	for _, spot in ipairs(Spots(Settings())) do
+	for _, spot in ipairs(Spots(Settings(), skip)) do
 		if #spot.kinds > 0 then
 			used[spot.id] = true
 			local f = SpotFrame(h, spot.id)
@@ -330,7 +366,7 @@ function Auras.DrawPreview(p, sample, on)
 		h.spots = {}
 		p.auraHolder = h
 	end
-	DrawSpots(h, p.bar:IsShown() and p.bar or p.name, ShowSamples)
+	DrawSpots(h, p.bar:IsShown() and p.bar or p.name, function(f, spot) ShowSamples(f, spot, not sample.friendly) end)
 end
 
 local function Off(plate)
@@ -358,7 +394,7 @@ function Auras.Apply(plate, unit, info)
 	if ns.testMode then
 		return DrawSpots(h, rel, function(f, spot)
 			if f.container then pcall(f.container.SetEnabled, f.container, false) end
-			ShowSamples(f, spot)
+			ShowSamples(f, spot, info.isEnemy)
 		end)
 	end
 	if not Settled(s) then
@@ -374,7 +410,7 @@ function Auras.Apply(plate, unit, info)
 		c:Show()
 		pcall(c.SetUnit, c, unit)
 		pcall(c.SetEnabled, c, true)
-	end)
+	end, function(kind) return InMiniAuras(s, kind, info.isEnemy) end)
 end
 
 function Auras.Clear(plate)

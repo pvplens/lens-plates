@@ -1485,6 +1485,29 @@ do
   ns.Auras.Apply(plate, "nameplate33", info)
   check(h.spots.cc.container and h.spots.group.container and h.spots.cc.container ~= h.spots.group.container, "auras: a split kind gets its own container")
   au.ccOwn = false
+  -- MiniAuras: what it already shows here is left out, and only that.
+  local addons, inInstance = C_AddOns, IsInInstance
+  C_AddOns = { IsAddOnLoaded = function(n) return n == "MiniAuras" end }
+  IsInInstance = function() return true, "arena" end
+  local bar1, bar2 = { Enabled = true, ShowCrowdControl = true }, { Enabled = false, ShowDefensives = true, ShowImportant = true }
+  local mini = { Enabled = { Arena = true, World = false }, Enemy = { Bar1 = bar1, Bar2 = bar2 }, Friendly = {} }
+  MiniAurasDB = { Modules = { Nameplates = mini } }
+  local function Asked()
+    ns.Auras.Apply(plate, "nameplate33", info)
+    local c, out = h.spots.group.container, {}
+    for _, k in ipairs(ns.Auras.KINDS) do if h.spots.group.containerKey:find(k.key .. ":", 1, true) then out[#out + 1] = k.key end end
+    return table.concat(out, " ")
+  end
+  check(Asked() == "big external important purge", "MiniAuras: CC left out, its switched off bar ignored")
+  bar2.Enabled = true
+  check(Asked() == "purge", "MiniAuras: defensives and important left out too")
+  mini.Enabled.Arena = false
+  check(Asked() == "cc big external important purge", "MiniAuras: off in arena leaves everything to us")
+  mini.Enabled.Arena, au.skipMiniAuras = true, false
+  check(Asked() == "cc big external important purge", "MiniAuras: switch off shows both")
+  au.skipMiniAuras, MiniAurasDB = true, { Modules = "?" }
+  check(Asked() == "cc big external important purge", "MiniAuras: unknown settings leave ours alone")
+  C_AddOns, IsInInstance, MiniAurasDB = addons, inInstance, nil
   au.friendly, au.purgeAll, au.important = false, false, false
   ns.Auras.Apply(plate, "nameplate33", info)
   ns.Auras.Apply(plate, "nameplate33", info)
