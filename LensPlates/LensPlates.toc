@@ -5,7 +5,7 @@
 ## Notes-zhCN: 专注PvP的姓名板：职业、专精与职责图标，治疗图标，竞技场编号，旗帜与宝珠携带者，图腾。/lensplates
 ## Author: PVP Lens
 ## IconTexture: Interface\AddOns\LensPlates\Media\Icon
-## Version: 0.4.3
+## Version: 0.4.4
 ## X-Website: https://pvplens.com
 ## X-Curse-Project-ID: 1842524
 ## Category: PvP

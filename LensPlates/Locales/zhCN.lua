@@ -28,6 +28,11 @@ L["messages show here."] = "在这里显示消息。"
 L["Shadow Bolt"] = "暗影箭"
 L["Target"] = "目标"
 
+-- Auras.lua
+L["Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor to Health Bar."] = "找不到该设置。请在 MiniAuras 中打开姓名板页面，并开启“锚定到血条”。"
+L["MiniAuras already follows your health bars."] = "MiniAuras 已经跟随你的血条。"
+L["MiniAuras now follows your health bars. Type /reload to move the icons already on screen."] = "MiniAuras 现在会跟随你的血条。输入 /reload 以移动屏幕上已有的图标。"
+
 -- Options.lua
 L["Colour"] = "颜色"
 L["Copy this colour"] = "复制此颜色"
@@ -408,11 +413,17 @@ L["Arena and battlegrounds only. Your settings come back when you leave."] = "�
 
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
+L["MiniAuras"] = "MiniAuras"
+L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."] = "MiniAuras 可以在这些姓名板上显示控制、减伤和强力技能。只想使用 MiniAuras 就保持下面的图标关闭；开启则补充它未显示的内容。"
+L["Line up with health bars"] = "与血条对齐"
+L["Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."] = "在 MiniAuras 中开启“锚定到血条”，让其图标跟随 Lens Plates 血条的大小。"
+L["Open MiniAuras"] = "打开 MiniAuras"
+L["MiniAuras has its own settings for which icons show, and their size and place."] = "MiniAuras 有自己的设置，可选择显示哪些图标及其大小和位置。"
+L["Leave out what MiniAuras shows"] = "不重复 MiniAuras 已显示的图标"
+L["With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds."] = "启用 MiniAuras 时，其姓名板图标条已显示的类别不会重复显示。测试模式会淡化这些类别。"
 L["Crowd control and defensives"] = "控制与减伤"
 L["Show CC and defensives"] = "显示控制与减伤"
 L["Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them."] = "在玩家姓名板上显示图标及剩余时间，可以合为一组，也可以让每个类别单独放置。光环由暴雪查找（插件在 PvP 中无法读取），因此类别也由暴雪划分。测试模式会为每个类别显示一个示例，方便你调整位置。"
-L["Leave out what MiniAuras shows"] = "不重复 MiniAuras 已显示的图标"
-L["With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds. Greyed out without MiniAuras."] = "启用 MiniAuras 时，其姓名板图标条已显示的类别不会重复显示。测试模式会淡化这些类别。未安装 MiniAuras 时此选项不可用。"
 L["Seconds left in the middle of each icon."] = "每个图标中央显示剩余秒数。"
 L["Most icons of each kind"] = "每个类别最多图标数"
 L["Space between icons"] = "图标间距"

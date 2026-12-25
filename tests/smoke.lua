@@ -797,7 +797,7 @@ do
 end
 local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
-  for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
+  for _, row in ipairs(tab.rows) do if (row[1] or row.profile) and not (row.when and not row.when()) then rows = rows + 1 end end
 end
 check(#ns.Options.controls == 0, "settings pages are not built until they are opened")
 for _, tab in ipairs(ns.Options.TABS) do ns.Options.Page(tab.key) end
@@ -1507,6 +1507,12 @@ do
   check(Asked() == "cc big external important purge", "MiniAuras: switch off shows both")
   au.skipMiniAuras, MiniAurasDB = true, { Modules = "?" }
   check(Asked() == "cc big external important purge", "MiniAuras: unknown settings leave ours alone")
+  mini.AnchorToHealthBar, MiniAurasDB = false, { Modules = { Nameplates = mini } }
+  ns.Auras.LineUpMiniAuras()
+  check(mini.AnchorToHealthBar == true, "MiniAuras: the button makes it follow our bars")
+  mini.AnchorToHealthBar = nil
+  ns.Auras.LineUpMiniAuras()
+  check(mini.AnchorToHealthBar == nil, "MiniAuras: a setting we don't know is left alone")
   C_AddOns, IsInInstance, MiniAurasDB = addons, inInstance, nil
   au.friendly, au.purgeAll, au.important = false, false, false
   ns.Auras.Apply(plate, "nameplate33", info)

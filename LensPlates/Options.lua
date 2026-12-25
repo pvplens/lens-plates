@@ -35,6 +35,8 @@ local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
 local function MessagesOff() return not ns.db.messages.enabled end
 local function AurasOff() return not ns.db.auras.enabled end
+-- Rows with when = function are left off the page while it returns false.
+local function HasMiniAuras() return ns.Auras.HasMiniAuras() end
 -- The group's own settings do nothing once no kind is left in it.
 local function AuraGroupOff()
 	local s = ns.db.auras
@@ -393,12 +395,16 @@ Options.TABS = {
 		key = "auras", name = "CC and defensives",
 		owns = { "auras" },
 		rows = {
+			{ header = "MiniAuras", when = HasMiniAuras },
+			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show.", when = HasMiniAuras },
+			{ button = "Line up with health bars", tooltip = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars.", click = function() ns.Auras.LineUpMiniAuras() end, when = HasMiniAuras },
+			{ button = "Open MiniAuras", tooltip = "MiniAuras has its own settings for which icons show, and their size and place.", click = function() ns.Auras.OpenMiniAuras() end, when = HasMiniAuras },
+			{ "auras.skipMiniAuras", "Leave out what MiniAuras shows", "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds.", disabled = AurasOff, when = HasMiniAuras },
 			{ header = "Crowd control and defensives" },
 			{ "auras.enabled", "Show CC and defensives", "Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
 			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
 			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
 			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
-			{ "auras.skipMiniAuras", "Leave out what MiniAuras shows", "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds. Greyed out without MiniAuras.", disabled = function() return AurasOff() or not ns.Auras.HasMiniAuras() end },
 			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
 			{ "auras.max", "Most icons of each kind", nil, min = 1, max = 8, step = 1, disabled = AurasOff },
 			{ "auras.gap", "Space between icons", nil, min = 0, max = 12, step = 1, disabled = AurasOff },
@@ -837,7 +843,9 @@ local function BuildPage(tab, parent)
 	page:SetWidth(WIDTH - TABS_W - 50)
 	local y = -6
 	for _, row in ipairs(tab.rows) do
-		if row.header then
+		if row.when and not row.when() then
+			-- Not for this player: another addon it needs isn't loaded.
+		elseif row.header then
 			y = y - 8
 			local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			fs:SetPoint("TOPLEFT", 8, y)

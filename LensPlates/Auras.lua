@@ -85,16 +85,39 @@ function Auras.HasMiniAuras()
 	return (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("MiniAuras")) == true
 end
 
+-- Its nameplate settings, or nil when they aren't where we know them.
+local function MiniNameplates()
+	local db = rawget(_G, "MiniAurasDB")
+	local np = type(db) == "table" and type(db.Modules) == "table" and db.Modules.Nameplates
+	return type(np) == "table" and np or nil
+end
+
+-- The one MiniAuras setting we change, and only from a button: without it, its icons keep to
+-- Blizzard's plate box and miss a bar we have made wider, narrower or taller.
+function Auras.LineUpMiniAuras()
+	local L, np = ns.L, MiniNameplates()
+	if not np or type(np.AnchorToHealthBar) ~= "boolean" then
+		return ns.Print(L["Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor to Health Bar."])
+	end
+	if np.AnchorToHealthBar then return ns.Print(L["MiniAuras already follows your health bars."]) end
+	np.AnchorToHealthBar = true
+	ns.Print(L["MiniAuras now follows your health bars. Type /reload to move the icons already on screen."])
+end
+
+function Auras.OpenMiniAuras()
+	local open = SlashCmdList and SlashCmdList.MINIAURAS
+	if open and not InCombatLockdown() then pcall(open, "") end
+end
+
 -- True when MiniAuras shows this kind on this side. preview: as it would be in an arena.
 local function InMiniAuras(s, kind, isEnemy, preview)
 	if not s.skipMiniAuras or not Auras.HasMiniAuras() then return false end
 	local flag = MINI_FLAG[kind.key]
 	if kind.key == "purge" and s.purgeWhich == "important" then flag = MINI_FLAG.important end
 	if not flag then return false end
-	local db = rawget(_G, "MiniAurasDB")
-	local np = type(db) == "table" and type(db.Modules) == "table" and db.Modules.Nameplates
-	local side = type(np) == "table" and np[isEnemy and "Enemy" or "Friendly"]
-	local where = type(np) == "table" and np.Enabled
+	local np = MiniNameplates()
+	local side = np and np[isEnemy and "Enemy" or "Friendly"]
+	local where = np and np.Enabled
 	if type(side) ~= "table" or type(where) ~= "table" then return false end
 	local _, instance = IsInInstance()
 	local raid = IsInRaid and IsInRaid()

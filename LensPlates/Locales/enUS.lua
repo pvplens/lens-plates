@@ -31,6 +31,11 @@ L["messages show here."] = "messages show here."
 L["Shadow Bolt"] = "Shadow Bolt"
 L["Target"] = "Target"
 
+-- Auras.lua
+L["Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor to Health Bar."] = "Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor to Health Bar."
+L["MiniAuras already follows your health bars."] = "MiniAuras already follows your health bars."
+L["MiniAuras now follows your health bars. Type /reload to move the icons already on screen."] = "MiniAuras now follows your health bars. Type /reload to move the icons already on screen."
+
 -- Options.lua
 L["Colour"] = "Colour"
 L["Copy this colour"] = "Copy this colour"
@@ -411,11 +416,17 @@ L["Arena and battlegrounds only. Your settings come back when you leave."] = "Ar
 
 -- Options.lua: auras
 L["CC and defensives"] = "CC and defensives"
+L["MiniAuras"] = "MiniAuras"
+L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."] = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."
+L["Line up with health bars"] = "Line up with health bars"
+L["Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."] = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."
+L["Open MiniAuras"] = "Open MiniAuras"
+L["MiniAuras has its own settings for which icons show, and their size and place."] = "MiniAuras has its own settings for which icons show, and their size and place."
+L["Leave out what MiniAuras shows"] = "Leave out what MiniAuras shows"
+L["With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds."] = "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds."
 L["Crowd control and defensives"] = "Crowd control and defensives"
 L["Show CC and defensives"] = "Show CC and defensives"
 L["Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them."] = "Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them."
-L["Leave out what MiniAuras shows"] = "Leave out what MiniAuras shows"
-L["With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds. Greyed out without MiniAuras."] = "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds. Greyed out without MiniAuras."
 L["Seconds left in the middle of each icon."] = "Seconds left in the middle of each icon."
 L["Most icons of each kind"] = "Most icons of each kind"
 L["Space between icons"] = "Space between icons"
