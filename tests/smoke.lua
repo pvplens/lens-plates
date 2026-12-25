@@ -1807,5 +1807,83 @@ do
   GetTime, C_Spell, CompactArenaFrameMember1 = realTime, realSpell, nil
 end
 
+-- Target count.
+do
+  local errs = #(ns.state.errors or {})
+  local TC = ns.TargetCount
+  local raid, size, realIs, realTest = false, 3, UnitIsUnit, ns.testMode
+  ns.testMode = nil
+  IsInRaid = function() return raid end
+  GetNumGroupMembers = function() return size end
+  UnitIsUnit = function(a, b) return a == b or (a == "raid2" and b == "player") end
+  local function event(...) TC.frame.scripts.OnEvent(TC.frame, ...) end
+  local function tick(t) TC.frame.scripts.OnUpdate(TC.frame, t or 0.01) end
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "arena", 9101, {}
+  local foe = { player = true, name = "Focused", class = "MAGE" }
+  local foe2 = { player = true, name = "Ignored", class = "MAGE" }
+  WORLD.units = { nameplate51 = foe, nameplate52 = foe2, player = { player = true, name = "Me", class = "MAGE" },
+    target = foe, party1 = { player = true, name = "A", class = "WARRIOR", friend = true }, party1target = foe,
+    party2 = { player = true, name = "B", class = "HUNTER", friend = true } }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51") fire("NAME_PLATE_UNIT_ADDED", "nameplate52")
+  tick()
+  local uf = PLATES.nameplate51.UnitFrame
+  local h, h2 = uf.lensTargets, PLATES.nameplate52.UnitFrame.lensTargets
+  local function pips(x) local n = 0 for _, p in ipairs(x.pips) do if p.fill.shown then n = n + 1 end end return x.shown and n or 0 end
+  check(pips(h) == 2 and pips(h2) == 0, "target count: you and a teammate, nothing on the other")
+  check(h.points[1][1] == "LEFT" and h.points[1][2] == uf.lensHolder.icon, "target count: beside the class icon")
+  WORLD.units.party2target = foe
+  event("UNIT_TARGET", "party2") tick()
+  check(pips(h) == 3, "target count: a teammate swaps on")
+  WORLD.units.party2target = foe2
+  event("UNIT_TARGET", "nameplate52") tick()
+  check(pips(h) == 3, "target count: others' targets don't trigger a count")
+  tick(0.5)
+  check(pips(h) == 2 and pips(h2) == 1, "target count: counted again twice a second")
+  WORLD.units.party1target = { player = true, name = SECRET, class = SECRET }
+  tick(0.5)
+  check(pips(h) == 1, "target count: a hidden name is left out, not guessed")
+  WORLD.units.party1target = foe
+  -- A raid holds you as well: counted once.
+  raid, size = true, 8
+  WORLD.units.raid2, WORLD.units.raid2target = WORLD.units.player, foe
+  for i = 1, 8 do if i ~= 2 then WORLD.units["raid" .. i] = WORLD.units.party1 WORLD.units["raid" .. i .. "target"] = foe end end
+  tick(0.5)
+  check(pips(h) == 5, "target count: five pips at most")
+  ns.db.targets.style = "number" ns.RefreshAll() tick()
+  check(h.text.shown and h.text.text == "8" and not h.pips[1].fill.shown, "target count: a number, you once")
+  ns.db.targets.you = false ns.RefreshAll() tick()
+  check(h.text.text == "7", "target count: without you")
+  ns.db.targets.you, ns.db.targets.style, ns.db.targets.min = true, "pips", 2
+  raid, size = false, 3
+  ns.RefreshAll() tick()
+  check(pips(h) == 2 and pips(h2) == 0, "target count: shows from two")
+  ns.db.targets.min = 1
+  -- Places, and what they fall back to.
+  ns.db.targets.place = "corner" ns.RefreshAll()
+  check(h.points[1][1] == "CENTER" and h.points[1][2] == uf.lensHolder.icon, "target count: icon corner")
+  ns.db.targets.place = "bar" ns.RefreshAll()
+  check(h.points[1][2] == uf.healthBar, "target count: on the bar")
+  ns.db.targets.place = "name" ns.RefreshAll()
+  local hid = uf.lensHolder.hidName
+  check(h.points[1][2] == ((uf.name.lensPlace and not hid) and uf.name or uf.lensHolder.icon), "target count: after the name, or the icon")
+  ns.db.targets.place = "icon" ns.db.icons.enabled, ns.db.healer.enabled = false, false ns.RefreshAll()
+  check(h.points[1][1] == "BOTTOM", "target count: no icon, takes its place")
+  ns.db.icons.enabled, ns.db.healer.enabled = true, true ns.RefreshAll()
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51")
+  check(not h.shown and not h.on, "target count: cleared with the plate")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51") tick()
+  check(pips(h) == 2, "target count: back with the plate")
+  ns.db.targets.enabled = false ns.RefreshAll()
+  check(not h.shown, "target count: off")
+  ns.db.targets.enabled = true
+  WORLD.instance = "none" fire("PLAYER_ENTERING_WORLD") ns.RefreshAll()
+  check(not h.shown, "target count: PvP only by default")
+  check(#(ns.state.errors or {}) == errs, "target count: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51") fire("NAME_PLATE_UNIT_REMOVED", "nameplate52")
+  WORLD.units, UnitIsUnit, ns.testMode, IsInRaid, GetNumGroupMembers = {}, realIs, realTest, nil, nil
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

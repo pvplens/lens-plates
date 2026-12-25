@@ -446,6 +446,28 @@ L["Under the plate, the icons move below the cast bar while the enemy casts."] =
 L["Under the plate"] = "姓名板下方"
 L["Above the class icon"] = "职业图标上方"
 
+-- Options.lua: targets
+L["Target count"] = "目标计数"
+L["Target count on enemies"] = "敌人的目标计数"
+L["Shows how many of your team are targeting an enemy player. Nothing shows when no one is."] = "显示你的队伍中有多少人正以该敌方玩家为目标。没有人时不显示。"
+L["Show target count"] = "显示目标计数"
+L["Count yourself"] = "计入自己"
+L["Off counts only your teammates."] = "关闭后只计算队友。"
+L["Show from"] = "最少人数"
+L["The fewest players on an enemy before the count shows."] = "至少有这么多人以该敌人为目标时才显示。"
+L["Show as"] = "显示方式"
+L["Pips: one square per player, up to five."] = "方块：每名玩家一个，最多五个。"
+L["Class-coloured pips"] = "方块使用职业颜色"
+L["Each pip in the class colour of the player targeting, you first."] = "每个方块使用对应玩家的职业颜色，你排在最前。"
+L["Dark background"] = "深色背景"
+L["After the name needs the name above the bar; otherwise the count goes beside the class icon."] = "“名字之后”需要名字位于血条上方；否则计数显示在职业图标旁边。"
+L["Pips"] = "方块"
+L["Number"] = "数字"
+L["Beside the class icon"] = "职业图标旁边"
+L["On the class icon's corner"] = "职业图标角上"
+L["After the name"] = "名字之后"
+L["On the health bar"] = "血条上"
+
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
 L["MiniAuras"] = "MiniAuras"

@@ -184,6 +184,11 @@ ns.defaults = {
 		mineOnly = false,
 		halfColor = { r = 1, g = 0.59, b = 0.12 }, immuneColor = { r = 0.94, g = 0.16, b = 0.16 },
 	},
+	-- How many of your team are on an enemy (TargetCount.lua).
+	targets = {
+		enabled = true, where = "pvp", you = true, min = 1, style = "pips", place = "icon", size = 9, x = 0, y = 0,
+		classColors = true, color = { r = 1, g = 0.73, b = 0.37 }, badge = true,
+	},
 	-- Our own messages on screen (Notice.lua).
 	messages = { enabled = true, top = 150, x = 0, size = 14 },
 	carriers = {
@@ -293,7 +298,7 @@ end
 -- "Blitz Default", "This is default"), taken on 2026-11-30.
 ns.PRESETS = {
 	{ key = "minimal", name = "Minimal", text = "Just the plates: class-coloured enemy bars with a thin border, Lens Bold names with a shadow, slim cast bars with no icon or timer, and your target bordered. No icons, health text, absorbs or target arrows.", set = {
-		["absorb.enabled"] = false, ["arena.enabled"] = false, ["carriers.enabled"] = false, ["cast.height"] = 15, ["dr.enabled"] = false,
+		["absorb.enabled"] = false, ["arena.enabled"] = false, ["carriers.enabled"] = false, ["cast.height"] = 15, ["dr.enabled"] = false, ["targets.enabled"] = false,
 		["cast.showIcon"] = false, ["cast.timer"] = false, ["friends.nameSize"] = 14, ["healer.enabled"] = false,
 		["icons.enabled"] = false, ["style.border"] = true, ["style.enemyClassBars"] = true, ["style.font"] = "lens",
 		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
