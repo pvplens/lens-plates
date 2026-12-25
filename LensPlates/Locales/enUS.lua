@@ -40,6 +40,9 @@ L["MiniAuras now follows your health bars. Type /reload to move the icons alread
 L["Targeted by: drag to move"] = "Targeted by: drag to move"
 
 -- Options.lua
+L["This change shows after a reload. Reload now?"] = "This change shows after a reload. Reload now?"
+L["Reload now"] = "Reload now"
+L["Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?"] = "Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?"
 L["Colour"] = "Colour"
 L["Copy this colour"] = "Copy this colour"
 L["Paste colour"] = "Paste colour"

@@ -2064,5 +2064,37 @@ do
   fire("PLAYER_ENTERING_WORLD")
 end
 
+-- Settings that can't change anything right now are greyed out, and the preview shows class bars.
+do
+  local rows = {}
+  for _, tab in ipairs(ns.Options.TABS) do for _, row in ipairs(tab.rows) do if row[1] then rows[row[1]] = row end end end
+  local function off(path) return rows[path].disabled ~= nil and rows[path].disabled() and true or false end
+  local s, c, f = ns.db.style, ns.db.cast, ns.db.friends
+  local was = { s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars }
+  s.stackEnemies, s.stackFriends = false, false
+  check(off("style.overlapV") and off("style.stackBy"), "options: stacking off greys its spacing")
+  s.stackEnemies = true
+  check(not off("style.overlapV") and not off("style.stackBy"), "options: stacking on wakes it")
+  c.enabled, c.enemy, c.friendly, c.kickCheck = true, false, true, true
+  check(off("cast.kickCheck") and off("cast.noKick") and off("cast.precogShield") and not off("cast.height"), "options: kick settings need enemy cast bars")
+  c.friendly = false
+  check(off("cast.height") and not off("cast.enemy") and not off("cast.friendly"), "options: no cast bars, nothing to style")
+  c.enemy = true
+  check(not off("cast.kickCheck") and not off("cast.noKick"), "options: kick settings wake with enemy cast bars")
+  f.enabled, f.hideBars = false, false
+  check(off("friends.nameSize"), "options: ally name size needs allies as names")
+  f.hideBars, f.where = true, "always"
+  check(off("style.friendlyClassBars") and not off("friends.nameSize"), "options: no ally bars to colour")
+  check(off("style.matchBGLens") == not ns.Style.HasBGLens(), "options: Sync Lens styling needs BG Lens")
+  local plate = ns.API.CreateSamplePlate(UIParent)
+  local r
+  plate.bar.SetStatusBarColor = function(_, red) r = red end
+  s.enemyClassBars = false ns.API.DrawSamplePlate(plate, "enemy")
+  local plain = r
+  s.enemyClassBars = true ns.API.DrawSamplePlate(plate, "enemy")
+  check(plain == 0.8 and r == RAID_CLASS_COLORS.WARRIOR.r, "preview: class-coloured enemy bar")
+  s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars = unpack(was, 1, 11)
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

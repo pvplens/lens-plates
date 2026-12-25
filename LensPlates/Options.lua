@@ -154,7 +154,7 @@ Options.TABS = {
 			{ note = "Stacked plates push each other apart when they meet; plates that don't stack can sit on top of each other." },
 			{ "style.stackEnemies", "Stack enemy plates", "Enemy plates move apart instead of overlapping. Off lets them overlap where the units stand." },
 			{ "style.stackFriends", "Stack friendly plates", "Friendly plates (allies, guards, dummies) move apart instead of overlapping." },
-			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5 },
+			{ "style.overlapV", "Vertical spacing (0 = Blizzard's)", "How far apart stacked plates sit, top to bottom, as a percentage of a plate's height. Lower packs them tighter; very low values can make plates jitter.", min = 0, max = 150, step = 5, floor = 50 },
 			{ "style.stackBy", "Plates push apart by", "What counts when two plates meet. Bar and name keeps names off a neighbour's bar; Bar only stacks tightest; Plate box is Blizzard's.", choices = STACK_BY },
 			{ header = "Other" },
 			{ "style.hideFriendlyNpcs", "Hide friendly NPC plates", "Guards, vendors and other friendly NPCs get no plate. Off gives you your own game setting back." },
@@ -176,12 +176,12 @@ Options.TABS = {
 			"absorb" },
 		rows = {
 			{ header = "Size" },
-			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat. 60 is the narrowest; 0 puts Blizzard's width back.", min = 0, max = 300, step = 5 },
+			{ "style.plateWidth", "Plate width (0 = Blizzard's)", "The game uses one width for every nameplate. Changes apply out of combat. 60 is the narrowest; 0 puts Blizzard's width back.", min = 0, max = 300, step = 5, floor = 60 },
 			{ "style.enemyHeight", "Enemy bar height (0 = Blizzard's)", nil, min = 0, max = 40, step = 1 },
 			{ "style.friendlyHeight", "Friendly bar height (0 = Blizzard's)", "Friendly plates that show a bar.", min = 0, max = 40, step = 1 },
 			{ "style.raise", "Raise plates above heads", "Moves every plate up by this many pixels, so bars sit clear of the character instead of over them.", min = 0, max = 60, step = 2 },
 			{ header = "Look" },
-			{ "style.matchBGLens", "Sync Lens styling", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed. If BG Lens's Sync Lens styling is on too, BG Lens leads: Lens Plates follows it and BG Lens keeps its own bar and font." },
+			{ "style.matchBGLens", "Sync Lens styling", "Uses the bar texture and font of the BG Lens profile you're on, and follows it when you change them in BG Lens. Overrides the texture below and the font on the Names page. Needs BG Lens installed. If BG Lens's Sync Lens styling is on too, BG Lens leads: Lens Plates follows it and BG Lens keeps its own bar and font.", disabled = function() return not ns.Style.HasBGLens() end },
 			{ "style.texture", "Health bar texture", "Textures from SharedMedia addons are listed too. Greyed out while Sync Lens styling is on.", choices = Textures, disabled = MatchingBGLens },
 			{ "style.contrast", "Bar contrast", "Blizzard's: see-through empty bar. Solid dark: the ground never shows through the empty part. Brighter: a lighter empty bar and slightly lifted colours, so dark class colours (warlock, death knight, priest) read at a glance on dark ground.", choices = CONTRAST },
 			{ "friends.hideBars", "Hide health bars on allies", "Players on your side keep their name but lose the bar, and so do other-faction players you can't attack. Applies where \"Allies as names in\" (General) says." },
@@ -209,9 +209,9 @@ Options.TABS = {
 			{ header = "Your target" },
 			{ "target.enabled", "Mark your target", "Border, arrows, bar height and lift below. Off leaves your target as Blizzard draws it." },
 			{ "target.lift", "Lift your target, pixels (0 = off)", "Your target's whole plate glides up this far when you target it, and back down when you stop.", min = 0, max = 40, step = 1, disabled = function() return not ns.db.target.enabled end },
-			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5 },
+			{ "style.targetScale", "Target plate size, % (0 = Blizzard's)", "Your target's whole plate is drawn at this percent of normal size. Never below 80%.", min = 0, max = 200, step = 5, floor = 80 },
 			{ "target.height", "Target bar height (0 = same as others)", "A taller bar on your target, so it stands out in a crowd.", min = 0, max = 40, step = 1 },
-			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5 },
+			{ "style.nonTargetAlpha", "Other plates' opacity, % (0 = Blizzard's)", "Fades every plate that isn't your target, so it stands out. Never below 30%, so plates can't vanish.", min = 0, max = 100, step = 5, floor = 30 },
 			{ "target.border", "Border on your target", "Replaces Blizzard's white target outline." },
 			{ "target.borderSize", "Border width (screen pixels)", "Exact screen pixels at any UI scale or plate size. Also used for your focus.", min = 1, max = 8, step = 1 },
 			{ "target.borderColor", "Border colour" },
@@ -492,11 +492,15 @@ do
 		-- Bars.
 		["style.healthTextPos"] = function() return S().healthText == "none" end,
 		["style.healthTextSize"] = function() return S().healthText == "none" end,
+		["style.friendlyClassBars"] = function() return db().friends.hideBars and db().friends.where == "always" end,
 		["style.borderSize"] = function() return not S().border end,
 		["style.borderColor"] = function() return not S().border end,
 		["absorb.side"] = function() return not db().absorb.enabled end,
 		["absorb.color"] = function() return not db().absorb.enabled end,
 		["absorb.alpha"] = function() return not db().absorb.enabled end,
+		["friends.nameSize"] = function() return not (db().friends.enabled or db().friends.hideBars) end,
+		["style.overlapV"] = function() return not (S().stackEnemies or S().stackFriends) end,
+		["style.stackBy"] = function() return not (S().stackEnemies or S().stackFriends) end,
 		["friends.where"] = function() return not (db().friends.enabled or db().friends.hideBars) end,
 		-- Target and focus. Sizes, outline and arrow position are shared by the two.
 		["target.lift"] = function() return not T().enabled end,
@@ -518,10 +522,15 @@ do
 		["cast.targetPlace"] = function() return not C().showTarget end,
 		["cast.iconPlace"] = function() return not C().showIcon end,
 		["cast.iconSize"] = function() return not C().showIcon end,
-		["cast.noKick"] = function() return not C().kickCheck end,
-		["cast.kickLineColor"] = function() return not C().kickLine end,
-		["cast.kickIconPlace"] = function() return (C().kickIcon or "off") == "off" end,
-		["cast.kickIconSize"] = function() return (C().kickIcon or "off") == "off" end,
+		-- Your kick and Precognition: enemy casts only.
+		["cast.precogShield"] = function() return not C().enemy end,
+		["cast.kickCheck"] = function() return not C().enemy end,
+		["cast.kickLine"] = function() return not C().enemy end,
+		["cast.kickIcon"] = function() return not C().enemy end,
+		["cast.noKick"] = function() return not (C().enemy and C().kickCheck) end,
+		["cast.kickLineColor"] = function() return not (C().enemy and C().kickLine) end,
+		["cast.kickIconPlace"] = function() return not C().enemy or (C().kickIcon or "off") == "off" end,
+		["cast.kickIconSize"] = function() return not C().enemy or (C().kickIcon or "off") == "off" end,
 		-- Target count: a number has one colour.
 		["targets.classColors"] = function() return db().targets.style == "number" end,
 		["targets.color"] = function() return db().targets.style ~= "number" and db().targets.classColors end,
@@ -542,9 +551,12 @@ do
 			if path then
 				local own, more = row.disabled, OFF[path]
 				local under = master and path ~= master
+				-- Cast bars: with neither enemies nor allies ticked there is no bar to style.
+				local noSide = tab.key == "cast" and path ~= "cast.enabled" and path ~= "cast.enemy" and path ~= "cast.friendly"
 				if more or under then
 					row.disabled = function()
 						if under and not db()[group][key] then return true end
+						if noSide and not (C().enemy or C().friendly) then return true end
 						if more and more() then return true end
 						return own and own() or false
 					end
@@ -606,7 +618,7 @@ local NEEDS_RELOAD = {
 }
 local function OfferReload(path)
 	if not NEEDS_RELOAD[path] or not ReloadUI then return end
-	Options.Confirm("This change shows after a reload. Reload now?", "Reload now", ReloadUI)
+	Options.Confirm(L["This change shows after a reload. Reload now?"], L["Reload now"], ReloadUI)
 end
 
 -- After a profile switch, a preset or a page reset: offered when the change added to the
@@ -614,7 +626,7 @@ end
 function Options.OfferReloadIfWaiting(before)
 	local now = ns.PendingKey()
 	if now == "" or now == before or not ReloadUI then return end
-	Options.Confirm("Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?", "Reload now", ReloadUI)
+	Options.Confirm(L["Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?"], L["Reload now"], ReloadUI)
 end
 
 function Options.SetValue(path, value)
@@ -765,6 +777,8 @@ local function Slider(parent, row, y)
 		and { [MinimalSliderWithSteppersMixin.Label.Right] = function(v)
 			v = math.floor(v + 0.5)
 			if zero and v == 0 then return zero end
+			-- Between 0 and the floor the plates use the floor, so that is what it reads.
+			if row.floor and v > 0 then v = math.max(v, row.floor) end
 			return tostring(v)
 		end }
 	local ready = false
@@ -1688,6 +1702,9 @@ local function DrawPlate(p, sample, tabKey)
 	p.bar:SetStatusBarTexture(ns.Style.TexturePath(ns.Style.BarTextureKey()) or "Interface\\TargetingFrame\\UI-StatusBar")
 	local r, g, b = 0.8, 0.12, 0.1
 	if sample.friendly then r, g, b = 0.1, 0.75, 0.2 end
+	local classed = sample.friendly and s.friendlyClassBars or not sample.friendly and not isTotem and s.enemyClassBars
+	local cc = classed and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
+	if cc then r, g, b = cc.r, cc.g, cc.b end
 	if isTotem and db.totems.colorBar then r, g, b = 0.55, 0.75, 0.55 end
 	p.bar:SetStatusBarColor(r, g, b)
 	p.bar:SetShown(not (asName and f.hideBars))

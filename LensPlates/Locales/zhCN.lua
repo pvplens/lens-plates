@@ -33,7 +33,13 @@ L["Couldn't find that setting. In MiniAuras, open Nameplates and turn on Anchor 
 L["MiniAuras already follows your health bars."] = "MiniAuras 已经跟随你的血条。"
 L["MiniAuras now follows your health bars. Type /reload to move the icons already on screen."] = "MiniAuras 现在会跟随你的血条。输入 /reload 以移动屏幕上已有的图标。"
 
+-- TargetedBy.lua
+L["Targeted by: drag to move"] = "谁在选中你：拖动以移动"
+
 -- Options.lua
+L["This change shows after a reload. Reload now?"] = "此更改在重新加载界面后生效。现在重新加载吗？"
+L["Reload now"] = "立即重新加载"
+L["Some of these settings show after a reload (class-coloured bars, health text, ally names or friendly NPC plates). Reload now?"] = "其中一些设置在重新加载界面后生效（职业颜色血条、血量文字、友方姓名或友方 NPC 姓名板）。现在重新加载吗？"
 L["Colour"] = "颜色"
 L["Copy this colour"] = "复制此颜色"
 L["Paste colour"] = "粘贴颜色"
@@ -71,6 +77,7 @@ L["Closes this panel and opens these settings in a small window you can drag any
 L["settings open when combat ends."] = "设置将在脱离战斗后打开。"
 L["Chaos Bolt"] = "混乱之箭"
 L["Divine Hymn"] = "神圣赞美诗"
+L["Enemy, out of range"] = "敌人，超出范围"
 L["Enemy, your target"] = "敌人，你的目标"
 L["Ally, your focus"] = "友方，你的焦点"
 L["Ally"] = "友方"
@@ -457,19 +464,18 @@ L["Show from"] = "最少人数"
 L["The fewest players on an enemy before the count shows."] = "至少有这么多人以该敌人为目标时才显示。"
 L["Show as"] = "显示方式"
 L["Pips: one square per player, up to five."] = "方块：每名玩家一个，最多五个。"
+L["Pips"] = "方块"
+L["Number"] = "数字"
 L["Class-coloured pips"] = "方块使用职业颜色"
 L["Each pip in the class colour of the player targeting, you first."] = "每个方块使用对应玩家的职业颜色，你排在最前。"
 L["Dark background"] = "深色背景"
 L["After the name needs the name above the bar; otherwise the count goes beside the class icon."] = "“名字之后”需要名字位于血条上方；否则计数显示在职业图标旁边。"
-L["Pips"] = "方块"
-L["Number"] = "数字"
 L["Beside the class icon"] = "职业图标旁边"
 L["On the class icon's corner"] = "职业图标角上"
 L["After the name"] = "名字之后"
 L["On the health bar"] = "血条上"
 
 -- Options.lua: targetedBy
-L["Targeted by: drag to move"] = "谁在选中你：拖动以移动"
 L["Targeted by"] = "谁在选中你"
 L["Who is targeting you"] = "谁正以你为目标"
 L["A row on your screen with one spot per enemy player, lit while that enemy targets you. In arena it covers every enemy; elsewhere, enemies with a nameplate and anyone your team targets. The game hides the answer from addons and only lets them draw it, so lit spots can't be counted or moved together."] = "屏幕上的一排标记，每名敌方玩家一个，当其以你为目标时亮起。竞技场中包含所有敌人；其他地方包含有姓名板的敌人以及你的队伍选中的敌人。游戏不向插件透露结果，只允许将其绘制出来，因此无法统计亮起的数量，也无法把它们靠拢排列。"
@@ -507,7 +513,6 @@ L["Lower fades more. Together with Other plates' opacity and Blizzard's own fadi
 L["Keep cast bars bright"] = "施法条保持明亮"
 L["A cast from an enemy out of range still shows at full strength."] = "超出范围的敌人施法时，施法条仍完全显示。"
 L["Never fade your target"] = "从不淡化你的目标"
-L["Enemy, out of range"] = "敌人，超出范围"
 
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
