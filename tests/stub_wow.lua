@@ -1,4 +1,9 @@
 tinsert = table.insert
+strmatch = string.match
+GetSpellInfo = function(id) return "spell" .. id end
+GetLocale = GetLocale or function() return "enUS" end
+WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_BURNING_CRUSADE_CLASSIC, WOW_PROJECT_WRATH_CLASSIC, WOW_PROJECT_CATACLYSM_CLASSIC, WOW_PROJECT_MISTS_CLASSIC = 1, 1, 2, 5, 11, 14, 19
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 -- Minimal fake WoW API for smoke tests. Secret values are a sentinel that errors on any use.
 SECRET = setmetatable({}, {
   __tostring = function() error("touched a secret value") end,
@@ -103,6 +108,8 @@ local function Region(kind)
   function m:SetEnabled(v) self.enabled = v end
   function m:SetCooldown(start, dur) self.cooldown = { start, dur } end
   function m:Clear() self.cooldown = nil end
+  function m:SetAlphaFromBoolean(v, a, b) self.alphaFrom = { v, a, b } end
+  function m:SetVertexColorFromBoolean(v, a, b) self.colorFrom = { v, a, b } end
   -- Anything else a widget is asked to do is accepted and ignored.
   return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end
     if k == "CreateAnimationGroup" or k == "CreateAnimation" then return function() return Region("Animation") end end

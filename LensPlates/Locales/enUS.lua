@@ -431,6 +431,24 @@ L["A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can'
 L["In PvP, show enemy totems and hide other minions"] = "In PvP, show enemy totems and hide other minions"
 L["Arena and battlegrounds only. Your settings come back when you leave."] = "Arena and battlegrounds only. Your settings come back when you leave."
 
+-- Options.lua: dr
+L["Diminishing returns"] = "Diminishing returns"
+L["Diminishing returns on enemies"] = "Diminishing returns on enemies"
+L["Shows when your next crowd control on an enemy player will be cut short: half length, or immune. No icon means full length."] = "Shows when your next crowd control on an enemy player will be cut short: half length, or immune. No icon means full length."
+L["In arena this counts crowd control from your whole team. In battlegrounds the game only lets addons see your own, and only spells cast at a target."] = "In arena this counts crowd control from your whole team. In battlegrounds the game only lets addons see your own, and only spells cast at a target."
+L["The game's own diminishing returns option for arena is off, so only your own crowd control is counted there too. Turn it on in the game's Options."] = "The game's own diminishing returns option for arena is off, so only your own crowd control is counted there too. Turn it on in the game's Options."
+L["Show diminishing returns"] = "Show diminishing returns"
+L["In arena, only kinds you can cause"] = "In arena, only kinds you can cause"
+L["Leaves out kinds of crowd control your class doesn't have. Uses the game's own option, so its arena frames follow it too."] = "Leaves out kinds of crowd control your class doesn't have. Uses the game's own option, so its arena frames follow it too."
+L["Half and immune marks"] = "Half and immune marks"
+L["A ½ or X on the corner of each icon, as well as the border colour."] = "A ½ or X on the corner of each icon, as well as the border colour."
+L["Seconds until that kind is back to full length. In battlegrounds the longest crowd control is assumed, so it can run a few seconds long."] = "Seconds until that kind is back to full length. In battlegrounds the longest crowd control is assumed, so it can run a few seconds long."
+L["Next one is half length"] = "Next one is half length"
+L["Immune"] = "Immune"
+L["Under the plate, the icons move below the cast bar while the enemy casts."] = "Under the plate, the icons move below the cast bar while the enemy casts."
+L["Under the plate"] = "Under the plate"
+L["Above the class icon"] = "Above the class icon"
+
 -- Options.lua: auras
 L["CC and defensives"] = "CC and defensives"
 L["MiniAuras"] = "MiniAuras"

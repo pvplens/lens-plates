@@ -45,7 +45,7 @@ def source_strings():
     """(file, text) for each L["..."] / ns.L["..."] in the addon files outside Locales/."""
     out = []
     for f in toc_files():
-        if f.startswith("Locales/"): continue
+        if f.startswith(("Locales/", "Libs/")): continue
         src = open(os.path.join(ADDON, f), encoding="utf-8").read()
         for m in re.finditer(r'(?<![\w.])(?:ns\.)?L\[' + LUA_STRING + r'\]', src):
             out.append((f, unescape(m.group(1))))

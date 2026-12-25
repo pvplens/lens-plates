@@ -28,6 +28,7 @@ local KICK_ICON = { { "always", "While they cast" }, { "cooldown", "Only while i
 local KICK_ICON_PLACE = { { "right", "Right of the bar" }, { "left", "Left of the bar" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
+local DR_PLACE = { { "under", "Under the plate" }, { "above", "Above the class icon" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
 	for _, p in ipairs(ns.PRESETS or {}) do if p.key == key then return p.text end end
@@ -376,6 +377,28 @@ Options.TABS = {
 		},
 	},
 	{
+		key = "dr", name = "Diminishing returns",
+		owns = { "dr" },
+		rows = {
+			{ header = "Diminishing returns on enemies" },
+			{ note = "Shows when your next crowd control on an enemy player will be cut short: half length, or immune. No icon means full length." },
+			{ note = "In arena this counts crowd control from your whole team. In battlegrounds the game only lets addons see your own, and only spells cast at a target." },
+			{ note = "The game's own diminishing returns option for arena is off, so only your own crowd control is counted there too. Turn it on in the game's Options.", when = function() return ns.DR.GameSwitchOff() end },
+			{ "dr.enabled", "Show diminishing returns" },
+			{ "dr.where", "Show in", nil, choices = ns.WHERE },
+			{ "dr.mineOnly", "In arena, only kinds you can cause", "Leaves out kinds of crowd control your class doesn't have. Uses the game's own option, so its arena frames follow it too." },
+			{ header = "Look" },
+			{ "dr.mark", "Half and immune marks", "A \194\189 or X on the corner of each icon, as well as the border colour." },
+			{ "dr.timer", "Time left", "Seconds until that kind is back to full length. In battlegrounds the longest crowd control is assumed, so it can run a few seconds long." },
+			{ "dr.halfColor", "Next one is half length" },
+			{ "dr.immuneColor", "Immune" },
+			{ "dr.place", "Position", "Under the plate, the icons move below the cast bar while the enemy casts.", choices = DR_PLACE },
+			{ "dr.size", "Size", nil, min = 12, max = 40, step = 1 },
+			{ "dr.x", "Horizontal offset", nil, min = -100, max = 100, step = 1 },
+			{ "dr.y", "Vertical offset", nil, min = -50, max = 100, step = 1 },
+		},
+	},
+	{
 		key = "auras", name = "CC and defensives",
 		owns = {},
 		rows = {
@@ -442,7 +465,7 @@ do
 		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
 	}
 	-- Pages with one main switch: everything under it is off with it.
-	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled" }
+	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled" }
 	for _, tab in ipairs(Options.TABS) do
 		local master = MASTER[tab.key]
 		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
@@ -1419,6 +1442,7 @@ function DrawCast(p, sample, tabKey)
 	-- bars page also shows the ally when friendly cast bars are on. Totems don't cast.
 	local onSide = (sample.friendly and c.friendly and tabKey == "cast") or (not sample.friendly and c.enemy)
 	local show = c.enabled and onSide and p.bar:IsShown() and tabKey ~= "totems"
+		and tabKey ~= "dr" -- room for the DR icons
 	bar:SetShown(show and true or false)
 	if not show then return end
 	local cs = sample.friendly and CAST_SAMPLE.ally or CAST_SAMPLE.enemy
@@ -1538,6 +1562,28 @@ function DrawFrame(p, asTarget, asFocus)
 	p.arrowR:SetShown(arrows and true or false)
 end
 
+-- Sample DR icons on the enemy, on the Diminishing returns page.
+local function DrawDR(p, sample, tabKey)
+	local db = ns.db.dr
+	if not (tabKey == "dr" and not sample.friendly and db.enabled) then
+		if p.dr then p.dr:Hide() end
+		return
+	end
+	if not p.dr then
+		p.dr = CreateFrame("Frame", nil, p)
+		p.dr:SetFrameLevel((p:GetFrameLevel() or 1) + 12)
+		p.dr.slots = {}
+	end
+	ns.DR.Fill(p.dr, ns.DR.Samples())
+	p.dr:ClearAllPoints()
+	if db.place == "above" then
+		p.dr:SetPoint("BOTTOM", p.icon:IsShown() and p.icon or p.roleIcon:IsShown() and p.roleIcon or p.name, "TOP", db.x, db.y + 4)
+	else
+		local side = ns.db.cast.enabled and ns.db.cast.showTarget and ns.db.cast.targetPlace == "left" and "RIGHT" or "LEFT"
+		p.dr:SetPoint("TOP" .. side, p.cast:IsShown() and p.cast or p.bar, "BOTTOM" .. side, db.x, db.y - 2)
+	end
+end
+
 local function DrawPlate(p, sample, tabKey)
 	local db, s, f = ns.db, ns.db.style, ns.db.friends
 	local asName = sample.friendly and f.enabled
@@ -1639,6 +1685,7 @@ local function DrawPlate(p, sample, tabKey)
 	DrawFrame(p, asTarget, asFocus)
 	DrawIcon(p, sample, tabKey)
 	DrawCast(p, sample, tabKey)
+	DrawDR(p, sample, tabKey)
 	p.caption:SetText((asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
 		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))
 end

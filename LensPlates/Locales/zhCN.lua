@@ -428,6 +428,24 @@ L["A clock sweep with seconds over the Psyfiend icon. Other totems' lengths can'
 L["In PvP, show enemy totems and hide other minions"] = "PvP 中显示敌方图腾并隐藏其他仆从"
 L["Arena and battlegrounds only. Your settings come back when you leave."] = "仅限竞技场和战场。离开后恢复你的设置。"
 
+-- Options.lua: dr
+L["Diminishing returns"] = "控制递减"
+L["Diminishing returns on enemies"] = "敌人的控制递减"
+L["Shows when your next crowd control on an enemy player will be cut short: half length, or immune. No icon means full length."] = "显示你对敌方玩家的下一个控制是否会缩短：时间减半或免疫。没有图标表示完整时间。"
+L["In arena this counts crowd control from your whole team. In battlegrounds the game only lets addons see your own, and only spells cast at a target."] = "在竞技场中，会计算全队的控制。在战场中，游戏只允许插件看到你自己的控制，且仅限对目标施放的法术。"
+L["The game's own diminishing returns option for arena is off, so only your own crowd control is counted there too. Turn it on in the game's Options."] = "游戏自带的竞技场控制递减选项已关闭，因此竞技场中也只计算你自己的控制。请在游戏的选项中开启。"
+L["Show diminishing returns"] = "显示控制递减"
+L["In arena, only kinds you can cause"] = "竞技场中仅显示你能造成的类型"
+L["Leaves out kinds of crowd control your class doesn't have. Uses the game's own option, so its arena frames follow it too."] = "不显示你的职业没有的控制类型。使用游戏自带的选项，因此游戏的竞技场框体也会随之改变。"
+L["Half and immune marks"] = "减半与免疫标记"
+L["A ½ or X on the corner of each icon, as well as the border colour."] = "除边框颜色外，在每个图标的角上显示 ½ 或 X。"
+L["Seconds until that kind is back to full length. In battlegrounds the longest crowd control is assumed, so it can run a few seconds long."] = "该类型恢复完整时间前的秒数。在战场中按最长的控制时间计算，因此可能会多出几秒。"
+L["Next one is half length"] = "下一个时间减半"
+L["Immune"] = "免疫"
+L["Under the plate, the icons move below the cast bar while the enemy casts."] = "位于姓名板下方时，敌人施法期间图标会移到施法条下方。"
+L["Under the plate"] = "姓名板下方"
+L["Above the class icon"] = "职业图标上方"
+
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
 L["MiniAuras"] = "MiniAuras"

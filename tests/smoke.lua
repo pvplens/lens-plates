@@ -1695,5 +1695,117 @@ do
   ns.Notice.Echo = nil
 end
 
+-- Diminishing returns.
+do
+  local errs = #(ns.state.errors or {})
+  local realTime, realSpell = GetTime, C_Spell
+  local now = 1000
+  GetTime = function() return now end
+  -- Blizzard's tray: one icon per kind, made when needed; countdown only after the CC ends.
+  local function Item()
+    local item = CreateFrame("Frame")
+    item.Icon, item.Cooldown = item:CreateTexture(), CreateFrame("Cooldown")
+    item.UpdateState = function(self, st) if st.count then self.Cooldown:SetCooldown(SECRET, SECRET) else self.Cooldown:Clear() end end
+    item.Reset = function() end
+    item.Icon:SetTexture(SECRET)
+    return item
+  end
+  local children, byKind = {}, {}
+  local tray = CreateFrame("Frame")
+  tray.GetChildren = function() return unpack(children) end
+  tray.UpdateOrAddTrayItem = function(self, st)
+    if not byKind[st.kind] then byKind[st.kind] = Item() children[#children + 1] = byKind[st.kind] end
+    byKind[st.kind]:UpdateState(st)
+  end
+  CompactArenaFrameMember1 = { SpellDiminishStatusTray = tray }
+  WORLD.instance, WORLD.instanceID = "arena", 9001
+  WORLD.arena = { arena1 = { player = true, name = "Drtarget", class = SECRET } }
+  WORLD.units = { nameplate41 = { player = true, name = "Drtarget", class = SECRET }, nameplate42 = { player = true, name = "Drother", class = SECRET } }
+  fire("PLAYER_ENTERING_WORLD")
+  local drEvent = ns.DR.frame.scripts.OnEvent
+  drEvent(ns.DR.frame, "PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate41") fire("NAME_PLATE_UNIT_ADDED", "nameplate42")
+  local h, other = PLATES.nameplate41.UnitFrame.lensDR, PLATES.nameplate42.UnitFrame.lensDR
+  check(h and h.index == 1 and not h.shown, "DR: nothing shown at full")
+  tray:UpdateOrAddTrayItem({ kind = "stun", isImmune = SECRET })
+  local s = h.slots[1]
+  check(h.shown and s and s.shown and s.cooldown == nil and not s.cd.cooldown, "DR arena: icon while the CC runs, no time yet")
+  check(rawequal(s.tex.texture, SECRET) and rawequal(s.border.colorFrom[1], SECRET) and rawequal(s.marks.immune.alphaFrom[1], SECRET), "DR arena: hidden icon and flag passed on unread")
+  check(s.marks.immune.alphaFrom[2] == 1 and s.marks.half.alphaFrom[2] == 0, "DR arena: immune shows X, half shows the half mark")
+  check(not other.shown, "DR arena: only on that opponent")
+  now = 1004
+  tray:UpdateOrAddTrayItem({ kind = "stun", isImmune = SECRET, count = true })
+  check(s.cd.cooldown and s.cd.cooldown[1] == 1004 and math.abs(s.cd.cooldown[2] - 20.3) < 0.01, "DR arena: 20 seconds from when it ended")
+  tray:UpdateOrAddTrayItem({ kind = "inc", isImmune = SECRET })
+  check(h.slots[2] and h.slots[2].shown, "DR arena: second kind beside the first")
+  now = 1010
+  byKind.stun:Reset() byKind.inc:Reset()
+  ns.RefreshAll()
+  check(h.slots[2].shown, "DR arena: kept when Blizzard's frame hides early")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate41")
+  check(not h.shown, "DR: cleared with the plate")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate41")
+  check(h.shown and h.slots[2].shown, "DR: back with the plate")
+  now = 1025
+  ns.RefreshAll()
+  check(h.slots[1].shown and not h.slots[2].shown, "DR: a kind that ran out goes")
+  drEvent(ns.DR.frame, "ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+  check(not h.shown, "DR arena: a new round starts at full")
+
+  -- Battleground: your own casts, matched by spell name and player name.
+  C_Spell = setmetatable({ GetSpellName = function(id) return ({ [118] = "Polymorph", [605] = "Mind Control", [408] = "Kidney Shot" })[id] end,
+    GetSpellTexture = function(id) return "tex" .. id end }, { __index = realSpell })
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "pvp", 9002, {}
+  fire("PLAYER_ENTERING_WORLD") ns.RefreshAll()
+  local function cast(id, guid, name)
+    drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", name or "Drtarget", guid, id)
+    drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", guid, id)
+  end
+  cast(118, "a")
+  s = h.slots[1]
+  check(h.shown and s.tex.texture == "tex118" and s.marks.half.alpha == 1 and s.marks.immune.alpha == 0, "DR battleground: half after one Polymorph")
+  now = now + 5 cast(118, "b")
+  check(s.marks.immune.alpha == 1 and s.marks.half.alpha == 0 and s.border.color[1] == ns.db.dr.immuneColor.r, "DR battleground: immune after two")
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", "Drtarget", "c", 408)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_FAILED", "player", "c", 408)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "c", 408)
+  check(not (h.slots[2] and h.slots[2].shown), "DR battleground: a failed cast doesn't count")
+  cast(118, "d", "Drother")
+  check(other.shown and other.slots[1].marks.half.alpha == 1, "DR battleground: each player has their own")
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", SECRET, SECRET, SECRET)
+  now = now + 40 ns.RefreshAll()
+  check(not h.shown, "DR battleground: back to full")
+  -- A channel that outlasts the usual length: time starts when it stops.
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", "Drtarget", "e", 605)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_CHANNEL_START", "player", "e", 605)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "e", 605)
+  check(h.shown and not s.cd.cooldown, "DR: no time while Mind Control channels")
+  now = now + 12 drEvent(ns.DR.frame, "UNIT_SPELLCAST_CHANNEL_STOP", "player", "e", 605)
+  check(s.cd.cooldown and s.cd.cooldown[1] == now, "DR: time starts when the channel stops")
+
+  -- Under the cast bar while it shows; above the class icon; options.
+  local uf = PLATES.nameplate41.UnitFrame
+  uf.CastBarsContainer.castBar:Show() ns.RefreshAll()
+  check(h.points[1][2] == uf.CastBarsContainer.castBar, "DR: below the cast bar")
+  uf.CastBarsContainer.castBar:Hide() ns.RefreshAll()
+  check(h.points[1][2] == uf.healthBar, "DR: below the health bar")
+  ns.db.dr.place, ns.db.dr.mark = "above", false ns.RefreshAll()
+  check(h.points[1][1] == "BOTTOM" and not s.marks.half.shown, "DR: above, without marks")
+  ns.db.dr.enabled = false ns.RefreshAll()
+  check(not h.shown, "DR: off")
+  CVARS = CVARS or {} CVARS.spellDiminishPVPOnlyTriggerableByMe = "0"
+  ns.db.dr.place, ns.db.dr.mark, ns.db.dr.enabled, ns.db.dr.mineOnly = "under", true, true, true
+  ns.UpdateCVars()
+  check(CVARS.spellDiminishPVPOnlyTriggerableByMe == "1", "DR: the game's own-kinds option")
+  ns.db.dr.mineOnly = false
+  drEvent(ns.DR.frame, "PLAYER_ENTERING_WORLD")
+  check(#(ns.state.errors or {}) == errs, "DR: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate41") fire("NAME_PLATE_UNIT_REMOVED", "nameplate42")
+  WORLD.units, WORLD.instance = {}, "none"
+  fire("PLAYER_ENTERING_WORLD")
+  GetTime, C_Spell, CompactArenaFrameMember1 = realTime, realSpell, nil
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

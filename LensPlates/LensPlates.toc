@@ -5,13 +5,16 @@
 ## Notes-zhCN: 专注PvP的姓名板：职业、专精与职责图标，治疗图标，竞技场编号，旗帜与宝珠携带者，图腾。/lensplates
 ## Author: PVP Lens
 ## IconTexture: Interface\AddOns\LensPlates\Media\Icon
-## Version: 0.4.9
+## Version: 0.5.0
 ## X-Website: https://pvplens.com
 ## X-Curse-Project-ID: 1842524
 ## Category: PvP
 ## X-License: All Rights Reserved
 ## SavedVariables: LensPlatesDB
 
+Libs\LibStub\LibStub.lua
+Libs\DRList-1.0\DRList-1.0.lua
+Libs\DRList-1.0\Spells.lua
 Locales\Locale.lua
 # More languages go below, e.g. Locales\zhTW.lua (Locales\enUS.lua is the template, not loaded)
 Locales\zhCN.lua
@@ -24,5 +27,6 @@ Cast.lua
 Target.lua
 Absorb.lua
 Auras.lua
+DR.lua
 Style.lua
 Options.lua
