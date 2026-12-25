@@ -246,7 +246,7 @@ Options.TABS = {
 			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
 			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
-			{ "cast.precogShield", "Precognition shield", "A gold shield before the spell name while an enemy player casts with Precognition, so no kick will land. Other casts you can't kick only get the \"Can't be interrupted\" colour." },
+			{ "cast.precogShield", "Precognition shield", "A shield before the spell name while an enemy player casts with Precognition, so no kick will land. Other casts you can't kick only get the \"Can't be interrupted\" colour." },
 			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
 			{ header = "Highlights" },
 			{ note = "Blizzard's own markers for casts that matter." },

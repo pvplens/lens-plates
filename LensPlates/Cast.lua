@@ -738,17 +738,14 @@ end
 -- The name moves over by the same flag: it hangs off the end of a hidden bar's fill, whose value
 -- the game picks.
 
-local SHIELD_ATLAS = "ui-castingbar-shield" -- Blizzard's big cast bar shield, coloured gold
-local SHIELD_COLOR = { 1, 0.8, 0.15 }
-local SHIELD_ART = 20 -- drawn at this size, then scaled to the bar
+local SHIELD_ATLAS = "nameplates-InterruptShield" -- Blizzard's own nameplate shield, Oliver's pick
+local SHIELD_W, SHIELD_H = 20, 24 -- drawn at this size (Blizzard's 10 by 12 shape), then scaled to the bar
 local PRECOG_FILTER, PRECOG_SECONDS = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", 4.5
 
 local function DrawShield(frame)
 	local tex = frame:CreateTexture(nil, "ARTWORK")
 	tex:SetAllPoints(frame)
 	tex:SetAtlas(SHIELD_ATLAS)
-	tex:SetDesaturated(true)
-	tex:SetVertexColor(SHIELD_COLOR[1], SHIELD_COLOR[2], SHIELD_COLOR[3])
 	return tex
 end
 
@@ -757,7 +754,7 @@ local function ShieldParts(bar)
 	if p then return p end
 	p = CreateFrame("Frame", nil, bar)
 	p:SetFrameLevel((readable(call(bar.GetFrameLevel, bar), "number") or 0) + 2)
-	p:SetSize(SHIELD_ART, SHIELD_ART)
+	p:SetSize(SHIELD_W, SHIELD_H)
 	p:Hide()
 	bar.lensShield = p
 	return p
@@ -772,13 +769,13 @@ local function PrecogContainer(p)
 	c:SetSize(1, 1)
 	c:SetPoint("LEFT", p, "LEFT", 0, 0)
 	if c.SetEditModePreviewEnabled then pcall(c.SetEditModePreviewEnabled, c, false) end
-	local layout = { elementWidth = SHIELD_ART, elementHeight = SHIELD_ART }
+	local layout = { elementWidth = SHIELD_W, elementHeight = SHIELD_H }
 	local added, err = pcall(c.AddAuraGroup, c, "precog", PRECOG_FILTER, {
 		maxFrameCount = 1,
 		candidateFilters = { maxDuration = PRECOG_SECONDS },
 		layout = layout,
 		initializeFrame = function(f)
-			pcall(f.SetSize, f, SHIELD_ART, SHIELD_ART)
+			pcall(f.SetSize, f, SHIELD_W, SHIELD_H)
 			DrawShield(f)
 			if f.SetCancelAuraButtons then pcall(f.SetCancelAuraButtons, f, nil) end
 			if f.SetMouseMotionEnabled then pcall(f.SetMouseMotionEnabled, f, false) end
@@ -807,7 +804,7 @@ local function ShieldGap(bar, size)
 		g:SetHeight(1)
 		bar.lensGapBar = g
 	end
-	local width = math.floor(size + 0.5) + 3
+	local width = math.floor(size * SHIELD_W / SHIELD_H + 0.5) + 3
 	g:SetWidth(1 + width)
 	-- From 0 to 1: the value comes from a game function that only gives out colour parts.
 	g:SetMinMaxValues(0, 1)
@@ -872,10 +869,10 @@ local function PlaceShield(bar, height, on)
 		if bar.lensShield then bar.lensShield:Hide() end
 		return false
 	end
-	local size = math.max(8, height * 0.75)
+	local size = math.max(8, height * 0.7)
 	local p = ShieldParts(bar)
 	local g = ShieldGap(bar, size)
-	p:SetScale(size / SHIELD_ART)
+	p:SetScale(size / SHIELD_H)
 	p:ClearAllPoints()
 	p:SetPoint("LEFT", g, "LEFT", 0, 0)
 	return true
@@ -906,7 +903,7 @@ function Cast.SampleShield(bar, height, precog)
 		local p = bar.lensShield
 		if not p.sample then
 			p.sample = CreateFrame("Frame", nil, p)
-			p.sample:SetSize(SHIELD_ART, SHIELD_ART)
+			p.sample:SetSize(SHIELD_W, SHIELD_H)
 			p.sample:SetPoint("LEFT", p, "LEFT", 0, 0)
 			DrawShield(p.sample)
 		end
