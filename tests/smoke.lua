@@ -530,6 +530,36 @@ do
   check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "inter", "match BG Lens uses its bar and font")
   LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
   check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
+  do -- Plates already on screen are restyled when the look changes in BG Lens, and only then.
+    local appearance, real, redone = LensBattlegroundsDB.profiles.Main.appearance, ns.RefreshAll, 0
+    ns.RefreshAll = function() redone = redone + 1 end
+    ns.Style.CheckSync() redone = 0
+    ns.Style.CheckSync()
+    check(redone == 0, "sync: nothing changed, nothing redone")
+    appearance.barTexture = "lenssoft"
+    ns.Style.CheckSync() ns.Style.CheckSync()
+    check(redone == 1, "sync: a new bar in BG Lens restyles the plates once")
+    appearance.barTexture = ""
+    ns.Style.CheckSync()
+    check(redone == 2 and ns.Style.BarTextureKey() == "blizzard", "sync: BG Lens's Blizzard meter gives Blizzard's bar")
+    appearance.barTexture, appearance.font = "Gone Texture", "Gone Font"
+    check(ns.Style.BarTextureKey() == "blizzard" and ns.Style.FontKey() == "blizzard", "sync: a missing texture or font draws Blizzard's, as in BG Lens")
+    LensBattlegroundsDB.profiles.Other = { appearance = { barTexture = "lensflat", font = "Tektur Bold" } }
+    LensBattlegroundsDB.active = "Other"
+    redone = 0 ns.Style.CheckSync()
+    check(redone == 1, "sync: another BG Lens profile restyles the plates")
+    appearance = LensBattlegroundsDB.profiles.Other.appearance
+    appearance.matchLensPlates = true
+    local state = ns.Style.SyncState()
+    check(state.leader == "bglens" and state.fontName == "Tektur Bold", "sync state: both on, BG Lens leads")
+    ns.db.style.matchBGLens = false
+    check(ns.Style.SyncState().leader == "lensplates", "sync state: only BG Lens syncing, Lens Plates leads")
+    appearance.matchLensPlates = false
+    check(ns.Style.SyncState().leader == nil and ns.Style.SyncState().installed, "sync state: both off, nobody leads")
+    redone = 0 ns.Style.CheckSync()
+    check(redone == 0, "sync: off, BG Lens changes are ignored")
+    ns.RefreshAll = real
+  end
   ns.db.style.matchBGLens = false
   check(ns.Style.FontKey() == ns.db.style.font, "match off uses the profile's own font")
   LensBattlegroundsDB = nil

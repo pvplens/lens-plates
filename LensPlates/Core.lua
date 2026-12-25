@@ -1056,6 +1056,8 @@ local function StartTicker()
 			ns.RefreshAll(true)
 		end
 	end)
+	-- Sync Lens styling: follow changes made in BG Lens.
+	C_Timer.NewTicker(1, function() ns.Style.CheckSync() end)
 end
 
 f:RegisterEvent("ADDON_LOADED")
