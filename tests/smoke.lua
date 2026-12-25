@@ -557,6 +557,20 @@ do
     "cast preview honours cast target visibility")
   castSettings.width, castSettings.height, castSettings.textAlign = oldWidth, oldHeight, oldAlign
   ns.Cast.Apply(p, "nameplate15", { isEnemy = true })
+  -- Its second cast gets kicked by you, in each of the looks.
+  local tick, errs = preview.scripts.OnUpdate, #(ns.state.errors or {})
+  preview.GetWidth = preview.GetWidth or function() return 100 end
+  for _, mode in ipairs({ "under", "end", "bar", "off" }) do
+    castSettings.whoKicked, preview.t = mode, 0
+    tick(preview, 2.5 * 1.7 + 0.1)
+    local k = preview.lensKicker
+    check(preview.lensKicked and not preview.timer.shown and ((mode == "under" or mode == "end") == (k ~= nil and k.shown)),
+      "cast preview: kicked look, " .. mode)
+    tick(preview, 1.5)
+    check(not preview.lensKicked and preview.text.text == "Shadow Bolt" and not (k and k.shown), "cast preview: running again after " .. mode)
+  end
+  castSettings.whoKicked = "under"
+  check(#(ns.state.errors or {}) == errs, "cast preview: no errors")
   check(PLATES.nameplate15.UnitFrame.lensAbsorb == nil or (PLATES.nameplate15.UnitFrame.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
@@ -1404,6 +1418,86 @@ do
   bar.casting = true
   ns.Cast.Paint(bar)
   check(bar.lensKicked == nil, "kicked cast: the next cast starts clean")
+end
+
+-- Who interrupted: the real event path, with a hidden kicker (PvP) and a readable one.
+do
+  local keep = {}
+  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy" }) do keep[k] = ns.db.cast[k] end
+  local c = ns.db.cast
+  c.showName, c.showTarget, c.textAlign, c.targetPlace, c.enemy = true, true, "LEFT", "right", true
+  INTERRUPTED = "Interrupted"
+  UnitNameFromGUID = function(g) if rawequal(g, SECRET) then return SECRET end if g == "Player-1" then return "Lozt", "Realm" end end
+  UnitClassFromGUID = function(g) if rawequal(g, SECRET) then return SECRET, SECRET, SECRET end return "Rogue", "ROGUE", 4 end
+  C_ClassColor = { GetClassColor = function(f) if rawequal(f, SECRET) then return { r = SECRET, g = SECRET, b = SECRET } end return { r = 1, g = 0.96, b = 0.41 } end }
+  WORLD.units.nameplate34 = { player = true, name = "Holyfrost", class = "PRIEST" }
+  local uf = C_NamePlate.GetNamePlateForUnit("nameplate34").UnitFrame
+  uf.CastBarsContainer = CreateFrame("Frame")
+  local bar = CreateFrame("StatusBar")
+  uf.CastBarsContainer.castBar = bar
+  bar.Icon, bar.Text, bar.CastTargetNameText = bar:CreateTexture(), bar:CreateFontString(), bar:CreateFontString()
+  bar.HookScript = function(self, k, fn) self.hooks = self.hooks or {} self.hooks[k] = fn end
+  bar.UpdateBarFillTexture = function() end
+  bar.PlayInterruptAnims = function() end
+  bar.SetUnit = function() end
+  local errs = #(ns.state.errors or {})
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate34")
+  local function cast()
+    bar.casting = true
+    bar.Text:SetText("Penance")
+    bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_START", "nameplate34", SECRET, SECRET)
+  end
+  -- As Blizzard's bar does it: text, casting off, animation, then our hook on the event.
+  local function stop(event, by, by2)
+    bar.casting = nil
+    bar.Text:SetText(event == "UNIT_SPELLCAST_FAILED" and "Failed" or "Interrupted by X")
+    bar:PlayInterruptAnims()
+    bar.hooks.OnEvent(bar, event, "nameplate34", SECRET, SECRET, by, by2)
+  end
+  c.whoKicked = "under"
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  local k = bar.lensKicker
+  check(k and k.shown and rawequal(k.text, SECRET) and rawequal(k.textColor[1], SECRET), "who interrupted: a hidden name and class colour are passed on unread")
+  check(bar.Text.text == "Interrupted" and k.points[1][1] == "TOPRIGHT" and k.points[1][3] == "BOTTOMRIGHT", "who interrupted: name under the bar")
+  check(bar.CastTargetNameText.alpha == 0, "who interrupted: the spell's target is hidden on a kicked cast")
+  cast()
+  check(not k.shown and bar.Text.text == "Penance" and bar.CastTargetNameText.alpha == 1 and not bar.lensKickMode, "who interrupted: the next cast starts clean")
+  c.whoKicked = "end"
+  stop("UNIT_SPELLCAST_CHANNEL_STOP", "Player-1")
+  check(k.shown and k.text == "Lozt" and k.textColor[2] == 0.96 and k.points[1][1] == "RIGHT", "who interrupted: name at the right end, class coloured, no realm")
+  cast() stop("UNIT_SPELLCAST_EMPOWER_STOP", false, "Player-1")
+  check(k.shown and k.text == "Lozt", "who interrupted: empowered casts")
+  c.whoKicked = "bar"
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  check(not k.shown and bar.Text.text == "Interrupted by X" and #bar.Text.points == 1, "who interrupted: Blizzard's line, free to run past the bar")
+  cast()
+  check(#bar.Text.points == 2, "who interrupted: the next spell name is held inside the bar again")
+  c.whoKicked, c.showName = "off", false
+  ns.RefreshAll()
+  check(bar.Text.alpha == 0, "who interrupted: spell names off")
+  stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  check(not k.shown and bar.Text.text == "Interrupted" and bar.Text.alpha == 1, "who interrupted off: just Interrupted, also with spell names off")
+  cast()
+  check(bar.Text.alpha == 0, "who interrupted: spell name hidden again on the next cast")
+  c.whoKicked, c.showName = "under", true
+  cast() stop("UNIT_SPELLCAST_FAILED")
+  check(not k.shown and bar.Text.text == "Failed", "a cast that fails by itself names nobody")
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", nil)
+  check(not k.shown and bar.lensKicked, "a cast stopped by moving names nobody")
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  bar:SetUnit("nameplate35")
+  check(not k.shown and not bar.lensKicked, "who interrupted: gone when the plate goes to another unit")
+  -- The samples: a full cast, then a kicked one.
+  local t = {}
+  local kicked
+  for _ = 1, 40 do local _, now = ns.Cast.SampleStep(t, 0.1, 2.5) kicked = kicked or now end
+  check(not kicked, "sample cast: runs once in full first")
+  for _ = 1, 10 do local _, now = ns.Cast.SampleStep(t, 0.1, 2.5) kicked = kicked or now end
+  check(kicked, "sample cast: then one is kicked")
+  check(#(ns.state.errors or {}) == errs, "who interrupted: no errors")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate34")
+  WORLD.units.nameplate34 = nil
+  for key, v in pairs(keep) do c[key] = v end
 end
 
 -- MiniAuras: Lens Plates draws no CC or defensive icons itself, and fits in with it.

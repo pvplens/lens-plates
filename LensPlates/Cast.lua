@@ -188,10 +188,11 @@ local KIND = {
 }
 
 local PaintNow
+local EndKick -- below, with the layout it puts back
 local function Paint(bar)
 	if not bar.lensOn or bar.lensPainting then return end
 	-- A live cast ends the last one's interrupted look.
-	if bar.casting or bar.channeling or bar.reverseChanneling then bar.lensKicked = nil end
+	if bar.casting or bar.channeling or bar.reverseChanneling then EndKick(bar) end
 	bar.lensPainting = true
 	local ok, err = pcall(PaintNow, bar)
 	bar.lensPainting = nil
@@ -453,15 +454,22 @@ local function ShowPiece(region, on)
 	region:SetAlpha(on and 1 or 0)
 end
 
+local function ShowTexts(bar, s)
+	-- A kick's "Interrupted" shows even with spell names off.
+	ShowPiece(bar.Text, s.showName or bar.lensKickMode)
+	-- Not on a kicked cast: next to "Interrupted", the spell's target would read as the kicker.
+	ShowPiece(bar.CastTargetNameText, s.showTarget and not bar.lensKicked)
+end
+
 local function ShowPieces(bar, s)
 	local on = s or { showName = true, showIcon = true, showTarget = true, highlightImportant = true, highlightOnMe = true }
-	ShowPiece(bar.Text, on.showName)
+	ShowTexts(bar, on)
 	ShowPiece(bar.Icon, on.showIcon)
-	ShowPiece(bar.CastTargetNameText, on.showTarget)
 	ShowPiece(bar.ImportantCastIndicator, on.highlightImportant)
 	ShowPiece(bar.CastTargetIndicator, on.highlightOnMe)
 end
 Cast.ShowPieces = ShowPieces
+Cast.ShowPiece = ShowPiece
 
 local function KeepIconSize(icon, size)
 	local had = icon.lensSize
@@ -554,7 +562,8 @@ local function PlaceText(text)
 	text.lensPlacing = true
 	pcall(function()
 		text:ClearAllPoints()
-		local align = bar.lensTextAlign
+		-- The kicker's name at the bar's right end leaves the left for "Interrupted".
+		local align = bar.lensKickMode == "end" and "LEFT" or bar.lensTextAlign
 		local icon = bar.Icon
 		-- Both ends are pinned inside the bar, so a long spell name can never run past the
 		-- plate: it is shrunk to fit (FitText), and cut with "..." if it still doesn't.
@@ -570,10 +579,15 @@ local function PlaceText(text)
 			else
 				text:SetPoint("LEFT", bar, "LEFT", 3, 0)
 			end
-		else
+		elseif bar.lensKickMode ~= "bar" then
 			text:SetPoint("LEFT", bar, "LEFT", 3 + room, 0)
 		end
-		text:SetPoint("RIGHT", bar, "RIGHT", -3 - room, 0)
+		if bar.lensKickMode ~= "bar" then
+			text:SetPoint("RIGHT", bar, "RIGHT", -3 - room, 0)
+		elseif align ~= "LEFT" then
+			-- "Interrupted by Name": pinned at one point only, so the name is never cut.
+			text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		end
 		if text.SetWordWrap then text:SetWordWrap(false) end
 		if text.SetJustifyH then
 			if text.lensJustify == nil and text.GetJustifyH then text.lensJustify = text:GetJustifyH() or false end
@@ -598,6 +612,7 @@ function Cast.FitText(text)
 	pcall(function()
 		text:SetTextScale(1)
 		text.lensScaled = nil
+		if bar.lensKickMode == "bar" then return end -- free to run past the bar's end
 		local need = readable(text:GetUnboundedStringWidth(), "number")
 		-- In a match the bar's width can be hidden; then use the width we gave it, or the plate's.
 		local plateWidth = ns.db.style.enabled and (ns.db.style.plateWidth or 0) > 0 and ns.db.style.plateWidth or nil
@@ -691,6 +706,80 @@ local function SetLayout(bar, iconPlace, align)
 		pcall(BlizzardAnchors, bar, "layout")
 	end
 end
+
+-------------------------------------------------------------------------------
+-- A kicked cast: "Interrupted" and who did it. Blizzard's own text is "Interrupted by Name"
+-- with the name in class colour; ours can put the name under the bar or at its right end.
+-- In PvP the kicker is a secret value: it is only ever handed from one game function to the
+-- next (GUID to name and class, class to colour), never read or compared.
+
+local function KickerText(bar)
+	local name = bar.lensKicker
+	if not name then
+		name = bar:CreateFontString(nil, "OVERLAY", "SystemFont_NamePlateCastBar", 2)
+		if name.SetWordWrap then name:SetWordWrap(false) end
+		bar.lensKicker = name
+	end
+	local target = bar.CastTargetNameText
+	local size = ns.db.cast.textSize or 0
+	if size <= 0 and target then size = readable(select(2, target:GetFont()), "number") or 0 end
+	SetTextSize(name, size > 0 and size or 10)
+	name:ClearAllPoints()
+	if bar.lensKickMode == "end" then
+		name:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+	elseif ns.db.cast.targetPlace == "left" then
+		name:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+	else
+		name:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
+	end
+	return name
+end
+
+-- name and color may be secret. color: a table with r, g, b, or nil for white.
+function Cast.ShowKick(bar, name, color)
+	local mode = ns.db.cast.whoKicked or "under"
+	bar.lensKicked = true
+	bar.lensKickMode = mode
+	if bar.Text then
+		-- "bar" keeps the text Blizzard has just written.
+		if mode ~= "bar" then bar.Text:SetText(INTERRUPTED or "Interrupted") end
+		PlaceText(bar.Text)
+	end
+	if mode == "under" or mode == "end" then
+		local text = KickerText(bar)
+		text:SetText(name)
+		if color then text:SetTextColor(color.r, color.g, color.b) else text:SetTextColor(1, 1, 1) end
+		text:Show()
+	end
+	ShowTexts(bar, ns.db.cast)
+end
+
+-- After Blizzard has handled the event that ended the cast. No kicker (moved, line of sight,
+-- failed): Blizzard's own words stay as they are.
+local function ShowKicker(bar, guid)
+	if type(guid) == "nil" then return ShowTexts(bar, ns.db.cast) end
+	local name = UnitNameFromGUID and call(UnitNameFromGUID, guid)
+	if type(name) == "nil" then return ShowTexts(bar, ns.db.cast) end
+	local color
+	pcall(function()
+		local _, class = UnitClassFromGUID(guid)
+		if type(class) ~= "nil" then color = C_ClassColor.GetClassColor(class) end
+	end)
+	Cast.ShowKick(bar, name, color)
+end
+
+function EndKick(bar)
+	if not bar.lensKicked and not bar.lensKickMode then return end
+	local mode = bar.lensKickMode
+	bar.lensKicked, bar.lensKickMode, bar.lensKickNew = nil, nil, nil
+	pcall(function()
+		if bar.lensKicker then bar.lensKicker:Hide() end
+		if mode and bar.Text then PlaceText(bar.Text) end
+		ShowTexts(bar, ns.db.cast)
+	end)
+end
+Cast.EndKick = EndKick
+Cast.PlaceText = PlaceText
 
 -------------------------------------------------------------------------------
 -- Edge marker: Blizzard's pip at the moving end of the bar, stretched to the bar's full height
@@ -800,14 +889,52 @@ end
 
 local SAMPLE_LENGTH = 2.5
 
+-- Samples (here and on the settings page) run one cast to the end, then one that gets kicked
+-- by you. Returns the cast's time and whether it is showing as kicked.
+local KICKED_AT, KICKED_HOLD = 0.7, 1.5
+function Cast.SampleStep(bar, elapsed, length)
+	local t = ((bar.t or 0) + elapsed) % (length * (1 + KICKED_AT) + KICKED_HOLD)
+	bar.t = t
+	if t < length then return t, false end
+	t = t - length
+	if t < length * KICKED_AT then return t, false end
+	return length, true
+end
+
+-- Starts or ends a sample's kicked look, when it changes. spell: its spell name.
+function Cast.SampleKick(bar, kicked, spell)
+	if kicked == (bar.lensKicked or false) then return false end
+	if kicked then
+		local name = readable(call(UnitName, "player"), "string") or ""
+		local _, class = call(UnitClass, "player")
+		class = readable(class, "string")
+		local color = class and RAID_CLASS_COLORS[class]
+		if ns.db.cast.whoKicked == "bar" then
+			bar.Text:SetText((SPELL_INTERRUPTED_BY or "Interrupted by %s"):format(
+				color and color.WrapTextInColorCode and color:WrapTextInColorCode(name) or name))
+		end
+		Cast.ShowKick(bar, name, color)
+	else
+		bar.Text:SetText(spell)
+		EndKick(bar)
+	end
+	return true
+end
+
 local function SampleTick(sample, elapsed)
-	sample.t = ((sample.t or 0) + elapsed) % SAMPLE_LENGTH
-	sample:SetValue(sample.t)
+	local t, kicked = Cast.SampleStep(sample, elapsed, SAMPLE_LENGTH)
+	if Cast.SampleKick(sample, kicked, ns.L["Shadow Bolt"]) then
+		Paint(sample)
+		sample.spark:SetShown(not kicked)
+		sample.glow:SetShown(not kicked and ns.db.cast.spark == "glow")
+		sample.timer:SetShown(not kicked and ns.db.cast.timer and true or false)
+	end
+	sample:SetValue(t)
 	if sample.spark:IsShown() then
 		sample.spark:ClearAllPoints()
-		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * sample.t / SAMPLE_LENGTH, 0)
+		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * t / SAMPLE_LENGTH, 0)
 	end
-	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - sample.t)) end
+	if sample.timer:IsShown() then sample.timer:SetText(string.format("%.1f", SAMPLE_LENGTH - t)) end
 	local real = sample.realBar
 	sample:SetAlpha((real and readable(call(real.IsShown, real), "boolean") == true) and 0 or 1)
 end
@@ -843,6 +970,7 @@ local function DrawSample(plate, bar, on)
 		uf.lensCastSample = sample
 	end
 	sample.realBar = bar
+	EndKick(sample) -- drawn afresh as a running cast; the next tick puts a kick back
 	sample:SetFrameLevel((anchor:GetFrameLevel() or 0) + 3)
 	-- Use the same resolved dimensions as the live bar. An idle Blizzard
 	-- cast container can be collapsed, so retain the health-bar anchor.
@@ -887,7 +1015,7 @@ local function DrawSample(plate, bar, on)
 	end
 	CopyFont(sample.text, bar.Text, (s.textSize or 0) > 0 and s.textSize or 10)
 	sample.text:SetText(ns.L["Shadow Bolt"])
-	sample.text:SetShown(s.showName and true or false)
+	ShowPiece(sample.text, s.showName) -- by alpha, as on the live bar: a kick shows it again
 	sample.icon:SetShown(s.showIcon and true or false)
 	CopyFont(sample.timer, bar.lensTimer, Cast.TimerSize())
 	sample.timer:ClearAllPoints()
@@ -904,7 +1032,7 @@ local function DrawSample(plate, bar, on)
 	sample.lensTargetPlace = (s.targetPlace == "left" or s.targetPlace == "right") and s.targetPlace or nil
 	sample.target.lensBar = sample
 	PlaceTarget(sample.target)
-	sample.target:SetShown(s.showTarget and true or false)
+	ShowPiece(sample.target, s.showTarget)
 	sample.spark:SetSize(4, (s.spark == "pip" or s.spark == "glow") and height
 		or height + (CAST_BAR_SPARK_EXTRA_HEIGHT or 4))
 	sample.spark:Show()
@@ -967,18 +1095,29 @@ function Cast.Apply(plate, unit, info)
 		-- own OnEvent directly then, so the hook below doesn't see it).
 		if bar.SetUnit then
 			hooksecurefunc(bar, "SetUnit", function(self)
-				self.lensNotInt, self.lensKicked = nil, nil
+				self.lensNotInt = nil
+				EndKick(self)
 				if self.lensOn and (self.casting or self.channeling) then Paint(self) end
 			end)
 		end
 		if bar.PlayInterruptAnims then
 			hooksecurefunc(bar, "PlayInterruptAnims", function(self)
-				self.lensKicked = true
+				self.lensKicked, self.lensKickNew = true, true
 				Paint(self)
 			end)
 		end
-		bar:HookScript("OnEvent", function(self, event)
+		bar:HookScript("OnEvent", function(self, event, _, _, _, by, empoweredBy)
 			if self.IsForbidden and self:IsForbidden() then return end
+			-- This event ended the cast early; it also says who did it, if anyone.
+			if self.lensKickNew then
+				self.lensKickNew = nil
+				if self.lensOn then
+					if event == "UNIT_SPELLCAST_EMPOWER_STOP" then by = empoweredBy
+					elseif event == "UNIT_SPELLCAST_FAILED" then by = nil end
+					local okk, e = pcall(ShowKicker, self, by)
+					if not okk then ns.LogError("Cast interrupted by", e) end
+				end
+			end
 			-- Remember a mid-cast change of the interruptible state for this cast only.
 			if event == "UNIT_SPELLCAST_INTERRUPTIBLE" then
 				self.lensNotInt = false
@@ -1008,6 +1147,7 @@ function Cast.Clear(plate)
 		uf.lensCastHidden = nil
 	end
 	bar.lensOn = nil
+	EndKick(bar)
 	if uf.lensCastSample then uf.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.lensWidth then pcall(KeepWidth, bar, 0) end

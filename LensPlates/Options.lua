@@ -23,6 +23,7 @@ local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE
 local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class where known" }, { "white", "White" } }
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
+local WHO_KICKED = { { "under", "Name under the bar" }, { "end", "Name at the bar's right end" }, { "bar", "Interrupted by Name" }, { "off", "Off (just Interrupted)" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
@@ -235,6 +236,7 @@ Options.TABS = {
 			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
 			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
+			{ "cast.whoKicked", "Who interrupted", "On a kicked cast: the name of the player who stopped it, in their class colour. Names are never cut short.", choices = WHO_KICKED },
 			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
 			{ "cast.outline", "Outline", nil, choices = OUTLINES },
 			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },
@@ -1374,16 +1376,28 @@ function DrawCast(p, sample, tabKey)
 		bar.glow:SetPoint("CENTER", bar.spark, "CENTER", 0, 0)
 		bar:SetScript("OnUpdate", function(self, elapsed)
 			local length = self.length or 2.5
-			self.t = ((self.t or 0) + elapsed) % length
-			local done = self.t / length
+			local t, kicked = ns.Cast.SampleStep(self, elapsed, length)
+			local cast = ns.db.cast
+			if ns.Cast.SampleKick(self, kicked, self.spell) then
+				local col = kicked and cast.interrupted or cast[self.kind]
+				self:SetStatusBarColor(col.r, col.g, col.b)
+				self.spark:SetShown(not kicked)
+				self.glow:SetShown(not kicked and cast.spark == "glow")
+				self.timer:SetShown(not kicked and cast.timer and true or false)
+			end
+			local done = t / length
 			self:SetValue(done)
 			self.spark:ClearAllPoints()
 			self.spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * done, 0)
-			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - self.t)) end
+			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - t)) end
 		end)
+		-- The names Cast.lua's own layout goes by.
+		bar.Icon, bar.Text, bar.CastTargetNameText = bar.icon, bar.text, bar.target
+		bar.icon.lensBar, bar.text.lensBar = bar, bar
 		p.cast = bar
 	end
 	local bar = p.cast
+	ns.Cast.EndKick(bar) -- drawn afresh as a running cast; the next tick puts a kick back
 	-- Every page shows the enemy casting, so the whole plate is visible at once; the Cast
 	-- bars page also shows the ally when friendly cast bars are on. Totems don't cast.
 	local onSide = (sample.friendly and c.friendly and tabKey == "cast") or (not sample.friendly and c.enemy)
@@ -1419,11 +1433,14 @@ function DrawCast(p, sample, tabKey)
 	local flags = ns.Cast.Flags()
 	local textSize = (c.textSize or 0) > 0 and c.textSize or 9
 	bar.text:SetFont(font, textSize, flags)
-	bar.text:ClearAllPoints()
-	if c.textAlign == "CENTER" then bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-	else bar.text:SetPoint("LEFT", bar, "LEFT", (c.iconPlace ~= "inside" or not c.showIcon) and 3 or iconSize + 3, 0) end
+	bar.lensIconPlace = (c.iconPlace == "left" or c.iconPlace == "right") and c.iconPlace or nil
+	bar.lensTextAlign = c.textAlign == "CENTER" and "CENTER" or "LEFT"
+	bar.lensTimerRoom = ns.Cast.TimerRoom()
+	bar.icon.lensHidden = not c.showIcon or nil
+	bar.spell, bar.kind = cs.spell, cs.kind
 	bar.text:SetText(cs.spell)
-	bar.text:SetShown(c.showName)
+	ns.Cast.PlaceText(bar.text)
+	ns.Cast.ShowPiece(bar.text, c.showName)
 	bar.timer:SetFont(font, ns.Cast.TimerSize(), flags)
 	bar.timer:ClearAllPoints()
 	bar.timer:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
@@ -1431,6 +1448,7 @@ function DrawCast(p, sample, tabKey)
 	bar.timer:SetText(cs.left)
 	local pipHeight = (c.spark == "pip" or c.spark == "glow") and height or height + 4
 	bar.spark:SetSize(4, pipHeight)
+	bar.spark:Show()
 	bar.glow:SetSize(28, height * 2.2)
 	bar.glow:SetShown(c.spark == "glow")
 	bar.timer:SetShown(c.timer)
@@ -1446,7 +1464,7 @@ function DrawCast(p, sample, tabKey)
 	bar.target:SetText(cs.target)
 	local tc = cs.targetClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cs.targetClass]
 	if tc then bar.target:SetTextColor(tc.r, tc.g, tc.b) end
-	bar.target:SetShown(c.showTarget and cs.target ~= "")
+	ns.Cast.ShowPiece(bar.target, c.showTarget and cs.target ~= "")
 end
 
 local ARROW = "Interface\\AddOns\\LensPlates\\Media\\Arrow"
