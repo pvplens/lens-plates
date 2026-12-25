@@ -396,7 +396,7 @@ Options.TABS = {
 		owns = { "auras" },
 		rows = {
 			{ header = "MiniAuras", when = HasMiniAuras },
-			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show.", when = HasMiniAuras },
+			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies.", when = HasMiniAuras },
 			{ button = "Line up with health bars", tooltip = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars.", click = function() ns.Auras.LineUpMiniAuras() end, when = HasMiniAuras },
 			{ button = "Open MiniAuras", tooltip = "MiniAuras has its own settings for which icons show, and their size and place.", click = function() ns.Auras.OpenMiniAuras() end, when = HasMiniAuras },
 			{ "auras.skipMiniAuras", "Leave out what MiniAuras shows", "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds.", disabled = AurasOff, when = HasMiniAuras },

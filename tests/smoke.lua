@@ -1507,6 +1507,21 @@ do
   check(Asked() == "cc big external important purge", "MiniAuras: switch off shows both")
   au.skipMiniAuras, MiniAurasDB = true, { Modules = "?" }
   check(Asked() == "cc big external important purge", "MiniAuras: unknown settings leave ours alone")
+  -- Test mode sketches its bars on a friendly target shown as an enemy, and only there.
+  local realFriend = UnitIsFriend
+  UnitIsFriend = function() return true end
+  mini.Enabled.Arena, mini.Enemy.Bar1.Grow, mini.Enemy.Bar2.Grow, mini.Enemy.Bar2.Icons = true, "LEFT", "RIGHT", { Size = 30, Spacing = 3 }
+  MiniAurasDB = { Modules = { Nameplates = mini } }
+  ns.testMode = true
+  ns.Auras.Apply(plate, "nameplate33", info)
+  local sketch = plate.UnitFrame.lensMini
+  check(sketch and sketch:IsShown() and #sketch.bars.Bar1.samples == 1 and #sketch.bars.Bar2.samples == 2, "MiniAuras: its bars sketched on a friendly target")
+  local second = sketch and sketch.bars.Bar2.samples[2]
+  check(second and second.w == 30 and second.points[1][4] == 33, "MiniAuras: at its size and spacing")
+  UnitIsFriend = function() return false end
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(not sketch:IsShown(), "MiniAuras: nothing sketched on a real enemy")
+  UnitIsFriend, ns.testMode = realFriend, false
   mini.AnchorToHealthBar, MiniAurasDB = false, { Modules = { Nameplates = mini } }
   ns.Auras.LineUpMiniAuras()
   check(mini.AnchorToHealthBar == true, "MiniAuras: the button makes it follow our bars")

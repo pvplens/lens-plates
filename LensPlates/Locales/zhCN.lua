@@ -414,7 +414,7 @@ L["Arena and battlegrounds only. Your settings come back when you leave."] = "�
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
 L["MiniAuras"] = "MiniAuras"
-L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."] = "MiniAuras 可以在这些姓名板上显示控制、减伤和强力技能。只想使用 MiniAuras 就保持下面的图标关闭；开启则补充它未显示的内容。"
+L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies."] = "MiniAuras 可以在这些姓名板上显示控制、减伤和强力技能。只想使用 MiniAuras 就保持下面的图标关闭；开启则补充它未显示的内容。测试模式会在友方目标上绘制 MiniAuras 的图标；MiniAuras 自己的测试只在真正的敌人上显示。"
 L["Line up with health bars"] = "与血条对齐"
 L["Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."] = "在 MiniAuras 中开启“锚定到血条”，让其图标跟随 Lens Plates 血条的大小。"
 L["Open MiniAuras"] = "打开 MiniAuras"

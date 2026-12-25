@@ -417,7 +417,7 @@ L["Arena and battlegrounds only. Your settings come back when you leave."] = "Ar
 -- Options.lua: auras
 L["CC and defensives"] = "CC and defensives"
 L["MiniAuras"] = "MiniAuras"
-L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."] = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show."
+L["MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies."] = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies."
 L["Line up with health bars"] = "Line up with health bars"
 L["Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."] = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars."
 L["Open MiniAuras"] = "Open MiniAuras"
