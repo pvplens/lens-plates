@@ -246,6 +246,7 @@ Options.TABS = {
 			{ "cast.iconPlace", "Spell icon position", "Outside the bar the icon doesn't cover the start of the bar.", choices = ICON_PLACE },
 			{ "cast.iconSize", "Icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
 			{ "cast.timer", "Time left", "Seconds left on the cast, at the right end of the bar." },
+			{ "cast.precogShield", "Precognition shield", "A gold shield before the spell name while an enemy player casts with Precognition, so no kick will land. Other casts you can't kick only get the \"Can't be interrupted\" colour." },
 			{ "cast.spark", "Edge marker", "Marks the moving end of the bar, so you can see at a glance how far along the cast is.", choices = CAST_SPARK },
 			{ header = "Highlights" },
 			{ note = "Blizzard's own markers for casts that matter." },
@@ -263,8 +264,6 @@ Options.TABS = {
 			{ header = "Colours" },
 			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
 			{ "cast.uninterruptible", "Can't be interrupted", "Grey by default." },
-			{ "cast.immuneCheck", "Show when they're immune to kicks", "Enemy casts use the colour below while the caster has Precognition, so no kick will land." },
-			{ "cast.immune", "Immune to kicks", "Light blue by default." },
 			{ "cast.channel", "Channel" },
 			{ "cast.interrupted", "Interrupted or failed" },
 		},
@@ -437,7 +436,6 @@ do
 		["cast.kickLineColor"] = function() return not C().kickLine end,
 		["cast.kickIconPlace"] = function() return (C().kickIcon or "off") == "off" end,
 		["cast.kickIconSize"] = function() return (C().kickIcon or "off") == "off" end,
-		["cast.immune"] = function() return C().immuneCheck == false end,
 		-- Arena: your team's numbers.
 		["arena.allyMode"] = function() return not A().allies end,
 		-- Battlegrounds.
@@ -1388,10 +1386,16 @@ function DrawCast(p, sample, tabKey)
 		bar.glow:SetPoint("CENTER", bar.spark, "CENTER", 0, 0)
 		bar:SetScript("OnUpdate", function(self, elapsed)
 			local length = self.length or 2.5
-			local t, kicked = ns.Cast.SampleStep(self, elapsed, length)
+			local t, kicked, precog = ns.Cast.SampleStep(self, elapsed, length)
 			local cast = ns.db.cast
-			if ns.Cast.SampleKick(self, kicked, self.spell) then
-				local col = kicked and cast.interrupted or cast[self.kind]
+			precog = precog and self.kind == "interruptible" -- the enemy sample only
+			local shield = precog ~= (self.lensPrecog or false)
+			if shield then
+				self.lensPrecog = precog
+				ns.Cast.SampleShield(self, self.lensKTHeight, precog)
+			end
+			if ns.Cast.SampleKick(self, kicked, self.spell) or shield then
+				local col = kicked and cast.interrupted or precog and cast.uninterruptible or cast[self.kind]
 				self:SetStatusBarColor(col.r, col.g, col.b)
 				self.spark:SetShown(not kicked)
 				self.glow:SetShown(not kicked and cast.spark == "glow")
@@ -1399,7 +1403,7 @@ function DrawCast(p, sample, tabKey)
 			end
 			local done = t / length
 			self:SetValue(done)
-			if self.kind == "interruptible" then ns.Cast.SampleTiming(self, t, length, kicked, self.lensKTHeight) end
+			if self.kind == "interruptible" then ns.Cast.SampleTiming(self, t, length, kicked or precog, self.lensKTHeight) end
 			self.spark:ClearAllPoints()
 			self.spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * done, 0)
 			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - t)) end
@@ -1454,7 +1458,8 @@ function DrawCast(p, sample, tabKey)
 	bar.icon.lensHidden = not c.showIcon or nil
 	bar.spell, bar.kind = cs.spell, cs.kind
 	bar.text:SetText(cs.spell)
-	ns.Cast.PlaceText(bar.text)
+	bar.lensPrecog = nil -- the next tick puts a Precognition cast back
+	ns.Cast.SampleShield(bar, height, false)
 	ns.Cast.ShowPiece(bar.text, c.showName)
 	bar.timer:SetFont(font, ns.Cast.TimerSize(), flags)
 	bar.timer:ClearAllPoints()

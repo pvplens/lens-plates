@@ -155,7 +155,7 @@ ns.defaults = {
 		kickCheck = true, noKick = { r = 0.6, g = 0.35, b = 0.9 },
 		kickLine = true, kickLineColor = { r = 1, g = 0.95, b = 0.7 },
 		kickIcon = "always", kickIconPlace = "right", kickIconSize = 0,
-		immuneCheck = true, immune = { r = 0.35, g = 0.75, b = 1 },
+		precogShield = true,
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
@@ -1397,9 +1397,6 @@ local function Command(msg)
 		local list = ns.state.errors or {}
 		if #list == 0 then ns.Print("no errors recorded.") end
 		for i, e in ipairs(list) do ns.Print(i .. ". " .. e) end
-		if ns.state.precogHidden ~= nil then
-			ns.Print("Precognition during matches: " .. (ns.state.precogHidden and "hidden by the game" or "readable"))
-		end
 	elseif msg == "cvars" then
 		-- Every setting that decides whether plates show, then what Lens Plates changed and when.
 		for _, name in ipairs({ "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriendlyPlayers",

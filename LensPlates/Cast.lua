@@ -20,7 +20,6 @@ Cast.DEFAULT_COLORS = {
 	channel = { r = 0.2, g = 0.75, b = 0.25 },
 	interrupted = { r = 0.9, g = 0.15, b = 0.15 },
 	noKick = { r = 0.6, g = 0.35, b = 0.9 },
-	immune = { r = 0.35, g = 0.75, b = 1 },
 }
 
 -- 0.3.91: always our colours (the "Own colours" switch is gone); the defaults are close to Blizzard's.
@@ -128,7 +127,7 @@ kickCD.cooldown:HookScript("OnCooldownDone", function() Cast.UpdateKick() end)
 local auraWatch = CreateFrame("Frame")
 auraWatch:RegisterEvent("UNIT_AURA")
 auraWatch:SetScript("OnEvent", function(_, _, unit)
-	if not (ns.db and ns.db.cast.immuneCheck ~= false) or type(unit) ~= "string" then return end
+	if not ns.db or type(unit) ~= "string" then return end
 	if unit:sub(1, 9) ~= "nameplate" then return end
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and call(C_NamePlate.GetNamePlateForUnit, unit)
 	local bar = plate and CastBar(plate)
@@ -159,16 +158,11 @@ kickCD:SetScript("OnEvent", function(_, event, spellID, baseID)
 end)
 
 -- Immune to interrupts: buffs that stop any kick landing whatever the cast is (Precognition).
--- Read only where the game lets the aura through as a plain value; in a match it may be
--- secret, and then this returns false and the cast keeps its usual colour.
+-- Read only where the game lets the aura through as a plain value, which it doesn't in a match
+-- (seen 2026-12-25); there the cast's own "can't be interrupted" flag and the Precognition
+-- shield (below) say it.
 local IMMUNE_AURAS = { 377362 } -- Precognition
 local function Immune(unit)
-	-- Noted once, for /lensplates errors: if the game hides Precognition during matches, this
-	-- setting can't do anything there.
-	if ns.state and ns.state.precogHidden == nil and (ns.context == "arena" or ns.context == "bg" or ns.context == "blitz")
-		and C_Secrets and C_Secrets.ShouldSpellAuraBeSecret then
-		ns.state.precogHidden = readable(call(C_Secrets.ShouldSpellAuraBeSecret, IMMUNE_AURAS[1]), "boolean")
-	end
 	local get = C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
 	if not get then return false end
 	for _, id in ipairs(IMMUNE_AURAS) do
@@ -180,15 +174,13 @@ local function Immune(unit)
 	return false
 end
 
--- The colour for a cast you could kick, on enemies: "Immune to kicks" while they have a
+-- The colour for a cast you could kick, on enemies: "Can't be interrupted" while they have a
 -- buff like Precognition, "Kick not ready" while your kick is down.
 local function KickColor(bar, yes)
 	local s = ns.db.cast
 	if not bar.unit then return yes end
 	if readable(call(UnitCanAttack, "player", bar.unit), "boolean") ~= true then return yes end
-	if s.immuneCheck ~= false and Immune(bar.unit) then
-		return s.immune or Cast.DEFAULT_COLORS.immune
-	end
+	if Immune(bar.unit) then return s.uninterruptible end
 	if not s.kickCheck or kickReady ~= false then return yes end
 	return s.noKick or Cast.DEFAULT_COLORS.noKick
 end
@@ -225,15 +217,6 @@ function PaintNow(bar)
 	if bar.lensKicked then
 		local c = colors.interrupted
 		bar:SetStatusBarTexture(path)
-		bar:SetStatusBarColor(c.r, c.g, c.b)
-		return
-	end
-	-- Immune to kicks wins over everything but the interrupted flash: the game may also mark
-	-- the cast as can't-be-interrupted then, and immune says why.
-	if bar.unit and s.immuneCheck ~= false and readable(bar.barType, "string") ~= "interrupted" and Immune(bar.unit)
-		and readable(call(UnitCanAttack, "player", bar.unit), "boolean") == true then
-		local c = s.immune or Cast.DEFAULT_COLORS.immune
-		if path then bar:SetStatusBarTexture(path) end
 		bar:SetStatusBarColor(c.r, c.g, c.b)
 		return
 	end
@@ -482,6 +465,23 @@ local function ShowPieces(bar, s)
 	ShowPiece(bar.Icon, on.showIcon)
 	ShowPiece(bar.ImportantCastIndicator, on.highlightImportant)
 	ShowPiece(bar.CastTargetIndicator, on.highlightOnMe)
+	-- Blizzard's small shield on every cast you can't kick: the grey bar says that already, and
+	-- the only shield is ours, for Precognition. The classic cast bar's border is part of it.
+	local opts = NamePlateSetupOptions
+	ShowPiece(bar.BorderShield, not s or (opts and readable(opts.useClassicCastBar, "boolean") == true))
+end
+
+-- Blizzard swaps the spell icon for its shield on casts you can't kick. With that shield gone
+-- the icon stays. Whether it was hidden may be a hidden value, so it is just shown again.
+local function KeepIconShown(icon)
+	if icon.lensShownHooked then return end
+	icon.lensShownHooked = true
+	hooksecurefunc(icon, "SetShown", function(self)
+		local bar = self.lensBar
+		if bar and bar.lensOn and ns.db.cast.showIcon and (bar.casting or bar.channeling or bar.reverseChanneling) then
+			self:Show()
+		end
+	end)
 end
 Cast.ShowPieces = ShowPieces
 Cast.ShowPiece = ShowPiece
@@ -586,7 +586,11 @@ local function PlaceText(text)
 		-- Room kept for the time left at the right end, so a long name never runs under it.
 		-- A centred name gives up the same room on the left, to stay centred on the bar.
 		local room = bar.lensTimerRoom or 0
-		if align == "LEFT" then
+		-- The Precognition shield's space, open only on casts you can't kick (see ShieldGap).
+		local gap = not bar.lensKicked and bar.lensGap
+		if gap and bar.lensKickMode ~= "bar" then
+			text:SetPoint("LEFT", gap.fill, "RIGHT", align == "LEFT" and -1 or room - 1, 0)
+		elseif align == "LEFT" then
 			-- Icon on the bar and shown: the name starts after it (as Blizzard's does); otherwise
 			-- at the bar's left end.
 			if iconOnBar then
@@ -720,6 +724,196 @@ local function SetLayout(bar, iconPlace, align)
 	if had and not (bar.lensIconPlace or bar.lensTextAlign) then
 		pcall(BlizzardAnchors, bar, "layout")
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Precognition shield: before the spell name, on an enemy player's cast while they have
+-- Precognition. Nothing else gets it; other casts you can't kick are only coloured.
+-- In a match the game hides both the buff and whether the cast can be kicked, so neither is ever
+-- read here. The game draws the shield: Blizzard's aura container shows our frame while the
+-- player has a buff the game marks as important, isn't a defensive, and lasts no longer than
+-- Precognition's 4 seconds (a filter by spell ID is refused for buffs on enemies). A few others
+-- fit that, Grounding Totem for one, so the shield is also seen through the cast's own
+-- "can't be interrupted" flag, given straight to SetAlphaFromBoolean.
+-- The name moves over by the same flag: it hangs off the end of a hidden bar's fill, whose value
+-- the game picks.
+
+local SHIELD_ATLAS = "ui-castingbar-shield" -- Blizzard's big cast bar shield, coloured gold
+local SHIELD_COLOR = { 1, 0.8, 0.15 }
+local SHIELD_ART = 20 -- drawn at this size, then scaled to the bar
+local PRECOG_FILTER, PRECOG_SECONDS = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", 4.5
+
+local function DrawShield(frame)
+	local tex = frame:CreateTexture(nil, "ARTWORK")
+	tex:SetAllPoints(frame)
+	tex:SetAtlas(SHIELD_ATLAS)
+	tex:SetDesaturated(true)
+	tex:SetVertexColor(SHIELD_COLOR[1], SHIELD_COLOR[2], SHIELD_COLOR[3])
+	return tex
+end
+
+local function ShieldParts(bar)
+	local p = bar.lensShield
+	if p then return p end
+	p = CreateFrame("Frame", nil, bar)
+	p:SetFrameLevel((readable(call(bar.GetFrameLevel, bar), "number") or 0) + 2)
+	p:SetSize(SHIELD_ART, SHIELD_ART)
+	p:Hide()
+	bar.lensShield = p
+	return p
+end
+
+-- Blizzard's container for one bar, made once, the first time an enemy player's plate needs it.
+local function PrecogContainer(p)
+	if p.container ~= nil then return p.container end
+	p.container = false
+	local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
+	if not ok or not c then return false end
+	c:SetSize(1, 1)
+	c:SetPoint("LEFT", p, "LEFT", 0, 0)
+	if c.SetEditModePreviewEnabled then pcall(c.SetEditModePreviewEnabled, c, false) end
+	local layout = { elementWidth = SHIELD_ART, elementHeight = SHIELD_ART }
+	local added, err = pcall(c.AddAuraGroup, c, "precog", PRECOG_FILTER, {
+		maxFrameCount = 1,
+		candidateFilters = { maxDuration = PRECOG_SECONDS },
+		layout = layout,
+		initializeFrame = function(f)
+			pcall(f.SetSize, f, SHIELD_ART, SHIELD_ART)
+			DrawShield(f)
+			if f.SetCancelAuraButtons then pcall(f.SetCancelAuraButtons, f, nil) end
+			if f.SetMouseMotionEnabled then pcall(f.SetMouseMotionEnabled, f, false) end
+			if f.SetMouseClickEnabled then pcall(f.SetMouseClickEnabled, f, false) end
+		end,
+	})
+	if not added then
+		c:Hide()
+		ns.LogError("Precognition shield", err)
+		return false
+	end
+	pcall(c.SetFlowLayoutAnchorPoint, c, "LEFT")
+	p.container = c
+	return c
+end
+
+-- The space for the shield: a hidden bar from where the name starts, one pixel full normally and
+-- full to its end on a cast you can't kick.
+local function ShieldGap(bar, size)
+	local g = bar.lensGapBar
+	if not g then
+		g = CreateFrame("StatusBar", nil, bar)
+		g:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		g.fill = g:GetStatusBarTexture()
+		g.fill:SetAlpha(0)
+		g:SetHeight(1)
+		bar.lensGapBar = g
+	end
+	local width = math.floor(size + 0.5) + 3
+	g:SetWidth(1 + width)
+	-- From 0 to 1: the value comes from a game function that only gives out colour parts.
+	g:SetMinMaxValues(0, 1)
+	g.closed = 1 / (1 + width)
+	g:SetValue(g.closed)
+	g:ClearAllPoints()
+	local icon = bar.Icon
+	if icon and not bar.lensIconPlace and not icon.lensHidden then
+		g:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+	else
+		g:SetPoint("LEFT", bar, "LEFT", 3, 0)
+	end
+	bar.lensGap = g
+	return g
+end
+
+-- True, false, the game's hidden flag, or nil when there is no cast.
+local function CantKick(bar)
+	if bar.lensNotInt ~= nil then return bar.lensNotInt end
+	local raw = bar.barType
+	if not (issecretvalue and issecretvalue(raw)) and raw == "uninterruptable" then return true end
+	if not bar.unit then return nil end
+	local flag = select(8, UnitCastingInfo(bar.unit))
+	if type(flag) == "nil" then flag = select(7, UnitChannelInfo(bar.unit)) end
+	return flag
+end
+
+local function UpdateShieldNow(bar)
+	local p, g = bar.lensShield, bar.lensGap
+	if not (p and g) then return end
+	local flag
+	if bar.lensOn and not bar.lensKicked and (bar.casting or bar.channeling or bar.reverseChanneling) then
+		flag = CantKick(bar)
+	end
+	if type(flag) == "nil" then
+		p:Hide()
+		g:SetValue(g.closed)
+		return
+	end
+	if issecretvalue and issecretvalue(flag) then
+		p:SetAlphaFromBoolean(flag, 1, 0)
+		g:SetValue(C_CurveUtil.EvaluateColorValueFromBoolean(flag, 1, g.closed))
+	else
+		p:SetAlpha(flag and 1 or 0)
+		g:SetValue(flag and 1 or g.closed)
+	end
+	p:Show()
+end
+
+local function UpdateShield(bar)
+	local ok, err = pcall(UpdateShieldNow, bar)
+	if ok then return end
+	if bar.lensShield then bar.lensShield:Hide() end
+	ns.LogError("Precognition shield", err)
+end
+Cast.UpdateShield = UpdateShield
+
+-- Size and place for the bar's height. False when this bar gets no shield.
+local function PlaceShield(bar, height, on)
+	if not on then
+		bar.lensGap = nil
+		if bar.lensShield then bar.lensShield:Hide() end
+		return false
+	end
+	local size = math.max(8, height * 0.75)
+	local p = ShieldParts(bar)
+	local g = ShieldGap(bar, size)
+	p:SetScale(size / SHIELD_ART)
+	p:ClearAllPoints()
+	p:SetPoint("LEFT", g, "LEFT", 0, 0)
+	return true
+end
+
+local function SetShield(bar, unit, on)
+	local height = bar.lensHeight or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 12
+	local c = bar.lensShield and bar.lensShield.container
+	if PlaceShield(bar, height, on) then
+		c = PrecogContainer(bar.lensShield)
+		if c then
+			pcall(c.SetUnit, c, unit)
+			pcall(c.SetEnabled, c, true)
+		else
+			-- This game version has no such container: no space kept for a shield that can't show.
+			PlaceShield(bar, height, false)
+		end
+	elseif c then
+		pcall(c.SetEnabled, c, false)
+	end
+	UpdateShield(bar)
+end
+
+-- Samples (test mode and the settings page): their third cast is under Precognition.
+function Cast.SampleShield(bar, height, precog)
+	local on = PlaceShield(bar, height, ns.db.cast.precogShield)
+	if on then
+		local p = bar.lensShield
+		if not p.sample then
+			p.sample = CreateFrame("Frame", nil, p)
+			p.sample:SetSize(SHIELD_ART, SHIELD_ART)
+			p.sample:SetPoint("LEFT", p, "LEFT", 0, 0)
+			DrawShield(p.sample)
+		end
+		p:SetShown(precog and true or false)
+		bar.lensGap:SetValue(precog and 1 or bar.lensGap.closed)
+	end
+	if bar.Text then PlaceText(bar.Text) end
 end
 
 -------------------------------------------------------------------------------
@@ -1171,15 +1365,19 @@ end
 local SAMPLE_LENGTH = 2.5
 
 -- Samples (here and on the settings page) run one cast to the end, then one that gets kicked
--- by you. Returns the cast's time and whether it is showing as kicked.
+-- by you, then (with the shield on) one under Precognition. Returns the cast's time, whether it
+-- is showing as kicked, and whether it is the Precognition one.
 local KICKED_AT, KICKED_HOLD = 0.7, 1.5
 function Cast.SampleStep(bar, elapsed, length)
-	local t = ((bar.t or 0) + elapsed) % (length * (1 + KICKED_AT) + KICKED_HOLD)
+	local kickedCast = length * KICKED_AT + KICKED_HOLD
+	local shield = ns.db.cast.precogShield and true or false
+	local t = ((bar.t or 0) + elapsed) % (length + kickedCast + (shield and length or 0))
 	bar.t = t
-	if t < length then return t, false end
+	if t < length then return t, false, false end
 	t = t - length
-	if t < length * KICKED_AT then return t, false end
-	return length, true
+	if t < length * KICKED_AT then return t, false, false end
+	if t < kickedCast then return length, true, false end
+	return t - kickedCast, false, true
 end
 
 -- Starts or ends a sample's kicked look, when it changes. spell: its spell name.
@@ -1203,7 +1401,13 @@ function Cast.SampleKick(bar, kicked, spell)
 end
 
 local function SampleTick(sample, elapsed)
-	local t, kicked = Cast.SampleStep(sample, elapsed, SAMPLE_LENGTH)
+	local t, kicked, precog = Cast.SampleStep(sample, elapsed, SAMPLE_LENGTH)
+	if precog ~= (sample.lensPrecog or false) then
+		sample.lensPrecog = precog
+		sample.barType = precog and "uninterruptable" or "standard"
+		Cast.SampleShield(sample, sample.lensKTHeight, precog)
+		Paint(sample)
+	end
 	if Cast.SampleKick(sample, kicked, ns.L["Shadow Bolt"]) then
 		Paint(sample)
 		sample.spark:SetShown(not kicked)
@@ -1211,7 +1415,7 @@ local function SampleTick(sample, elapsed)
 		sample.timer:SetShown(not kicked and ns.db.cast.timer and true or false)
 	end
 	sample:SetValue(t)
-	Cast.SampleTiming(sample, t, SAMPLE_LENGTH, kicked, sample.lensKTHeight)
+	Cast.SampleTiming(sample, t, SAMPLE_LENGTH, kicked or precog, sample.lensKTHeight)
 	if sample.spark:IsShown() then
 		sample.spark:ClearAllPoints()
 		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * t / SAMPLE_LENGTH, 0)
@@ -1288,8 +1492,9 @@ local function DrawSample(plate, bar, on)
 	sample.icon.lensBar, sample.text.lensBar = sample, sample
 	sample.icon.lensHidden = not s.showIcon or nil
 	sample.lensTimerRoom = Cast.TimerRoom()
+	sample.lensPrecog = nil -- the next tick puts a Precognition cast back
 	PlaceIcon(sample.icon)
-	PlaceText(sample.text)
+	Cast.SampleShield(sample, height, false)
 	local function CopyFont(dest, source, fallback)
 		local face, size, flags
 		if source then face, size, flags = call(source.GetFont, source) end
@@ -1357,11 +1562,15 @@ function Cast.Apply(plate, unit, info)
 	pcall(SetTextSize, bar.CastTargetNameText, s.textSize)
 	pcall(SetTimer, bar, s.timer, Cast.TimerSize())
 	bar.lensTimerRoom = Cast.TimerRoom()
+	bar.lensOn = true
 	pcall(SetLayout, bar, s.iconPlace, s.textAlign)
+	if bar.Icon then KeepIconShown(bar.Icon) end
+	ok, err = pcall(SetShield, bar, unit, s.precogShield and info.isEnemy and info.isPlayer and not ns.testMode)
+	if not ok then ns.LogError("Precognition shield", err) end
+	if bar.Text then PlaceText(bar.Text) end
 	pcall(SetTargetPlace, bar, s.targetPlace)
 	pcall(SetSpark, bar, s.spark)
 
-	bar.lensOn = true
 	if not bar.lensPaintHooked and bar.UpdateBarFillTexture then
 		bar.lensPaintHooked = true
 		hooksecurefunc(bar, "UpdateBarFillTexture", Paint)
@@ -1382,6 +1591,7 @@ function Cast.Apply(plate, unit, info)
 				EndKick(self)
 				if self.lensOn and (self.casting or self.channeling) then Paint(self) end
 				UpdateTiming(self)
+				UpdateShield(self)
 			end)
 		end
 		if bar.PlayInterruptAnims then
@@ -1389,6 +1599,7 @@ function Cast.Apply(plate, unit, info)
 				self.lensKicked, self.lensKickNew = true, true
 				Paint(self)
 				UpdateTiming(self)
+				UpdateShield(self)
 			end)
 		end
 		bar:HookScript("OnEvent", function(self, event, _, _, _, by, empoweredBy)
@@ -1415,6 +1626,7 @@ function Cast.Apply(plate, unit, info)
 			end
 			if self.casting or self.channeling then Paint(self) end
 			UpdateTiming(self)
+			UpdateShield(self)
 		end)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
@@ -1434,6 +1646,7 @@ function Cast.Clear(plate)
 		uf.lensCastHidden = nil
 	end
 	bar.lensOn = nil
+	pcall(SetShield, bar, nil, false)
 	EndKick(bar)
 	UpdateTiming(bar)
 	if uf.lensCastSample then uf.lensCastSample:Hide() end

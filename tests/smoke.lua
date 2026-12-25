@@ -400,7 +400,7 @@ do
   ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
   ns.db.cast.width = 0; ns.db.cast.textAlign = "LEFT"; ns.db.cast.iconPlace = "inside"; ns.db.cast.showIcon = true; ns.RefreshAll()
   local tp = bar.Text.points[1]
-  check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
+  check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == (bar.lensGap and bar.lensGap.fill or bar.Icon) and bar.points[1] and bar.points[1][1] == "TOPLEFT",
     "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
   NamePlateSetupOptions = nil
   ns.db.cast.enabled = false; ns.UpdateCVars()
@@ -614,7 +614,8 @@ do
   local live = p.UnitFrame.CastBarsContainer.castBar
   check(preview.points[1][4] == -62 and preview.points[2][4] == 62 and live.lensWidth == 124,
     "cast preview respects the configured live width")
-  check(live.lensHeight == 18 and preview.text.points[1][1] == "LEFT" and preview.text.points[1][4] == 3,
+  check(live.lensHeight == 18 and preview.text.points[1][1] == "LEFT" and preview.text.points[1][2] == preview.lensGap.fill
+    and preview.lensGap.points[1][4] == 3,
     "cast preview shares live height setting and text placement")
   check(preview.target and preview.target.shown == castSettings.showTarget,
     "cast preview honours cast target visibility")
@@ -1486,7 +1487,7 @@ end
 -- Who interrupted: the real event path, with a hidden kicker (PvP) and a readable one.
 do
   local keep = {}
-  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy", "showIcon" }) do keep[k] = ns.db.cast[k] end
+  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy", "showIcon", "iconPlace" }) do keep[k] = ns.db.cast[k] end
   local c = ns.db.cast
   c.showName, c.showTarget, c.textAlign, c.targetPlace, c.enemy = true, true, "LEFT", "right", true
   INTERRUPTED = "Interrupted"
@@ -1575,6 +1576,64 @@ do
   for _ = 1, 10 do local _, now = ns.Cast.SampleStep(t, 0.1, 2.5) kicked = kicked or now end
   check(kicked, "sample cast: then one is kicked")
   check(#(ns.state.errors or {}) == errs, "who interrupted: no errors")
+
+  -- Precognition shield: Blizzard's container finds the buff, the cast's hidden flag does the rest.
+  local keepShield, keepSecret, keepInfo, keepCurve, keepFrame = c.precogShield, issecretvalue, UnitCastingInfo, C_CurveUtil, CreateFrame
+  local FLAG = setmetatable({}, { __eq = function() error("compared a hidden flag") end })
+  issecretvalue = function(v) return rawequal(v, FLAG) or keepSecret(v) end
+  UnitCastingInfo = function() return nil, nil, nil, nil, nil, nil, nil, FLAG end
+  local asked
+  C_CurveUtil = { EvaluateColorValueFromBoolean = function(f, a, b) asked = { f, a, b } return SECRET end }
+  local group
+  CreateFrame = function(kind, ...)
+    local f = keepFrame(kind, ...)
+    if kind == "AuraContainer" then f.AddAuraGroup = function(_, key, filter, opts)
+      group = { key = key, filter = filter, opts = opts } opts.initializeFrame(keepFrame("Frame")) end end
+    return f
+  end
+  uf.CastBarsContainer.castBar = bar
+  bar.lensShield, bar.lensGap, bar.lensGapBar, bar.lensNotInt, bar.unit = nil, nil, nil, nil, "nameplate34"
+  bar.BorderShield = bar:CreateTexture()
+  c.precogShield, c.textAlign, c.iconPlace, c.showIcon, c.whoKicked = true, "LEFT", "inside", true, "icon"
+  local function apply(info) ns.Cast.Apply(C_NamePlate.GetNamePlateForUnit("nameplate34"), "nameplate34", info) end
+  local enemy = { isEnemy = true, isPlayer = true }
+  bar.casting = nil
+  apply(enemy)
+  local p = bar.lensShield
+  check(group and group.filter:find("IMPORTANT") and group.opts.candidateFilters.maxDuration < 5 and p.container.unit == "nameplate34",
+    "precog shield: Blizzard's container looks for a short important buff")
+  check(not p.shown and bar.BorderShield.alpha == 0, "precog shield: hidden without a cast, Blizzard's own shield gone")
+  local through
+  p.SetAlphaFromBoolean = function(_, f, a, b) through = rawequal(f, FLAG) and a == 1 and b == 0 end
+  cast()
+  check(p.shown and through and asked and rawequal(asked[1], FLAG) and asked[2] == 1 and asked[3] < 0.1
+    and rawequal(bar.lensGap.value, SECRET), "precog shield: shown and spaced by the hidden flag, unread")
+  check(bar.Text.points[1][2] == bar.lensGap.fill, "precog shield: the spell name follows the space")
+  bar.Icon:SetShown(false)
+  check(bar.Icon.shown, "precog shield: the spell's icon stays on casts you can't kick")
+  bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "nameplate34")
+  check(p.alpha == 1 and bar.lensGap.value == 1, "precog shield: Precognition gained mid-cast")
+  bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_INTERRUPTIBLE", "nameplate34")
+  check(p.alpha == 0 and bar.lensGap.value < 0.1, "precog shield: gone when it can be kicked again")
+  stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  check(not p.shown and bar.Text.points[1][2] ~= bar.lensGap.fill, "precog shield: gone on a kicked cast")
+  bar:SetUnit("nameplate34")
+  apply({ isEnemy = true, isPlayer = false })
+  check(not p.shown and p.container.enabled == false and bar.lensGap == nil, "precog shield: players only")
+  apply(enemy); c.precogShield = false; apply(enemy); cast()
+  check(not p.shown and p.container.enabled == false and bar.lensGap == nil and bar.BorderShield.alpha == 0, "precog shield: off, no shield at all")
+  -- The samples: a third cast under Precognition, only with the option on.
+  local function phases()
+    local s, seen = {}, false
+    for _ = 1, 100 do local _, _, precog = ns.Cast.SampleStep(s, 0.1, 2.5) seen = seen or precog end
+    return seen
+  end
+  check(not phases(), "sample cast: no Precognition cast with the shield off")
+  c.precogShield = true
+  check(phases(), "sample cast: a Precognition cast with the shield on")
+  check(#(ns.state.errors or {}) == errs, "precog shield: no errors")
+  bar.casting = nil
+  c.precogShield, issecretvalue, UnitCastingInfo, C_CurveUtil, CreateFrame = keepShield, keepSecret, keepInfo, keepCurve, keepFrame
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate34")
   WORLD.units.nameplate34 = nil
   for key, v in pairs(keep) do c[key] = v end
