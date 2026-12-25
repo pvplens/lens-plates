@@ -1807,5 +1807,89 @@ do
   GetTime, C_Spell, CompactArenaFrameMember1 = realTime, realSpell, nil
 end
 
+-- Out of range (Range.lua)
+do
+  local realTime, realSpell, realIsUnit, realKnown, realUnitClass = GetTime, C_Spell, UnitIsUnit, IsPlayerSpell, UnitClass
+  local errs = #(ns.state.errors or {})
+  local now, reach, asked, dead, target = 100, {}, nil, false, nil
+  GetTime = function() return now end
+  IsPlayerSpell = function(id) return id == 116 or id == 2139 end
+  UnitClass = function(u) if u == "player" then return "Mage", "MAGE", 8 end return realUnitClass(u) end
+  UnitIsUnit = function(a, b) if b == "target" then return a == target end return realIsUnit(a, b) end
+  C_Spell = setmetatable({ GetSpellInfo = function(id) return { minRange = 0, maxRange = 40 } end,
+    IsSpellInRange = function(id, unit) asked = id return reach[unit] end }, { __index = realSpell })
+  local realDead = UnitIsDeadOrGhost
+  UnitIsDeadOrGhost = function(u) if u == "player" then return dead end return realDead(u) end
+  WORLD.instance, WORLD.instanceID = "pvp", 9101
+  WORLD.units = { nameplate51 = { name = "Farone", player = true, class = "MAGE" }, nameplate52 = { name = "Nearone", player = true, class = "ROGUE" },
+    nameplate53 = { name = "Mate", player = true, friend = true, class = "PRIEST" } }
+  reach = { nameplate51 = false, nameplate52 = true, nameplate53 = false }
+  ns.Range.Forget()
+  fire("PLAYER_ENTERING_WORLD")
+  for i = 51, 53 do fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+  local far, near, mate = PLATES.nameplate51.UnitFrame, PLATES.nameplate52.UnitFrame, PLATES.nameplate53.UnitFrame
+  local ignore
+  far.CastBarsContainer.SetIgnoreParentAlpha = function(_, v) ignore = v end
+  ns.RefreshAll()
+  check(far.alpha == 0.5 and near.alpha == 1 and mate.alpha == 1, "range: only the enemy out of range fades")
+  check(asked == 116 and ignore == true and far.CastBarsContainer.alpha == 1, "range: measured with Frostbolt, casts stay bright")
+  -- The edge of range: one miss isn't enough, back in range is at once.
+  reach.nameplate52 = false ns.Range.Tick()
+  check(near.alpha == 1, "range: one miss doesn't fade")
+  ns.Range.Tick() ns.Range.Tick()
+  check(near.alpha == 0.5, "range: three misses do")
+  reach.nameplate52 = true ns.Range.Tick()
+  check(near.alpha == 1, "range: back in range at once")
+  far.alpha = 1 ns.Range.Tick()
+  check(far.alpha == 0.5, "range: Blizzard's reset is undone")
+  reach.nameplate51 = nil ns.Range.Tick()
+  check(far.alpha == 1 and ignore == false, "range: unknown stays bright")
+  -- With the game's own fading: never below 30% in all.
+  reach.nameplate51 = false
+  PLATES.nameplate51.alpha = 0.5
+  for _ = 1, 3 do ns.Range.Tick() end
+  check(math.abs(far.alpha - 0.6) < 1e-9 and far.CastBarsContainer.alpha == 0.5, "range: stops at 30% together with the game's fading")
+  PLATES.nameplate51.alpha = SECRET ns.Range.Tick()
+  check(far.alpha == 0.5, "range: a hidden plate opacity is never read")
+  PLATES.nameplate51.alpha = 1
+  target = "nameplate51" ns.Range.Tick()
+  check(far.alpha == 1, "range: your target never fades")
+  ns.db.range.keepTarget = false for _ = 1, 3 do ns.Range.Tick() end
+  check(far.alpha == 0.5, "range: your target fades when asked to")
+  ns.db.range.keepTarget, target = true, nil
+  dead = true ns.Range.Tick()
+  check(far.alpha == 1, "range: nothing fades while you are dead")
+  dead = false
+  reach.nameplate51 = SECRET ns.Range.Tick()
+  check(rawequal(far.alphaFrom[1], SECRET) and far.alphaFrom[2] == 1 and far.alphaFrom[3] == 0.5, "range: a hidden answer goes to the game unread")
+  reach.nameplate51 = false
+  ns.db.range.by = "kick" ns.UpdateCVars() ns.RefreshAll()
+  check(asked == 2139, "range: measured with your kick")
+  ns.db.range.by = "spell" ns.UpdateCVars()
+  -- A pooled frame goes back clean.
+  for _ = 1, 3 do ns.Range.Tick() end
+  check(far.alpha == 0.5, "range: faded before its unit leaves")
+  local plate = PLATES.nameplate51
+  plate.UnitFrame = nil
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51")
+  check(far.alpha == 1 and not far.lensRange.on, "range: a frame given back is bright")
+  plate.UnitFrame = far
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51")
+  check(far.alpha == 0.5, "range: a new plate out of range fades at once")
+  ns.db.range.enabled = false ns.RefreshAll()
+  check(far.alpha == 1, "range: off")
+  ns.db.range.enabled = true
+  IsPlayerSpell = function() return false end
+  ns.Range.Forget() ns.RefreshAll()
+  check(far.alpha == 1 and ns.Range.Spell() == nil, "range: no spell to measure with, nothing fades")
+  check(#(ns.state.errors or {}) == errs, "range: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  for i = 51, 53 do fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+  WORLD.units, WORLD.instance = {}, "none"
+  GetTime, C_Spell, UnitIsUnit, IsPlayerSpell, UnitClass, UnitIsDeadOrGhost = realTime, realSpell, realIsUnit, realKnown, realUnitClass, realDead
+  ns.Range.Forget()
+  fire("PLAYER_ENTERING_WORLD")
+end
+
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

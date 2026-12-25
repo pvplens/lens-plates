@@ -446,6 +446,23 @@ L["Under the plate, the icons move below the cast bar while the enemy casts."] =
 L["Under the plate"] = "姓名板下方"
 L["Above the class icon"] = "职业图标上方"
 
+-- Options.lua: range
+L["Out of range"] = "超出范围"
+L["Enemies out of range"] = "超出范围的敌人"
+L["Enemies you can't reach fade, so the ones you can reach stand out. In test mode, your target fades in and out while this page is open."] = "你够不到的敌人会变淡，让够得到的敌人更醒目。在测试模式下打开此页面时，你的目标会交替变淡和恢复。"
+L["This character has no spell to measure range with, so nothing fades."] = "该角色没有可用于测量距离的法术，因此不会有姓名板变淡。"
+L["Fade enemies out of range"] = "淡化超出范围的敌人"
+L["Fade in"] = "淡化场景"
+L["Measured with"] = "距离依据"
+L["Your main ranged spell: Frostbolt, Judgment, Heroic Throw and the like, usually 30 to 40 yards. Your kick: fades everyone you couldn't interrupt from where you stand, which is melee range for most melee classes. With no kick, your ranged spell is used."] = "主要远程法术：寒冰箭、审判、英勇投掷等，通常为30到40码。打断技能：淡化所有你在当前位置无法打断的敌人，对多数近战职业来说就是近战范围。没有打断技能时使用远程法术。"
+L["Your main ranged spell"] = "你的主要远程法术"
+L["Opacity out of range, %"] = "超出范围时的不透明度，%"
+L["Lower fades more. Together with Other plates' opacity and Blizzard's own fading, a plate never goes below 30%."] = "数值越低越淡。与“其他姓名板的不透明度”和暴雪自带的淡化叠加后，姓名板不会低于30%。"
+L["Keep cast bars bright"] = "施法条保持明亮"
+L["A cast from an enemy out of range still shows at full strength."] = "超出范围的敌人施法时，施法条仍完全显示。"
+L["Never fade your target"] = "从不淡化你的目标"
+L["Enemy, out of range"] = "敌人，超出范围"
+
 -- Options.lua: auras
 L["CC and defensives"] = "控制与减伤"
 L["MiniAuras"] = "MiniAuras"

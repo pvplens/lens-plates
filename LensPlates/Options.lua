@@ -28,6 +28,7 @@ local KICK_ICON = { { "always", "While they cast" }, { "cooldown", "Only while i
 local KICK_ICON_PLACE = { { "right", "Right of the bar" }, { "left", "Left of the bar" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
+local RANGE_BY = { { "spell", "Your main ranged spell" }, { "kick", "Your kick" } }
 local DR_PLACE = { { "under", "Under the plate" }, { "above", "Above the class icon" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
 local function PresetText(key)
@@ -399,6 +400,21 @@ Options.TABS = {
 		},
 	},
 	{
+		key = "range", name = "Out of range",
+		owns = { "range" },
+		rows = {
+			{ header = "Enemies out of range" },
+			{ note = "Enemies you can't reach fade, so the ones you can reach stand out. In test mode, your target fades in and out while this page is open." },
+			{ note = "This character has no spell to measure range with, so nothing fades.", when = function() return ns.Range.Spell() == nil end },
+			{ "range.enabled", "Fade enemies out of range" },
+			{ "range.where", "Fade in", nil, choices = ns.WHERE },
+			{ "range.by", "Measured with", "Your main ranged spell: Frostbolt, Judgment, Heroic Throw and the like, usually 30 to 40 yards. Your kick: fades everyone you couldn't interrupt from where you stand, which is melee range for most melee classes. With no kick, your ranged spell is used.", choices = RANGE_BY },
+			{ "range.alpha", "Opacity out of range, %", "Lower fades more. Together with Other plates' opacity and Blizzard's own fading, a plate never goes below 30%.", min = 30, max = 90, step = 5 },
+			{ "range.keepCasts", "Keep cast bars bright", "A cast from an enemy out of range still shows at full strength." },
+			{ "range.keepTarget", "Never fade your target" },
+		},
+	},
+	{
 		key = "auras", name = "CC and defensives",
 		owns = {},
 		rows = {
@@ -465,7 +481,7 @@ do
 		["carriers.size"] = function() return not (db().carriers.flags or db().carriers.orbs) end,
 	}
 	-- Pages with one main switch: everything under it is off with it.
-	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled" }
+	local MASTER = { cast = "cast.enabled", arena = "arena.enabled", bgs = "carriers.enabled", totems = "totems.enabled", dr = "dr.enabled", range = "range.enabled" }
 	for _, tab in ipairs(Options.TABS) do
 		local master = MASTER[tab.key]
 		local group, key = (master or ""):match("^(%w+)%.(%w+)$")
@@ -1686,7 +1702,12 @@ local function DrawPlate(p, sample, tabKey)
 	DrawIcon(p, sample, tabKey)
 	DrawCast(p, sample, tabKey)
 	DrawDR(p, sample, tabKey)
-	p.caption:SetText((asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
+	-- On the Out of range page the enemy is out of range.
+	local far = tabKey == "range" and not sample.friendly and db.range.enabled
+	p:SetAlpha(far and db.range.alpha / 100 or 1)
+	p.cast:SetIgnoreParentAlpha(far and db.range.keepCasts and true or false)
+	p.caption:SetIgnoreParentAlpha(true)
+	p.caption:SetText((far and L["Enemy, out of range"]) or (asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
 		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))
 end
 

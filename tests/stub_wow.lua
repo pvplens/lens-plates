@@ -41,7 +41,7 @@ hooksecurefunc = function(t, name, fn)
   t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
 end
 InCombatLockdown = function() return false end
-C_Timer = { NewTicker = function(_, fn) TICK = fn return {} end, After = function() end }
+C_Timer = { NewTicker = function(every, fn) if every == 0.5 then TICK = fn end return { Cancel = function() end } end, After = function() end }
 LOG = {}
 
 local function Region(kind)
