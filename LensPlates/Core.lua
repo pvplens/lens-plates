@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.6"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "1.0.0"
 
 local issecret = issecretvalue or function() return false end
 
