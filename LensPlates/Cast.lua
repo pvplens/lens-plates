@@ -56,7 +56,10 @@ local KICKS = { -- best first
 	78675, 97547, 15487, -- Solar Beam, Silence
 }
 
-local kick, kickReady
+local kick, kickReady, kickSearched
+-- While your kick is on cooldown: when it is back (kickStart + kickLength, plain numbers, where
+-- the game allows) or the game's duration object for it (hidden numbers, never read).
+local kickStart, kickLength, kickDur
 local kickCD = CreateFrame("Frame")
 kickCD.cooldown = CreateFrame("Cooldown", nil, kickCD, "CooldownFrameTemplate")
 
@@ -68,7 +71,7 @@ local function Known(id)
 end
 
 function Cast.FindKick()
-	kick = nil
+	kick, kickSearched = nil, true
 	for _, id in ipairs(KICKS) do
 		if Known(id) then kick = id break end
 	end
@@ -85,6 +88,8 @@ end
 local recheck
 function Cast.UpdateKick()
 	local was = kickReady
+	if not kickSearched then Cast.FindKick() end
+	kickStart, kickLength, kickDur = nil, nil, nil
 	if not kick then
 		kickReady = false
 	else
@@ -96,6 +101,7 @@ function Cast.UpdateKick()
 			local gcd = readable(info.isOnGCD, "boolean") == true
 			local left = start + duration - GetTime()
 			ready = duration == 0 or gcd or left <= 0
+			if not ready then kickStart, kickLength = start, duration end
 			if not ready and C_Timer and not recheck then
 				recheck = true
 				C_Timer.After(left + 0.05, function() recheck = nil Cast.UpdateKick() end)
@@ -105,12 +111,14 @@ function Cast.UpdateKick()
 			local d = call(C_Spell.GetSpellCooldownDuration, kick, true)
 			if d then pcall(kickCD.cooldown.SetCooldownFromDurationObject, kickCD.cooldown, d) end
 			ready = readable(call(kickCD.cooldown.IsShown, kickCD.cooldown), "boolean") ~= true
+			if not ready then kickDur = d end
 		else
 			ready = true
 		end
 		kickReady = ready
 	end
 	if was ~= kickReady then Repaint() end
+	if Cast.KickChanged then Cast.KickChanged() end
 	return kickReady
 end
 
@@ -132,8 +140,14 @@ kickCD:RegisterEvent("PLAYER_TALENT_UPDATE")
 kickCD:RegisterEvent("TRAIT_CONFIG_UPDATED")
 kickCD:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 kickCD:RegisterUnitEvent("UNIT_PET", "player")
+-- Anything that shows your kick: the "not ready" colour, the ready line or the kick icon.
+function Cast.WantsKick()
+	local s = ns.db and ns.db.cast
+	return s and (s.kickCheck or s.kickLine or (s.kickIcon or "off") ~= "off") and true or false
+end
+
 kickCD:SetScript("OnEvent", function(_, event, spellID, baseID)
-	if not (ns.db and ns.db.cast.kickCheck) then return end
+	if not Cast.WantsKick() then return end
 	-- Cooldown updates fire for every spell you cast; only your kick's matter (as BBP does).
 	-- An update without a spell (a bulk refresh) is still checked.
 	if event == "SPELL_UPDATE_COOLDOWN" then
@@ -909,6 +923,248 @@ local function SetTimer(bar, on, size)
 end
 
 -------------------------------------------------------------------------------
+-- Kick timing, on enemy casts: a line on the bar where your kick comes off cooldown, and your
+-- kick's icon beside the bar with its cooldown. No line on the bar: your kick won't be back
+-- before the cast ends.
+-- The line is placed by the game, as Plater does it. A hidden bar of ours covers the cast bar
+-- and runs from the cast's start to its end (plain numbers Blizzard keeps on the bar); its value
+-- is the moment your kick is back, which in a match is a hidden number that a bar takes without
+-- anyone reading it. The line sits just past the end of that bar's fill. When your kick is back
+-- only after the cast, the fill is full and the line falls just outside the cast bar, where a
+-- clip frame the size of the bar hides it. Nothing here measures a plate region.
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+local function TimingWanted(s) return s.kickLine or (s.kickIcon or "off") ~= "off" end
+
+local function TimingParts(bar)
+	local t = bar.lensKT
+	if t then return t end
+	t = {}
+	local level = (readable(call(bar.GetFrameLevel, bar), "number") or 0)
+	local clip = CreateFrame("Frame", nil, bar)
+	clip:SetAllPoints(bar)
+	clip:SetClipsChildren(true)
+	clip:SetFrameLevel(level + 2)
+	local ready = CreateFrame("StatusBar", nil, clip)
+	ready:SetAllPoints(clip)
+	ready:SetStatusBarTexture(WHITE)
+	ready:GetStatusBarTexture():SetAlpha(0)
+	-- A 2px line with a dark pixel either side, so it shows on any bar colour.
+	t.line = ready:CreateTexture(nil, "OVERLAY", nil, 2)
+	t.line:SetTexture(WHITE)
+	t.edgeA = ready:CreateTexture(nil, "OVERLAY", nil, 1)
+	t.edgeB = ready:CreateTexture(nil, "OVERLAY", nil, 1)
+	for _, e in ipairs({ t.edgeA, t.edgeB }) do e:SetColorTexture(0, 0, 0, 0.9) end
+	t.clip, t.ready = clip, ready
+
+	local icon = CreateFrame("Frame", nil, bar)
+	icon:SetFrameLevel(level + 3)
+	icon.border = icon:CreateTexture(nil, "BACKGROUND")
+	icon.border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+	icon.border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+	icon.border:SetColorTexture(0, 0, 0, 1)
+	icon.tex = icon:CreateTexture(nil, "ARTWORK")
+	icon.tex:SetAllPoints()
+	icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon.cd = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")
+	icon.cd:SetAllPoints()
+	icon.cd:SetDrawEdge(false)
+	icon.cd:SetDrawBling(false)
+	if icon.cd.SetHideCountdownNumbers then icon.cd:SetHideCountdownNumbers(false) end
+	if icon.cd.EnableMouse then icon.cd:EnableMouse(false) end
+	icon:Hide()
+	t.icon = icon
+	bar.lensKT = t
+	return t
+end
+
+-- Which way the line faces: casts fill to the right, channels drain to the left.
+local function AnchorLine(t, drain)
+	if t.drain == drain then return end
+	t.drain = drain
+	local fill = t.ready:GetStatusBarTexture()
+	t.ready:SetReverseFill(drain and true or false)
+	local from, to, dir = "RIGHT", "LEFT", 1 -- line to the right of the fill's right end
+	if not drain then from, to = "LEFT", "RIGHT" else dir = -1 end
+	for i, part in ipairs({ t.edgeA, t.line, t.edgeB }) do
+		local x = ({ 0, 1, 3 })[i] * dir
+		part:ClearAllPoints()
+		part:SetPoint("TOP" .. from, fill, "TOP" .. to, x, 0)
+		part:SetPoint("BOTTOM" .. from, fill, "BOTTOM" .. to, x, 0)
+		part:SetWidth(i == 2 and 2 or 1)
+	end
+end
+
+local function LineColor(t)
+	local c = ns.db.cast.kickLineColor or { r = 1, g = 0.95, b = 0.7 }
+	t.line:SetVertexColor(c.r, c.g, c.b, 1)
+end
+
+-- Places the line for a running cast. False when it can't be placed or, with plain numbers,
+-- when your kick won't be back before the cast ends.
+local function PlaceLine(bar, t)
+	local value, max = readable(bar.value, "number"), readable(bar.maxValue, "number")
+	if not (value and max and max > 0) then return false end
+	local drain = (bar.channeling and not bar.reverseChanneling) and true or false
+	local now = GetTime()
+	local first, last
+	if drain then last = now + value first = last - max else first = now - value last = first + max end
+	AnchorLine(t, drain)
+	LineColor(t)
+	t.ready:SetMinMaxValues(first, last)
+	if kickStart then
+		local back = kickStart + kickLength
+		if back >= last then return false end
+		t.ready:SetValue(back)
+		return true
+	end
+	if not (kickDur and kickDur.GetEndTime) then return false end
+	return (pcall(function() t.ready:SetValue(kickDur:GetEndTime()) end))
+end
+
+local function IconHeight(bar)
+	return bar.lensKTHeight or bar.lensHeight
+		or (NamePlateSetupOptions and readable(NamePlateSetupOptions.castBarHeight, "number")) or 12
+end
+
+-- Beside the bar; next to the spell icon when that is outside the bar on the same side.
+local function PlaceKickIcon(bar, t)
+	local s = ns.db.cast
+	local icon = t.icon
+	local size = (s.kickIconSize or 0) > 0 and s.kickIconSize or IconHeight(bar)
+	icon:SetSize(size, size)
+	local side = s.kickIconPlace == "left" and "left" or "right"
+	local opts = NamePlateSetupOptions
+	local outside = bar.Icon and s.showIcon and bar.lensIconPlace == side
+		and (not opts or readable(opts.spellNameInsideCastBar, "boolean") == true)
+	local to = outside and bar.Icon or bar
+	icon:ClearAllPoints()
+	if side == "left" then icon:SetPoint("RIGHT", to, "LEFT", -3, 0)
+	else icon:SetPoint("LEFT", to, "RIGHT", 3, 0) end
+	local text = icon.cd.GetCountdownFontString and icon.cd:GetCountdownFontString()
+	if text then
+		pcall(text.SetFont, text, Cast.FontPath() or STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.55)), "OUTLINE")
+	end
+end
+
+local function KickTexture()
+	local tex = kick and C_Spell and C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, kick)
+	return tex or 132219 -- Kick
+end
+
+-- Hidden on casts that can't be kicked. The flag may be hidden: it then goes straight to
+-- SetAlphaFromBoolean, which never reads it.
+local function KickableAlpha(bar, t)
+	local n = bar.lensNotInt
+	if n == nil then
+		local raw = bar.barType
+		if not (issecretvalue and issecretvalue(raw)) and type(raw) == "string" then
+			n = raw == "uninterruptable"
+		end
+	end
+	if n ~= nil then
+		t.clip:SetAlpha(n and 0 or 1)
+		t.icon:SetAlpha(n and 0 or 1)
+		return
+	end
+	local ok = pcall(function()
+		local flag = select(8, UnitCastingInfo(bar.unit))
+		if type(flag) == "nil" then flag = select(7, UnitChannelInfo(bar.unit)) end
+		if type(flag) == "nil" then error("no cast") end
+		t.clip:SetAlphaFromBoolean(flag, 0, 1)
+		t.icon:SetAlphaFromBoolean(flag, 0, 1)
+	end)
+	if not ok then t.clip:SetAlpha(1) t.icon:SetAlpha(1) end
+end
+
+local function UpdateTimingNow(bar)
+	local s = ns.db.cast
+	local t = bar.lensKT
+	local on = bar.lensOn and s.enabled and TimingWanted(s) and kick and bar.unit and not bar.lensKicked
+		and (bar.casting or bar.channeling or bar.reverseChanneling)
+		and readable(call(UnitCanAttack, "player", bar.unit), "boolean") == true
+	if not on then
+		if t then t.clip:Hide() t.icon:Hide() end
+		return
+	end
+	t = TimingParts(bar)
+	local down = kickReady == false
+	local line = s.kickLine and down and PlaceLine(bar, t)
+	t.clip:SetShown(line and true or false)
+	local mode = s.kickIcon or "off"
+	if mode == "always" or (mode == "cooldown" and down) then
+		PlaceKickIcon(bar, t)
+		t.icon.tex:SetTexture(KickTexture())
+		if down and kickStart then
+			t.icon.cd:SetCooldown(kickStart, kickLength)
+		elseif down and kickDur and t.icon.cd.SetCooldownFromDurationObject then
+			pcall(t.icon.cd.SetCooldownFromDurationObject, t.icon.cd, kickDur)
+		else
+			t.icon.cd:Clear()
+		end
+		t.icon:Show()
+	else
+		t.icon:Hide()
+	end
+	KickableAlpha(bar, t)
+end
+
+local function UpdateTiming(bar)
+	if not (ns.db and bar) then return end
+	local ok, err = pcall(UpdateTimingNow, bar)
+	if not ok then ns.LogError("Kick timing", err) end
+end
+Cast.UpdateTiming = UpdateTiming
+
+-- Your kick went on or came off cooldown, or its cooldown changed.
+function Cast.KickChanged()
+	for _, plate in pairs(ns.plates or {}) do
+		local bar = CastBar(plate)
+		if bar and (bar.lensKT or (bar.lensOn and (bar.casting or bar.channeling or bar.reverseChanneling))) then
+			UpdateTiming(bar)
+		end
+	end
+end
+
+-- Samples (test mode and the settings page): your kick is back 70% of the way through the
+-- cast, so the line and the icon's cooldown can be seen without anyone casting.
+local SAMPLE_BACK = 0.7
+function Cast.SampleTiming(bar, t, length, kicked, height)
+	local s = ns.db.cast
+	local parts = bar.lensKT
+	if not TimingWanted(s) or kicked then
+		if parts then parts.clip:Hide() parts.icon:Hide() end
+		bar.lensKTLast = nil
+		return
+	end
+	parts = TimingParts(bar)
+	bar.lensKTHeight = height
+	local back = length * SAMPLE_BACK
+	local down = t < back
+	if s.kickLine and down then
+		AnchorLine(parts, false)
+		LineColor(parts)
+		parts.ready:SetMinMaxValues(0, length)
+		parts.ready:SetValue(back)
+		parts.clip:Show()
+	else
+		parts.clip:Hide()
+	end
+	local mode = s.kickIcon or "off"
+	if mode == "always" or (mode == "cooldown" and down) then
+		PlaceKickIcon(bar, parts)
+		parts.icon.tex:SetTexture(KickTexture())
+		-- A new run of the sample cast starts the cooldown again.
+		if not bar.lensKTLast or t < bar.lensKTLast then parts.icon.cd:SetCooldown(GetTime() - t, back) end
+		parts.icon:Show()
+	else
+		parts.icon:Hide()
+	end
+	bar.lensKTLast = t
+end
+
+-------------------------------------------------------------------------------
 -- Test mode: a sample cast on your target's plate, drawn with the settings above, so the
 -- cast bar can be tuned without anyone casting. Blizzard's bar takes over when a real cast starts.
 
@@ -955,6 +1211,7 @@ local function SampleTick(sample, elapsed)
 		sample.timer:SetShown(not kicked and ns.db.cast.timer and true or false)
 	end
 	sample:SetValue(t)
+	Cast.SampleTiming(sample, t, SAMPLE_LENGTH, kicked, sample.lensKTHeight)
 	if sample.spark:IsShown() then
 		sample.spark:ClearAllPoints()
 		sample.spark:SetPoint("CENTER", sample, "LEFT", (sample:GetWidth() or 0) * t / SAMPLE_LENGTH, 0)
@@ -1011,6 +1268,7 @@ local function DrawSample(plate, bar, on)
 		sample:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
 	end
 	sample:SetHeight(height)
+	sample.lensKTHeight, sample.lensKTLast = height, nil
 	-- Run the same fill painter on an independent, non-secret sample.
 	-- Never simulate a cast by changing Blizzard's protected bar state.
 	sample.lensOn, sample.barType = true, "standard"
@@ -1123,12 +1381,14 @@ function Cast.Apply(plate, unit, info)
 				self.lensNotInt = nil
 				EndKick(self)
 				if self.lensOn and (self.casting or self.channeling) then Paint(self) end
+				UpdateTiming(self)
 			end)
 		end
 		if bar.PlayInterruptAnims then
 			hooksecurefunc(bar, "PlayInterruptAnims", function(self)
 				self.lensKicked, self.lensKickNew = true, true
 				Paint(self)
+				UpdateTiming(self)
 			end)
 		end
 		bar:HookScript("OnEvent", function(self, event, _, _, _, by, empoweredBy)
@@ -1154,9 +1414,11 @@ function Cast.Apply(plate, unit, info)
 				self.lensNotInt = nil
 			end
 			if self.casting or self.channeling then Paint(self) end
+			UpdateTiming(self)
 		end)
 	end
 	if bar.casting or bar.channeling then Paint(bar) end
+	UpdateTiming(bar)
 	-- Not on the Totems page, where the target stands in for a totem.
 	local wantSample = ns.testMode and show and not info.testTotem and ns.Target and ns.Target.Is(unit, "target")
 	ok, err = pcall(DrawSample, plate, bar, wantSample)
@@ -1173,6 +1435,7 @@ function Cast.Clear(plate)
 	end
 	bar.lensOn = nil
 	EndKick(bar)
+	UpdateTiming(bar)
 	if uf.lensCastSample then uf.lensCastSample:Hide() end
 	pcall(KeepHeight, bar, 0)
 	if bar.lensWidth then pcall(KeepWidth, bar, 0) end

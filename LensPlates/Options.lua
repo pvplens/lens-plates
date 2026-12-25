@@ -24,6 +24,8 @@ local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
 local WHO_KICKED = { { "icon", "Kick icon and name" }, { "under", "Name under the bar" }, { "end", "Name at the bar's right end" }, { "bar", "Interrupted by Name" }, { "off", "Off (just Interrupted)" } }
+local KICK_ICON = { { "always", "While they cast" }, { "cooldown", "Only while it's on cooldown" }, { "off", "Off" } }
+local KICK_ICON_PLACE = { { "right", "Right of the bar" }, { "left", "Left of the bar" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
@@ -249,11 +251,18 @@ Options.TABS = {
 			{ note = "Blizzard's own markers for casts that matter." },
 			{ "cast.highlightImportant", "Highlight important casts", "Blizzard's glow on spells the game marks as important." },
 			{ "cast.highlightOnMe", "Highlight casts at you", "Blizzard's marker when you are the spell's target." },
+			{ header = "Your kick" },
+			{ note = "On enemy casts you can kick, with the interrupt you have." },
+			{ "cast.kickCheck", "Show when your kick isn't ready", "Enemy casts you could kick use the colour below while your interrupt is on cooldown, or if you have none." },
+			{ "cast.noKick", "Kick not ready", "Purple by default." },
+			{ "cast.kickLine", "Line where your kick is back", "While your interrupt is on cooldown, a line on the cast bar marks the moment it's ready again. No line: it won't be back before the cast ends." },
+			{ "cast.kickLineColor", "Line colour" },
+			{ "cast.kickIcon", "Kick icon", "Your interrupt's icon beside the cast bar, with its cooldown and the seconds left.", choices = KICK_ICON },
+			{ "cast.kickIconPlace", "Kick icon position", "Next to the spell icon when that is outside the bar on the same side.", choices = KICK_ICON_PLACE },
+			{ "cast.kickIconSize", "Kick icon size (0 = bar height)", nil, min = 0, max = 40, step = 1 },
 			{ header = "Colours" },
 			{ "cast.interruptible", "Can be interrupted", "Your colour for casts you can kick." },
 			{ "cast.uninterruptible", "Can't be interrupted", "Grey by default." },
-			{ "cast.kickCheck", "Show when your kick isn't ready", "Enemy casts you could kick use the colour below while your interrupt is on cooldown, or if you have none." },
-			{ "cast.noKick", "Kick not ready", "Purple by default." },
 			{ "cast.immuneCheck", "Show when they're immune to kicks", "Enemy casts use the colour below while the caster has Precognition, so no kick will land." },
 			{ "cast.immune", "Immune to kicks", "Light blue by default." },
 			{ "cast.channel", "Channel" },
@@ -425,6 +434,9 @@ do
 		["cast.iconPlace"] = function() return not C().showIcon end,
 		["cast.iconSize"] = function() return not C().showIcon end,
 		["cast.noKick"] = function() return not C().kickCheck end,
+		["cast.kickLineColor"] = function() return not C().kickLine end,
+		["cast.kickIconPlace"] = function() return (C().kickIcon or "off") == "off" end,
+		["cast.kickIconSize"] = function() return (C().kickIcon or "off") == "off" end,
 		["cast.immune"] = function() return C().immuneCheck == false end,
 		-- Arena: your team's numbers.
 		["arena.allyMode"] = function() return not A().allies end,
@@ -1387,6 +1399,7 @@ function DrawCast(p, sample, tabKey)
 			end
 			local done = t / length
 			self:SetValue(done)
+			if self.kind == "interruptible" then ns.Cast.SampleTiming(self, t, length, kicked, self.lensKTHeight) end
 			self.spark:ClearAllPoints()
 			self.spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * done, 0)
 			if self.timer:IsShown() then self.timer:SetText(string.format("%.1f", length - t)) end
@@ -1416,6 +1429,8 @@ function DrawCast(p, sample, tabKey)
 		bar:SetPoint("TOPRIGHT", p.bar, "BOTTOMRIGHT", 0, -3)
 	end
 	bar:SetHeight(height)
+	bar.lensKTHeight, bar.lensKTLast = height, nil
+	if cs.kind ~= "interruptible" then ns.Cast.SampleTiming(bar, 0, 1, true) end
 	local path = c.texture ~= "blizzard" and ns.Style.TexturePath(c.texture) or nil
 	if not path then path = "Interface\\TargetingFrame\\UI-StatusBar" end
 	bar:SetStatusBarTexture(path)

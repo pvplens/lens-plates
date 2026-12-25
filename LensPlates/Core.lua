@@ -153,6 +153,8 @@ ns.defaults = {
 		channel = { r = 0.2, g = 0.75, b = 0.25 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
 		kickCheck = true, noKick = { r = 0.6, g = 0.35, b = 0.9 },
+		kickLine = true, kickLineColor = { r = 1, g = 0.95, b = 0.7 },
+		kickIcon = "always", kickIconPlace = "right", kickIconSize = 0,
 		immuneCheck = true, immune = { r = 0.35, g = 0.75, b = 1 },
 	},
 	target = {

@@ -101,6 +101,8 @@ local function Region(kind)
   function m:AddAuraSlot(name, filter, opts) self.slots = (self.slots or 0) + 1 end
   function m:SetUnit(u) self.unit = u end
   function m:SetEnabled(v) self.enabled = v end
+  function m:SetCooldown(start, dur) self.cooldown = { start, dur } end
+  function m:Clear() self.cooldown = nil end
   -- Anything else a widget is asked to do is accepted and ignored.
   return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end
     if k == "CreateAnimationGroup" or k == "CreateAnimation" then return function() return Region("Animation") end end

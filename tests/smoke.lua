@@ -311,6 +311,69 @@ do
   check(picked and picked.g == ns.db.cast.interruptible.g, "allies' casts never greyed for your kick")
   WORLD.units.nameplate14.friend = nil
   known = { [2139] = true }; ns.Cast.FindKick(); ns.Cast.UpdateKick()
+  -- Kick timing: a line where your kick is back, and your kick's icon beside the bar.
+  do
+    local errs = #(ns.state.errors or {})
+    local c = ns.db.cast
+    c.kickLine, c.kickIcon = true, "always"
+    bar.lensNotInt = nil
+    bar.casting, bar.value, bar.maxValue = true, 1, 2.5
+    local now = GetTime()
+    cdStart, cdDur = now, 1; ns.Cast.UpdateKick()
+    local t = bar.lensKT
+    check(t and t.clip.shown and t.ready.value == now + 1 and math.abs(t.ready.min - (now - 1)) < 0.01
+      and math.abs(t.ready.max - (now + 1.5)) < 0.01, "kick timing: line where your kick is back, on the cast's own time")
+    check(t.line.points[1][1] == "TOPLEFT" and t.line.points[1][3] == "TOPRIGHT" and t.line.points[1][2] == t.ready:GetStatusBarTexture(),
+      "kick timing: line just past the end of the hidden fill")
+    check(t.icon.shown and t.icon.cd.cooldown and t.icon.cd.cooldown[2] == 1, "kick icon: shown with its cooldown")
+    cdDur = 5; ns.Cast.UpdateKick()
+    check(not t.clip.shown and t.icon.shown, "kick timing: back after the cast ends, no line")
+    cdStart, cdDur = 0, 0; ns.Cast.UpdateKick()
+    check(not t.clip.shown and t.icon.shown and not t.icon.cd.cooldown, "kick ready: no line, icon without cooldown")
+    c.kickIcon = "cooldown"; ns.Cast.UpdateKick()
+    check(not t.icon.shown, "kick icon only while on cooldown: hidden when ready")
+    c.kickIcon = "always"
+    -- Channels drain to the left: the line sits left of a fill drawn from the right.
+    bar.casting, bar.channeling = nil, true
+    cdStart, cdDur = now, 1; ns.Cast.UpdateKick()
+    check(t.clip.shown and t.line.points[1][1] == "TOPRIGHT" and t.line.points[1][3] == "TOPLEFT"
+      and math.abs(t.ready.max - (now + 1)) < 0.01, "kick timing: channels")
+    bar.casting, bar.channeling = true, nil
+    -- Hidden cooldown (a match): the end time goes to the bar unread.
+    C_Spell.GetSpellCooldown = function() return { startTime = SECRET, duration = SECRET, isOnGCD = SECRET } end
+    C_Spell.GetSpellCooldownDuration = function() return { GetEndTime = function() return SECRET end } end
+    ns.Cast.UpdateKick()
+    check(t.clip.shown and rawequal(t.ready.value, SECRET), "kick timing: a hidden cooldown is placed by the bar, unread")
+    -- Casts you can't kick: both hidden by the cast's own (hidden) flag.
+    local flagged
+    t.clip.SetAlphaFromBoolean = function(self, f, a, b) flagged = true self.alpha = f and a or b end
+    t.icon.SetAlphaFromBoolean = t.clip.SetAlphaFromBoolean
+    kickable = false; ns.Cast.UpdateTiming(bar)
+    check(flagged and t.clip.alpha == 0 and t.icon.alpha == 0, "kick timing: hidden on casts that can't be kicked")
+    kickable = true; ns.Cast.UpdateTiming(bar)
+    check(t.clip.alpha == 1, "kick timing: shown on casts that can")
+    WORLD.units.nameplate14.friend = true; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: never on allies' casts")
+    WORLD.units.nameplate14.friend = nil
+    c.kickLine, c.kickIcon = false, "off"; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: both off")
+    c.kickLine, c.kickIcon = true, "always"
+    bar.casting = nil; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: gone when the cast ends")
+    -- The sample: your kick back 70% of the way through.
+    local sample = CreateFrame("StatusBar")
+    ns.Cast.SampleTiming(sample, 0.5, 2.5, false, 12)
+    local st = sample.lensKT
+    check(st and st.clip.shown and st.ready.value == 1.75 and st.icon.shown and st.icon.h == 12, "kick timing sample: line at 70%, icon at bar height")
+    ns.Cast.SampleTiming(sample, 2, 2.5, false, 12)
+    check(not st.clip.shown and st.icon.shown, "kick timing sample: line gone once the kick is back")
+    ns.Cast.SampleTiming(sample, 2, 2.5, true, 12)
+    check(not st.icon.shown, "kick timing sample: nothing on the kicked cast")
+    C_Spell.GetSpellCooldown = function() return { startTime = cdStart, duration = cdDur, isOnGCD = false } end
+    C_Spell.GetSpellCooldownDuration = nil
+    cdStart, cdDur = 0, 0; ns.Cast.UpdateKick()
+    check(#(ns.state.errors or {}) == errs, "kick timing: no errors")
+  end
   UnitCastingInfo = realCI
   bar.barType = nil
   -- Edge marker: Blizzard's pip as tall as the bar, kept after Blizzard sizes it; glow follows it.
