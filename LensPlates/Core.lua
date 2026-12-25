@@ -147,7 +147,7 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, width = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, highlightImportant = true, highlightOnMe = true, spark = "pip",
-		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", whoKicked = "under", font = "names", outline = "OUTLINE",
+		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", whoKicked = "icon", font = "names", outline = "OUTLINE",
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 		channel = { r = 0.2, g = 0.75, b = 0.25 },

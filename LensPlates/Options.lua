@@ -23,7 +23,7 @@ local OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE
 local NAME_COLORS = { { "blizzard", "Blizzard's (reaction)" }, { "class", "Class where known" }, { "white", "White" } }
 local HEALTH_TEXT = { { "blizzard", "Blizzard's setting" }, { "none", "None" }, { "percent", "Percent" }, { "value", "Value" }, { "both", "Percent and value" } }
 local HEALTH_POS = { { "inside", "On the bar (Blizzard's)" }, { "left", "Left of the bar" }, { "right", "Right of the bar" } }
-local WHO_KICKED = { { "under", "Name under the bar" }, { "end", "Name at the bar's right end" }, { "bar", "Interrupted by Name" }, { "off", "Off (just Interrupted)" } }
+local WHO_KICKED = { { "icon", "Kick icon and name" }, { "under", "Name under the bar" }, { "end", "Name at the bar's right end" }, { "bar", "Interrupted by Name" }, { "off", "Off (just Interrupted)" } }
 local CAST_SPARK = { { "pip", "Full-height pip" }, { "glow", "Glow" }, { "blizzard", "Blizzard's small pip" } }
 local CAST_ALIGN = { { "LEFT", "Left" }, { "CENTER", "Centred" } }
 local SIDES = { { "right", "From the right end" }, { "left", "From the left end" } }
@@ -236,7 +236,7 @@ Options.TABS = {
 			{ "cast.textAlign", "Spell name position", nil, choices = CAST_ALIGN },
 			{ "cast.showTarget", "Spell target", "Who the spell is being cast at, in their class colour." },
 			{ "cast.targetPlace", "Spell target position", "Under the bar the whole name fits; on the bar it shares the space with the spell name and is cut short.", choices = TARGET_PLACE },
-			{ "cast.whoKicked", "Who interrupted", "On a kicked cast: the name of the player who stopped it, in their class colour. Names are never cut short.", choices = WHO_KICKED },
+			{ "cast.whoKicked", "Who interrupted", "On a kicked cast: the name of the player who stopped it, in their class colour. The icon is their class's usual kick: the game doesn't say which spell it was.", choices = WHO_KICKED },
 			{ "cast.font", "Font", "Spell name, target and time left. SharedMedia fonts are listed too.", choices = CastFonts },
 			{ "cast.outline", "Outline", nil, choices = OUTLINES },
 			{ "cast.textSize", "Text size (0 = Blizzard's)", nil, min = 0, max = 20, step = 1 },

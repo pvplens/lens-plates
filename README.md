@@ -16,7 +16,7 @@ Version 1 scope: plate customisation, class/spec/role icons (allies and enemies)
 | Flag and orb carriers | Battlegrounds expose carriers as arena1..5 units (BG Lens method); matched to plates by name. Own team's carriers are read from their plate. |
 | Totems | Enemy minion that isn't a pet. Casting = Capacitor, channelling = Psyfiend. Buffs (Grounding, Healing Stream) drawn by Blizzard's aura container. In PvP, enemy totems are shown and other minions hidden; settings come back when you leave. |
 | CC and defensives | Left to the MiniAuras addon. Lens Plates can line its icons up with our health bars, opens its settings, and in test mode sketches its icons on a friendly target. |
-| Who interrupted a cast | The interrupt event carries the kicker's GUID. In PvP it is secret, so it is passed unread from GUID to name and class to text and colour (`Cast.ShowKick`). |
+| Who interrupted a cast | The interrupt event carries the kicker's GUID. In PvP it is secret, so it is passed unread from GUID to name and class to text, colour and icon (`Cast.ShowKick`). The icon is the class's usual kick, a cell of `Media/KickIcons.tga` (`tools/kick_icon_art.py`). |
 | Style | Health bar texture (LibSharedMedia supported), name size and outline, class-coloured ally names. |
 
 One icon slot per plate, priority carrier > healer > class/spec/role. Every feature has an on/off switch and a "Show in" setting (default: arena, battlegrounds and Blitz).

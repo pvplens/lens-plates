@@ -456,7 +456,8 @@ end
 
 local function ShowTexts(bar, s)
 	-- A kick's "Interrupted" shows even with spell names off.
-	ShowPiece(bar.Text, s.showName or bar.lensKickMode)
+	-- With the kick's icon, the name takes the words' place.
+	ShowPiece(bar.Text, bar.lensKickMode ~= "icon" and (s.showName or bar.lensKickMode))
 	-- Not on a kicked cast: next to "Interrupted", the spell's target would read as the kicker.
 	ShowPiece(bar.CastTargetNameText, s.showTarget and not bar.lensKicked)
 end
@@ -709,14 +710,33 @@ end
 
 -------------------------------------------------------------------------------
 -- A kicked cast: "Interrupted" and who did it. Blizzard's own text is "Interrupted by Name"
--- with the name in class colour; ours can put the name under the bar or at its right end.
+-- with the name in class colour; ours can show the kick's icon and the name instead, or put the
+-- name under the bar or at its right end.
 -- In PvP the kicker is a secret value: it is only ever handed from one game function to the
 -- next (GUID to name and class, class to colour), never read or compared.
+
+-- The kick's icon, over the spell's. The game says who interrupted but not with what, so it is
+-- the usual kick of their class: a cell of our own sheet, picked by the (secret) class ID. A cell
+-- with no picture leaves the spell's icon in view.
+local KICK_SHEET, KICK_ROWS, KICK_COLUMNS = "Interface\\AddOns\\LensPlates\\Media\\KickIcons", 4, 4
+local function KickIcon(bar, classID)
+	local icon = bar.lensKickIcon
+	if icon then icon:Hide() end
+	if type(classID) == "nil" or not bar.Icon or not ns.db.cast.showIcon then return end
+	if not icon then
+		icon = bar:CreateTexture(nil, "OVERLAY", nil, 3)
+		icon:SetAllPoints(bar.Icon)
+		icon:SetTexture(KICK_SHEET)
+		bar.lensKickIcon = icon
+	end
+	if pcall(icon.SetSpriteSheetCell, icon, classID, KICK_ROWS, KICK_COLUMNS) then icon:Show() end
+end
 
 local function KickerText(bar)
 	local name = bar.lensKicker
 	if not name then
-		name = bar:CreateFontString(nil, "OVERLAY", "SystemFont_NamePlateCastBar", 2)
+		name = bar:CreateFontString(nil, "OVERLAY", "SystemFont_NamePlateCastBar")
+		if name.SetDrawLayer then name:SetDrawLayer("OVERLAY", 4) end
 		if name.SetWordWrap then name:SetWordWrap(false) end
 		bar.lensKicker = name
 	end
@@ -725,7 +745,9 @@ local function KickerText(bar)
 	if size <= 0 and target then size = readable(select(2, target:GetFont()), "number") or 0 end
 	SetTextSize(name, size > 0 and size or 10)
 	name:ClearAllPoints()
-	if bar.lensKickMode == "end" then
+	if bar.lensKickMode == "icon" then
+		name:SetPoint("CENTER", bar, "CENTER", 0, 0) -- one point: never cut short
+	elseif bar.lensKickMode == "end" then
 		name:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
 	elseif ns.db.cast.targetPlace == "left" then
 		name:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
@@ -736,8 +758,8 @@ local function KickerText(bar)
 end
 
 -- name and color may be secret. color: a table with r, g, b, or nil for white.
-function Cast.ShowKick(bar, name, color)
-	local mode = ns.db.cast.whoKicked or "under"
+function Cast.ShowKick(bar, name, color, classID)
+	local mode = ns.db.cast.whoKicked or "icon"
 	bar.lensKicked = true
 	bar.lensKickMode = mode
 	if bar.Text then
@@ -745,7 +767,8 @@ function Cast.ShowKick(bar, name, color)
 		if mode ~= "bar" then bar.Text:SetText(INTERRUPTED or "Interrupted") end
 		PlaceText(bar.Text)
 	end
-	if mode == "under" or mode == "end" then
+	if mode == "icon" then KickIcon(bar, classID) end
+	if mode == "icon" or mode == "under" or mode == "end" then
 		local text = KickerText(bar)
 		text:SetText(name)
 		if color then text:SetTextColor(color.r, color.g, color.b) else text:SetTextColor(1, 1, 1) end
@@ -760,12 +783,13 @@ local function ShowKicker(bar, guid)
 	if type(guid) == "nil" then return ShowTexts(bar, ns.db.cast) end
 	local name = UnitNameFromGUID and call(UnitNameFromGUID, guid)
 	if type(name) == "nil" then return ShowTexts(bar, ns.db.cast) end
-	local color
+	local color, classID
 	pcall(function()
-		local _, class = UnitClassFromGUID(guid)
+		local _, class, id = UnitClassFromGUID(guid)
+		classID = id
 		if type(class) ~= "nil" then color = C_ClassColor.GetClassColor(class) end
 	end)
-	Cast.ShowKick(bar, name, color)
+	Cast.ShowKick(bar, name, color, classID)
 end
 
 function EndKick(bar)
@@ -774,6 +798,7 @@ function EndKick(bar)
 	bar.lensKicked, bar.lensKickMode, bar.lensKickNew = nil, nil, nil
 	pcall(function()
 		if bar.lensKicker then bar.lensKicker:Hide() end
+		if bar.lensKickIcon then bar.lensKickIcon:Hide() end
 		if mode and bar.Text then PlaceText(bar.Text) end
 		ShowTexts(bar, ns.db.cast)
 	end)
@@ -906,14 +931,14 @@ function Cast.SampleKick(bar, kicked, spell)
 	if kicked == (bar.lensKicked or false) then return false end
 	if kicked then
 		local name = readable(call(UnitName, "player"), "string") or ""
-		local _, class = call(UnitClass, "player")
+		local _, class, classID = call(UnitClass, "player")
 		class = readable(class, "string")
 		local color = class and RAID_CLASS_COLORS[class]
 		if ns.db.cast.whoKicked == "bar" then
 			bar.Text:SetText((SPELL_INTERRUPTED_BY or "Interrupted by %s"):format(
 				color and color.WrapTextInColorCode and color:WrapTextInColorCode(name) or name))
 		end
-		Cast.ShowKick(bar, name, color)
+		Cast.ShowKick(bar, name, color, classID)
 	else
 		bar.Text:SetText(spell)
 		EndKick(bar)

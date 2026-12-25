@@ -560,16 +560,16 @@ do
   -- Its second cast gets kicked by you, in each of the looks.
   local tick, errs = preview.scripts.OnUpdate, #(ns.state.errors or {})
   preview.GetWidth = preview.GetWidth or function() return 100 end
-  for _, mode in ipairs({ "under", "end", "bar", "off" }) do
+  for _, mode in ipairs({ "icon", "under", "end", "bar", "off" }) do
     castSettings.whoKicked, preview.t = mode, 0
     tick(preview, 2.5 * 1.7 + 0.1)
     local k = preview.lensKicker
-    check(preview.lensKicked and not preview.timer.shown and ((mode == "under" or mode == "end") == (k ~= nil and k.shown)),
+    check(preview.lensKicked and not preview.timer.shown and ((mode ~= "bar" and mode ~= "off") == (k ~= nil and k.shown)),
       "cast preview: kicked look, " .. mode)
     tick(preview, 1.5)
     check(not preview.lensKicked and preview.text.text == "Shadow Bolt" and not (k and k.shown), "cast preview: running again after " .. mode)
   end
-  castSettings.whoKicked = "under"
+  castSettings.whoKicked = "icon"
   check(#(ns.state.errors or {}) == errs, "cast preview: no errors")
   check(PLATES.nameplate15.UnitFrame.lensAbsorb == nil or (PLATES.nameplate15.UnitFrame.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
@@ -1423,7 +1423,7 @@ end
 -- Who interrupted: the real event path, with a hidden kicker (PvP) and a readable one.
 do
   local keep = {}
-  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy" }) do keep[k] = ns.db.cast[k] end
+  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy", "showIcon" }) do keep[k] = ns.db.cast[k] end
   local c = ns.db.cast
   c.showName, c.showTarget, c.textAlign, c.targetPlace, c.enemy = true, true, "LEFT", "right", true
   INTERRUPTED = "Interrupted"
@@ -1462,6 +1462,23 @@ do
   check(bar.CastTargetNameText.alpha == 0, "who interrupted: the spell's target is hidden on a kicked cast")
   cast()
   check(not k.shown and bar.Text.text == "Penance" and bar.CastTargetNameText.alpha == 1 and not bar.lensKickMode, "who interrupted: the next cast starts clean")
+  -- The kick's icon over the spell's, and the name in the middle of the bar.
+  c.whoKicked, c.showIcon = "icon", true
+  bar.CreateTexture = function()
+    local t = CreateFrame("Frame")
+    t.SetSpriteSheetCell = function(self, cell, rows, cols) self.cell, self.grid = cell, rows * cols end
+    return t
+  end
+  stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  local ki = bar.lensKickIcon
+  check(ki and ki.shown and rawequal(ki.cell, SECRET) and ki.grid == 16, "kick icon: picked by a hidden class, unread")
+  check(k.shown and rawequal(k.text, SECRET) and #k.points == 1 and k.points[1][1] == "CENTER" and bar.Text.alpha == 0, "kick icon: name centred, no other words")
+  cast()
+  check(not ki.shown and not k.shown and bar.Text.alpha == 1, "kick icon: gone on the next cast")
+  ki.SetSpriteSheetCell = function() error("secret value refused") end
+  stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  check(not ki.shown and k.shown, "kick icon: refused by the game, the name still shows")
+  cast()
   c.whoKicked = "end"
   stop("UNIT_SPELLCAST_CHANNEL_STOP", "Player-1")
   check(k.shown and k.text == "Lozt" and k.textColor[2] == 0.96 and k.points[1][1] == "RIGHT", "who interrupted: name at the right end, class coloured, no realm")
