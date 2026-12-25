@@ -167,7 +167,7 @@ Options.TABS = {
 			{ link = "pvplens.com", url = SITE_URL, text = "Replays and reports of your battlegrounds and arenas." },
 			{ link = "Lens Discord", url = DISCORD_URL, text = "News, help, bug reports and ideas." },
 			{ header = "Commands" },
-			{ note = "/lensplates opens these settings. /lensplates edit opens them in a small window you can drag aside. /lensplates test shows samples on the plates around you. /lensplates reset puts the profile back to its defaults." },
+			{ note = "/lensplates opens these settings.\n/lensplates edit opens them in a small window you can drag aside.\n/lensplates test shows samples on the plates around you.\n/lensplates reset puts the profile back to its defaults." },
 		},
 	},
 	{
@@ -743,7 +743,7 @@ local C = { -- Lens colours, as BG Lens.
 	bg = { 0.06, 0.06, 0.07, 0.96 }, panel = { 0.1, 0.1, 0.12, 1 }, line = { 0.22, 0.22, 0.26, 1 },
 	accent = { 0.33, 0.73, 1 }, text = { 0.93, 0.95, 0.98 }, dim = { 0.6, 0.62, 0.66 },
 }
-local WIDTH, HEIGHT, TABS_W, PREVIEW_H, ROW_H = 780, 600, 150, 130, 34
+local WIDTH, HEIGHT, TABS_W, PREVIEW_H, ROW_H = 780, 600, 150, 160, 34
 
 Options.controls = {}
 Options.statuses = {} -- lines that describe the current state; refreshed on every change
@@ -1508,6 +1508,7 @@ local function DrawIcon(p, sample, tabKey)
 	local s, icon = ns.IconDB(), p.icon
 	icon:Hide()
 	p.roleIcon:Hide()
+	p.iconTop = nil -- how far the icon reaches above the bar (or name), for FitPreview
 	if not p.iconBorder then
 		p.iconBorder = p:CreateTexture(nil, "BACKGROUND", nil, 1)
 		p.iconBorderMask = p:CreateMaskTexture()
@@ -1574,6 +1575,7 @@ local function DrawIcon(p, sample, tabKey)
 	icon:ClearAllPoints()
 	local anchor = p.bar:IsShown() and p.bar or p.name
 	icon:SetPoint("BOTTOM", anchor, "TOP", x, y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0))
+	p.iconTop = y + edge + (p.bar:IsShown() and p.name:IsShown() and 16 or 0) + size
 	icon:Show()
 	-- The same soft green ring the plates draw behind healer crosses (Plates.lua).
 	if not p.healGlow then p.healGlow = ns.Icons.MakeGlow(p) end
@@ -1822,7 +1824,8 @@ local function DrawPlate(p, sample, tabKey)
 	if asTarget and (db.target.height or 0) > 0 then height = db.target.height end
 	p.bar:ClearAllPoints()
 	p.bar:SetPoint("CENTER", p, "CENTER", 0, -14)
-	p.bar:SetSize(math.min(width, p.maxBar or 260), height)
+	p.barW, p.barH = math.min(width, p.maxBar or 260), height
+	p.bar:SetSize(p.barW, p.barH)
 	p.bar:SetStatusBarTexture(ns.Style.TexturePath(ns.Style.BarTextureKey()) or "Interface\\TargetingFrame\\UI-StatusBar")
 	local r, g, b = 0.8, 0.12, 0.1
 	if sample.friendly then r, g, b = 0.1, 0.75, 0.2 end
@@ -1864,6 +1867,7 @@ local function DrawPlate(p, sample, tabKey)
 	local font = ns.Style.FontPath(ns.Style.FontKey()) or (plateFont and ns.Readable(plateFont:GetFont(), "string")) or STANDARD_TEXT_FONT
 	local size = asName and f.nameSize or ((s.nameSize or 0) > 0 and s.nameSize or 14)
 	p.name:SetFont(font, size, s.outline ~= "NONE" and s.outline or "")
+	p.nameSize = size
 	ns.Style.SetShadow(p.name, s.shadow)
 	p.name:SetText(isTotem and "Totem" or sample.name)
 	local color = sample.friendly and s.friendlyClassNames and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
@@ -1932,6 +1936,71 @@ local function DrawTargetedBy(preview)
 	ns.TargetedBy.DrawSamples(preview.row)
 end
 
+-- A sample plate is placed so that all of it fits in the preview box, clear of its caption: a
+-- tall cast bar with the target's name under it needs more room below the health bar, a big icon
+-- more above. Only when it is still too tall is the whole sample drawn smaller.
+local CAPTION_H, EDGE = 18, 4 -- room for the caption, and at the top and sides
+local function FitPreview(p, draw, side)
+	local db = ns.db
+	local c, t = db.cast, db.target
+	local casting, bar = p.cast and p.cast:IsShown(), p.bar:IsShown()
+	local above, below, left, right
+	if bar then
+		local half = (p.barH or 10) / 2
+		above, below, left, right = half, half, (p.barW or 150) / 2, (p.barW or 150) / 2
+		if p.name:IsShown() and db.style.nameAbove then above = half + (db.style.nameY or 0) + (p.nameSize or 14) + 2 end
+		if p.number:IsShown() then above = math.max(above, half + db.arena.y + 2 + db.arena.size) end
+		if draw == "target" then
+			local arrows = side == "RIGHT" and t.enabled and t.arrows or side == "LEFT" and db.focus.enabled and db.focus.arrows
+			if arrows and t.arrowPlace == "sides" then
+				local reach = t.borderSize + 2 + t.arrowSize
+				left, right = left + reach, right + reach
+			elseif arrows then
+				above, below = math.max(above, t.arrowSize / 2), math.max(below, t.arrowSize / 2)
+			end
+		end
+	else
+		above, below, left, right = (p.nameSize or 14) / 2, (p.nameSize or 14) / 2, 60, 60
+	end
+	if p.iconTop then above = math.max(above, (bar and (p.barH or 10) or (p.nameSize or 14)) / 2 + p.iconTop) end
+	if casting then
+		local height = (c.height or 0) > 0 and c.height or 10
+		local text = (c.textSize or 0) > 0 and c.textSize or 9
+		local under = c.showTarget and c.targetPlace ~= "bar" or c.whoKicked == "icon" or c.whoKicked == "under"
+		below = below + 3 + height + (under and text + 5 or 0)
+		local reach = (c.width or 0) > 0 and c.width / 2 or (p.barW or 150) / 2
+		local l, r = reach, reach
+		local icon = (c.iconSize or 0) > 0 and c.iconSize or height
+		if c.showIcon and c.iconPlace == "left" then l = l + 2 + icon elseif c.showIcon and c.iconPlace == "right" then r = r + 2 + icon end
+		if (c.kickIcon or "off") ~= "off" and side ~= "LEFT" then
+			local kick = (c.kickIconSize or 0) > 0 and c.kickIconSize or height
+			if c.kickIconPlace == "left" then l = l + 3 + kick else r = r + 3 + kick end
+		end
+		left, right = math.max(left, l), math.max(right, r)
+	end
+	if p.dr and p.dr:IsShown() then
+		if db.dr.place == "above" then above = above + math.max(0, 4 + db.dr.y + db.dr.size)
+		else below = below + math.max(0, 2 - db.dr.y + db.dr.size) end
+	end
+	-- The plate frame is 16 shorter than the box (10 off the top, 6 off the bottom).
+	local need = above + below
+	local scale = math.min(1, PREVIEW_H / (need + CAPTION_H + EDGE + 16))
+	local room = PREVIEW_H / scale - 16
+	local y = -room / 2 + CAPTION_H + (room - CAPTION_H - EDGE - need) / 2 + below
+	-- Sideways: away from the edge of the box this sample stands at (20 away, 200 wide).
+	local x = 0
+	if side == "RIGHT" then x = math.min(0, 120 - EDGE - right) elseif side == "LEFT" then x = math.max(0, left - (120 - EDGE)) end
+	p:SetScale(scale)
+	-- The bar moves even when hidden: an arena number that replaces the name sits on it.
+	for _, part in ipairs({ p.bar, not bar and p.name or nil }) do
+		part:ClearAllPoints()
+		part:SetPoint("CENTER", p, "CENTER", x, y)
+	end
+	p.caption:ClearAllPoints()
+	p.caption:SetPoint("BOTTOM", p, "BOTTOM", x, 2)
+	p.fit = { top = y + above, bottom = y - below, room = room, scale = scale, left = x - left, right = x + right }
+end
+
 -- What the sample plates show on pages that hold more than one feature.
 local PREVIEW_DRAWS = { show = "range", control = "dr", who = "targets", matches = "arena", kick = "cast" }
 
@@ -1960,7 +2029,10 @@ function Options.UpdatePreview()
 			preview.carrier.caption:SetText(L["Battleground enemy"])
 			preview.enemy.caption:SetText(L["Arena enemy"])
 			preview.ally.caption:SetText(L["Arena teammate"])
+			FitPreview(preview.carrier, "bgs")
 		end
+		if not withRow then FitPreview(preview.ally, draw, "LEFT") end
+		FitPreview(preview.enemy, draw, "RIGHT")
 	end)
 	if not ok then ns.LogError("preview", err) end
 end

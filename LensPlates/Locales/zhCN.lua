@@ -116,7 +116,7 @@ L["Replays and reports of your battlegrounds and arenas."] = "你的战场和竞
 L["Lens Discord"] = "Lens Discord"
 L["News, help, bug reports and ideas."] = "新闻、帮助、错误报告和建议。"
 L["Commands"] = "命令"
-L["/lensplates opens these settings. /lensplates edit opens them in a small window you can drag aside. /lensplates test shows samples on the plates around you. /lensplates reset puts the profile back to its defaults."] = "/lensplates 打开这些设置。/lensplates edit 在可拖到一旁的小窗口中打开。/lensplates test 在你周围的姓名板上显示示例。/lensplates reset 将配置恢复为默认设置。"
+L["/lensplates opens these settings.\n/lensplates edit opens them in a small window you can drag aside.\n/lensplates test shows samples on the plates around you.\n/lensplates reset puts the profile back to its defaults."] = "/lensplates 打开这些设置。\n/lensplates edit 在可拖到一旁的小窗口中打开。\n/lensplates test 在你周围的姓名板上显示示例。\n/lensplates reset 将配置恢复为默认设置。"
 
 -- Options.lua: show
 L["Which plates show"] = "显示哪些姓名板"

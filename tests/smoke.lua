@@ -2158,6 +2158,32 @@ do
   s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars = unpack(was, 1, 11)
 end
 
+-- The settings preview: everything a sample draws stays inside the box and off its caption.
+do
+  local errs = #(ns.state.errors or {})
+  local c, st, i, h = ns.db.cast, ns.db.style, ns.db.icons, ns.db.healer
+  local was = { c.enabled, c.enemy, c.friendly, c.height, c.textSize, c.showTarget, c.targetPlace, c.kickIcon, c.kickIconPlace, st.plateWidth, i.size, h.size }
+  c.enabled, c.enemy, c.friendly, c.showTarget, c.targetPlace, c.kickIcon, c.kickIconPlace, st.plateWidth = true, true, true, true, "right", "always", "right", 185
+  local bad, moved
+  for _, look in ipairs({ { 0, 0, 26, 0 }, { 30, 16, 26, 0 }, { 30, 20, 64, 64 } }) do
+    c.height, c.textSize, i.size, h.size = unpack(look)
+    for _, tab in ipairs(ns.Options.TABS) do if not tab.noPreview then
+      local page = ns.Options.Page(tab.key) page:Show() page.scripts.OnShow(page)
+      for _, p in ipairs({ page.preview.enemy, tab.key ~= "who" and page.preview.ally or nil, page.preview.carrier }) do
+        local f = p.fit
+        if not f or f.top > f.room / 2 - 3.9 or f.bottom < -f.room / 2 + 17.9 then bad = tab.key .. " " .. look[1] end
+      end
+      if page.preview.enemy.fit.right > 116.1 then bad = tab.key .. " right edge" end
+      if tab.key == "names" and look[1] == 30 and look[3] == 26 then moved = page.preview.enemy.fit.scale end
+      page:Hide() page.scripts.OnHide(page)
+    end end
+  end
+  check(not bad, "preview: samples fit in the box on every page (" .. tostring(bad) .. ")")
+  check(moved == 1, "preview: Oliver's cast bar fits at full size (" .. tostring(moved) .. ")")
+  check(#(ns.state.errors or {}) == errs, "preview: no errors " .. tostring((ns.state.errors or {})[1]))
+  c.enabled, c.enemy, c.friendly, c.height, c.textSize, c.showTarget, c.targetPlace, c.kickIcon, c.kickIconPlace, st.plateWidth, i.size, h.size = unpack(was, 1, 12)
+end
+
 -- 0.5.8: messages move down in saved profiles, unless the player placed them. Last, as it loads another save.
 LensPlatesDB = { profiles = { Default = { messages = { enabled = true, top = 150, x = 0, size = 18 } },
   Mine = { messages = { top = 150, x = 40 } }, Low = { messages = { top = 400, x = 0 } } } }

@@ -119,7 +119,7 @@ L["Replays and reports of your battlegrounds and arenas."] = "Replays and report
 L["Lens Discord"] = "Lens Discord"
 L["News, help, bug reports and ideas."] = "News, help, bug reports and ideas."
 L["Commands"] = "Commands"
-L["/lensplates opens these settings. /lensplates edit opens them in a small window you can drag aside. /lensplates test shows samples on the plates around you. /lensplates reset puts the profile back to its defaults."] = "/lensplates opens these settings. /lensplates edit opens them in a small window you can drag aside. /lensplates test shows samples on the plates around you. /lensplates reset puts the profile back to its defaults."
+L["/lensplates opens these settings.\n/lensplates edit opens them in a small window you can drag aside.\n/lensplates test shows samples on the plates around you.\n/lensplates reset puts the profile back to its defaults."] = "/lensplates opens these settings.\n/lensplates edit opens them in a small window you can drag aside.\n/lensplates test shows samples on the plates around you.\n/lensplates reset puts the profile back to its defaults."
 
 -- Options.lua: show
 L["Which plates show"] = "Which plates show"
