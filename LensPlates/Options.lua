@@ -34,35 +34,9 @@ end
 local function IconsGet() return ns.db.icons, ns.db.healer end
 local function IdentityOff() local s = IconsGet() return not (s.enabled and (s.friendly or s.enemy)) end
 local function MessagesOff() return not ns.db.messages.enabled end
-local function AurasOff() return not ns.db.auras.enabled end
 -- Rows with when = function are left off the page while it returns false.
 local function HasMiniAuras() return ns.Auras.HasMiniAuras() end
--- The group's own settings do nothing once no kind is left in it.
-local function AuraGroupOff()
-	local s = ns.db.auras
-	if AurasOff() then return true end
-	for _, kind in ipairs(ns.Auras.KINDS) do
-		if s[kind.key] and not s[kind.key .. "Own"] then return false end
-	end
-	return true
-end
-local function PurgeOff() return AurasOff() or not ns.db.auras.purge end
--- A kind's section on the auras page: its switch, and its own spot when it isn't in the group.
-local function AuraKind(rows, k, name, tip, ...)
-	local function off() return AurasOff() or not ns.db.auras[k] end
-	local function grouped() return off() or not ns.db.auras[k .. "Own"] end
-	local path = "auras." .. k
-	local function add(row) rows[#rows + 1] = row end
-	add({ header = name })
-	add({ path, "Show", tip, disabled = AurasOff })
-	for _, row in ipairs({ ... }) do add(row) end
-	add({ path .. "Color", "Border colour", nil, disabled = function() return off() or ns.db.auras.border == 0 end })
-	add({ path .. "Own", "Place on its own", "Off: these icons sit in the group. On: they leave it and use the position and size below.", disabled = off })
-	add({ path .. "Place", "Position", nil, choices = ns.Auras.PLACES, disabled = grouped })
-	add({ path .. "X", "Horizontal offset", nil, min = -150, max = 150, step = 1, disabled = grouped })
-	add({ path .. "Y", "Vertical offset", nil, min = -150, max = 150, step = 1, disabled = grouped })
-	add({ path .. "Size", "Icon size", nil, min = 12, max = 64, step = 1, disabled = grouped })
-end
+local function NoMiniAuras() return not HasMiniAuras() end
 local function HealerOff() local _, h = IconsGet() return not (h.enabled and (h.friendly or h.enemy)) end
 local function RoleKindOff()
 	local s = IconsGet()
@@ -393,44 +367,16 @@ Options.TABS = {
 	},
 	{
 		key = "auras", name = "CC and defensives",
-		owns = { "auras" },
+		owns = {},
 		rows = {
-			{ header = "MiniAuras", when = HasMiniAuras },
-			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Leave the icons below off to use only MiniAuras, or turn them on to add what it doesn't show. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies.", when = HasMiniAuras },
+			{ header = "MiniAuras" },
+			{ note = "Lens Plates works with the MiniAuras addon for crowd control, defensives and big cooldowns on nameplates. Install MiniAuras to see its icons on these plates, and to set it up from this page.", when = NoMiniAuras },
+			{ note = "MiniAuras can show CC, defensives and big cooldowns on these plates. Test mode draws MiniAuras' icons on a friendly target; its own Test draws them on real enemies.", when = HasMiniAuras },
 			{ button = "Line up with health bars", tooltip = "Turns on Anchor to Health Bar in MiniAuras, so its icons follow the size of your Lens Plates bars.", click = function() ns.Auras.LineUpMiniAuras() end, when = HasMiniAuras },
 			{ button = "Open MiniAuras", tooltip = "MiniAuras has its own settings for which icons show, and their size and place.", click = function() ns.Auras.OpenMiniAuras() end, when = HasMiniAuras },
-			{ "auras.skipMiniAuras", "Leave out what MiniAuras shows", "With MiniAuras on, a kind of icon that its nameplate bars already show isn't drawn twice. Test mode fades those kinds.", disabled = AurasOff, when = HasMiniAuras },
-			{ header = "Crowd control and defensives" },
-			{ "auras.enabled", "Show CC and defensives", "Icons on player plates, with the time left, in one group or each kind in its own place. Blizzard finds the auras (addons can't read them in PvP), so the kinds are Blizzard's own. Test mode shows one sample of each kind so you can place them." },
-			{ "auras.where", "Show in", nil, choices = ns.WHERE, disabled = AurasOff },
-			{ "auras.enemy", "On enemies", nil, disabled = AurasOff },
-			{ "auras.friendly", "On allies", nil, disabled = AurasOff },
-			{ "auras.timer", "Time left", "Seconds left in the middle of each icon.", disabled = AurasOff },
-			{ "auras.max", "Most icons of each kind", nil, min = 1, max = 8, step = 1, disabled = AurasOff },
-			{ "auras.gap", "Space between icons", nil, min = 0, max = 12, step = 1, disabled = AurasOff },
-			{ "auras.border", "Border width", nil, min = 0, max = 5, step = 1, disabled = AurasOff },
-			{ header = "The group" },
-			{ note = "Every kind sits in this group unless you place it on its own below." },
-			{ "auras.place", "Position", nil, choices = ns.Auras.PLACES, disabled = AuraGroupOff },
-			{ "auras.x", "Horizontal offset", nil, min = -150, max = 150, step = 1, disabled = AuraGroupOff },
-			{ "auras.y", "Vertical offset", nil, min = -150, max = 150, step = 1, disabled = AuraGroupOff },
-			{ "auras.size", "Icon size", nil, min = 12, max = 64, step = 1, disabled = AuraGroupOff },
 		},
 	},
 }
-
-do
-	local rows
-	for _, tab in ipairs(Options.TABS) do if tab.key == "auras" then rows = tab.rows end end
-	AuraKind(rows, "cc", "Crowd control", "Stuns, fears, polymorphs, roots and other loss of control, from anyone. The game has a loss of control icon of its own in its Nameplates options; switch that off if you see two.")
-	AuraKind(rows, "big", "Big defensives", "Their own big cooldowns, such as Ice Block or Divine Shield.")
-	AuraKind(rows, "external", "External defensives", "Defensives cast on them by a teammate, such as Pain Suppression or Blessing of Protection.")
-	AuraKind(rows, "important", "Important buffs", "Buffs Blizzard marks as important, mostly big offensive cooldowns such as Avenging Wrath or Combustion. Power Infusion and Innervate are not on Blizzard's list: they show under purgeable buffs.")
-	AuraKind(rows, "purge", "Purgeable buffs", "Short buffs that can be purged, such as Power Infusion or Power Word: Shield. Long buffs (Mark of the Wild, Fortitude) are left out.",
-		{ "auras.purgeWhich", "Which buffs", "Important ones are those Blizzard marks as important, such as Blessing of Freedom. Power Infusion is not one of them. The game doesn't let addons pick buffs on enemies by name or spell ID.", choices = ns.Auras.PURGE_WHICH, disabled = PurgeOff },
-		{ "auras.purgeMax", "Longest buff, seconds", "Buffs that last longer than this in total are left out.", min = 5, max = 60, step = 1, disabled = PurgeOff },
-		{ "auras.purgeAll", "Even if nobody can purge them", "On: every purgeable buff on an enemy shows. Off: only buffs that someone in your group can purge. Power Infusion needs this on when your group has no purge.", disabled = function() return PurgeOff() or not ns.db.auras.enemy end })
-end
 
 -- Rows that can't change anything while another setting is off are greyed out (as the Icons
 -- page's rows above are), so no setting looks like it does something when it can't.
@@ -920,6 +866,7 @@ local function BuildPage(tab, parent)
 	reset:SetPoint("TOPLEFT", CONTROL_X, y - 12)
 	reset:SetSize(160, 24)
 	reset:SetText(L["Reset this tab"])
+	reset:SetShown(#tab.owns > 0)
 	reset:SetScript("OnClick", function()
 		Options.Confirm(L["Put every setting on the %s page back to its default, in the profile %s?"]:format(T(tab.name), ns.Profiles.Current()),
 			L["Reset"], function() Options.ResetTab(tab) end)
@@ -1653,7 +1600,6 @@ local function DrawPlate(p, sample, tabKey)
 
 	DrawFrame(p, asTarget, asFocus)
 	DrawIcon(p, sample, tabKey)
-	ns.Auras.DrawPreview(p, sample, tabKey == "auras")
 	DrawCast(p, sample, tabKey)
 	p.caption:SetText((asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
 		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))

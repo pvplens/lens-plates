@@ -1406,107 +1406,20 @@ do
   check(bar.lensKicked == nil, "kicked cast: the next cast starts clean")
 end
 
--- CC and defensives: off by default, kept on the unit frame.
+-- MiniAuras: Lens Plates draws no CC or defensive icons itself, and fits in with it.
 do
-  local au = ns.db.auras
-  check(au.enabled == false, "auras: off by default")
+  check(ns.db.auras == nil and ns.defaults.auras == nil, "MiniAuras: no icon settings of our own")
   local errs = #(ns.state.errors or {})
   WORLD.instance, WORLD.instanceID = "none", nil
   WORLD.units.nameplate33 = { player = true, name = "Auraguy", class = "MAGE" }
   fire("PLAYER_ENTERING_WORLD") fire("NAME_PLATE_UNIT_ADDED", "nameplate33")
   local plate = PLATES.nameplate33
-  au.enabled, au.where = true, "always"
-  ns.testMode = true; ns.RefreshAll()
-  local h = plate.UnitFrame.lensAuras
-  local function Samples(id)
-    local n = 0
-    local spot = h and h.spots[id]
-    if spot and spot.shown ~= false then for _, f in ipairs(spot.samples) do if f:IsShown() then n = n + 1 end end end
-    return n
-  end
-  local shown = Samples("group")
-  check(shown == 5 and plate.lensAuras == nil, "auras: test mode shows one sample a kind, kept on the unit frame")
-  -- Kinds in spots of their own, the rest together, and back again.
-  au.ccOwn, au.purgeOwn, au.purgeSize, au.purgeX, au.purgeY = true, true, 40, -33, 17
-  ns.RefreshAll()
-  local purge = h.spots.purge
-  check(Samples("group") == 3 and Samples("cc") == 1 and Samples("purge") == 1, "auras: split kinds leave the group")
-  check(purge.samples[1].w == 40, "auras: a split kind has its own size")
-  au.ccOwn, au.purgeOwn, au.purgeSize, au.purgeX, au.purgeY = false, false, 24, 0, -28
-  ns.RefreshAll()
-  check(Samples("group") == 5 and Samples("cc") == 0 and Samples("purge") == 0, "auras: together again")
-  local places = {}
-  for _, k in ipairs(ns.Auras.KINDS) do
-    local key = au[k.key .. "Place"] .. au[k.key .. "X"] .. ":" .. au[k.key .. "Y"]
-    check(not places[key] and key ~= au.place .. au.x .. ":" .. au.y, "auras: " .. k.key .. " starts in a free place")
-    places[key] = true
-  end
-  ns.testMode = false; ns.RefreshAll()
-  -- The groups asked of Blizzard's container, on a stand-in for it.
-  local real, realUtil = CreateFrame, AnchorUtil
-  local groups, made, longest = {}, 0, nil
-  AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3 } }
-  CreateFrame = function(kind, name, parent, template)
-    if kind ~= "AuraContainer" then return real(kind, name, parent, template) end
-    made = made + 1
-    groups = {}
-    local f = real("Frame", name, parent)
-    f.AddAuraGroup = function(_, key, filter, opts)
-      groups[key] = filter
-      if key == "purge" then longest = opts.candidateFilters.maxDuration end
-    end
-    return f
-  end
   local info = { isEnemy = true, isPlayer = true }
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(groups.important == "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", "auras: important buffs asked for")
-  check(groups.purge == "HELPFUL|DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE|!IMPORTANT", "auras: purgeable without a purger, important ones left out")
-  au.friendly = true
-  ns.Auras.Apply(plate, "nameplate33", { isFriend = true, isPlayer = true })
-  check(groups.purge:find("RAID_PLAYER_DISPELLABLE", 1, true) and made == 2, "auras: allies keep the group's own dispels")
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(made == 2, "auras: going back to an enemy reuses its container")
-  au.friendly = false
-  -- Settings that change wait a moment before another container is made.
-  local after = C_Timer.After
-  local later
-  C_Timer.After = function(_, fn) later = fn end
-  local function Count() local n = 0 for _ in pairs(h.spots.group.containers) do n = n + 1 end return n end
-  local before = Count()
-  for size = 25, 30 do au.size = size ns.Auras.Apply(plate, "nameplate33", info) end
-  check(Count() == before, "auras: dragging a slider makes no containers")
-  later()
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(Count() == before + 1, "auras: one container once the setting is still")
-  au.size = 24
-  C_Timer.After = function(_, fn) fn() end
-  au.ccOwn = true
-  ns.Auras.Apply(plate, "nameplate33", info)
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(h.spots.cc.container and h.spots.group.container and h.spots.cc.container ~= h.spots.group.container, "auras: a split kind gets its own container")
-  au.ccOwn = false
-  -- MiniAuras: what it already shows here is left out, and only that.
   local addons, inInstance = C_AddOns, IsInInstance
   C_AddOns = { IsAddOnLoaded = function(n) return n == "MiniAuras" end }
   IsInInstance = function() return true, "arena" end
-  local bar1, bar2 = { Enabled = true, ShowCrowdControl = true }, { Enabled = false, ShowDefensives = true, ShowImportant = true }
+  local bar1, bar2 = { Enabled = true, ShowCrowdControl = true }, { Enabled = true, ShowDefensives = true, ShowImportant = true }
   local mini = { Enabled = { Arena = true, World = false }, Enemy = { Bar1 = bar1, Bar2 = bar2 }, Friendly = {} }
-  MiniAurasDB = { Modules = { Nameplates = mini } }
-  local function Asked()
-    ns.Auras.Apply(plate, "nameplate33", info)
-    local c, out = h.spots.group.container, {}
-    for _, k in ipairs(ns.Auras.KINDS) do if h.spots.group.containerKey:find(k.key .. ":", 1, true) then out[#out + 1] = k.key end end
-    return table.concat(out, " ")
-  end
-  check(Asked() == "big external important purge", "MiniAuras: CC left out, its switched off bar ignored")
-  bar2.Enabled = true
-  check(Asked() == "purge", "MiniAuras: defensives and important left out too")
-  mini.Enabled.Arena = false
-  check(Asked() == "cc big external important purge", "MiniAuras: off in arena leaves everything to us")
-  mini.Enabled.Arena, au.skipMiniAuras = true, false
-  check(Asked() == "cc big external important purge", "MiniAuras: switch off shows both")
-  au.skipMiniAuras, MiniAurasDB = true, { Modules = "?" }
-  check(Asked() == "cc big external important purge", "MiniAuras: unknown settings leave ours alone")
   -- Test mode sketches its bars on a friendly target shown as an enemy, and only there.
   local realFriend = UnitIsFriend
   UnitIsFriend = function() return true end
@@ -1529,25 +1442,9 @@ do
   ns.Auras.LineUpMiniAuras()
   check(mini.AnchorToHealthBar == nil, "MiniAuras: a setting we don't know is left alone")
   C_AddOns, IsInInstance, MiniAurasDB = addons, inInstance, nil
-  au.friendly, au.purgeAll, au.important = false, false, false
-  ns.Auras.Apply(plate, "nameplate33", info)
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(not groups.important and groups.purge == "HELPFUL|RAID_PLAYER_DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", "auras: both switched off again")
-  au.purgeAll, au.important, au.purgeWhich, au.purgeMax = true, true, "important", 20
-  ns.Auras.Apply(plate, "nameplate33", info)
-  check(groups.purge == "HELPFUL|DISPELLABLE|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE|IMPORTANT" and groups.important:find("|!DISPELLABLE", 1, true), "auras: only important purgeable buffs, each in one kind")
-  check(longest == 20, "auras: longest purgeable buff")
-  au.purgeWhich, au.purgeMax = "all", 60
-  CreateFrame, AnchorUtil, C_Timer.After = real, realUtil, after
-  -- The unit leaves: Blizzard has taken the frame already.
-  local uf = plate.UnitFrame
-  plate.UnitFrame = nil
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate33")
-  check(not h.shown, "auras: gone from a frame Blizzard took back")
-  plate.UnitFrame = uf
   WORLD.units.nameplate33 = nil
-  au.enabled, au.where = false, "pvp"
-  check(#(ns.state.errors or {}) == errs, "auras: no errors")
+  check(#(ns.state.errors or {}) == errs, "MiniAuras: no errors")
 end
 
 -- Messages: on screen, news only while switched on, long answers in the window.
