@@ -257,11 +257,15 @@ function Style.HasBGLens()
 end
 
 -- The health bar texture and font in use: the profile's own, or BG Lens's when matching it.
+-- BG Lens names its "Blizzard meter" bar and "Blizzard" font "", and draws them too when the
+-- addon that supplied a texture or font is gone, so both of those mean Blizzard's here as well.
 function Style.BarTextureKey()
 	local s = ns.db.style
 	if s.matchBGLens then
 		local texture = Style.BGLensLook()
-		if type(texture) == "string" and texture ~= "" and Style.TexturePath(texture) then return texture end
+		if type(texture) == "string" then
+			return texture ~= "" and Style.TexturePath(texture) and texture or "blizzard"
+		end
 	end
 	return s.texture
 end
@@ -271,12 +275,38 @@ function Style.FontKey()
 	if s.matchBGLens then
 		local _, font = Style.BGLensLook()
 		if type(font) == "string" then
-			local own = BGLENS_FONTS[font]
-			if own then return own end
-			if Style.FontPath(font) then return font end
+			return BGLENS_FONTS[font] or (Style.FontPath(font) and font) or "blizzard"
 		end
 	end
 	return s.font
+end
+
+-- For the settings: is BG Lens here, who leads, and the bar and font this makes the plates use.
+-- leader: "bglens" (we follow it, also when both sides sync), "lensplates" (it follows us) or nil.
+function Style.SyncState()
+	local installed = Style.HasBGLens()
+	local db = rawget(_G, "LensBattlegroundsDB")
+	local profile = installed and type(db) == "table" and type(db.profiles) == "table" and db.profiles[db.active]
+	local theirs = type(profile) == "table" and type(profile.appearance) == "table" and profile.appearance.matchLensPlates
+	local look = ns.API.Look()
+	return {
+		installed = installed,
+		leader = installed and (ns.db.style.matchBGLens and "bglens" or theirs and "lensplates") or nil,
+		textureName = look.textureName, fontName = look.fontName,
+	}
+end
+
+-- BG Lens has no signal for "my look changed", so it is checked once a second (Core.lua): a new
+-- bar, font or profile there restyles the plates already on screen, not only the next ones.
+local syncedLook
+function Style.CheckSync()
+	local look = ns.db.style.matchBGLens and Style.HasBGLens()
+		and tostring(Style.BarTextureKey()) .. "|" .. tostring(Style.FontKey()) or nil
+	if look == syncedLook then return false end
+	syncedLook = look
+	-- Sync just turned off: the settings page has already restyled the plates.
+	if look then ns.RefreshAll() end
+	return look ~= nil
 end
 
 -- Health bar texture. Blizzard sets its bar art (an atlas) again on every layout pass, which
