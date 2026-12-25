@@ -49,6 +49,9 @@ local function ReadScoreboard()
 			local key = ns.NameKey(score.name)
 			if key then
 				local assigned = readable(score.roleAssigned, "number")
+				-- Hidden during a match: kept only to hand to the game for drawing (Plates.lua,
+				-- hidden healers). Never compared or tested.
+				local hiddenRole = issecretvalue and issecretvalue(score.roleAssigned) and true or false
 				local entry = roster[key]
 				if not entry then
 					entry = {}
@@ -61,6 +64,7 @@ local function ReadScoreboard()
 				role = role or SpecRoleByName(class, readable(score.talentSpec, "string"))
 				entry.class = class or entry.class
 				entry.role = role or entry.role
+				if hiddenRole then entry.secretRole, entry.hasSecretRole = score.roleAssigned, true end
 			end
 		end
 	end
@@ -215,6 +219,39 @@ SpecRoleByName = function(class, spec)
 end
 Data.SpecRoleByName = SpecRoleByName
 
+-- Classes with a healing spec: a hidden role on any other class is never a healer.
+local HEALING_CLASS = { PRIEST = true, MONK = true, PALADIN = true, SHAMAN = true, DRUID = true, EVOKER = true }
+
+-- An enemy whose role the game hides. Nothing here learns the role: info.hiddenRole only says
+-- which of the game's own ways can draw a healer cross for them.
+--   "arena"  Blizzard's arena helper draws it from the arena number (since 12.1.5 it is the
+--            only way: GetArenaOpponentSpec is always hidden there);
+--   "score"  the scoreboard's hidden role picks a picture from a sprite sheet (BG Lens's way).
+local function FindHiddenRole(info, entry)
+	if info.role or info.isFriend then return end
+	if info.arenaIndex then
+		if issecretvalue and issecretvalue(call(GetArenaOpponentSpec, info.arenaIndex)) then info.hiddenRole = "arena" end
+	elseif entry and entry.hasSecretRole and (not info.class or HEALING_CLASS[info.class]) then
+		info.hiddenRole, info.secretRole = "score", entry.secretRole
+	end
+end
+
+-- An arena enemy's class colour, when the game hides the class: r, g, b as hidden numbers, for
+-- SetTextColor only. Blizzard gives them only while the player's "class colours" setting for PvP
+-- frames is on (otherwise its answer is plain red); nil then.
+function Data.HiddenClassColor(info)
+	if info.class or not info.arenaIndex or info.sampleArena or info.isFriend then return nil end
+	local get = UnitFrameUtil and UnitFrameUtil.GetArenaOpponentSpecDisplayInfo
+	if not get or ns.GetCVarValue("pvpFramesDisplayClassColor") ~= "1" then return nil end
+	local ok, shown = pcall(get, info.arenaIndex)
+	if ok and type(shown) == "table" then return shown.barColorR, shown.barColorG, shown.barColorB end
+end
+
+-- The class the scoreboard gave for a player (name key), or nil.
+function Data.ClassOf(key)
+	return roster[key] and roster[key].class
+end
+
 -- Fill in what the nameplate unit itself could not tell us.
 function Data.Enrich(unit, info)
 	if not info.isPlayer then return end
@@ -259,6 +296,7 @@ function Data.Enrich(unit, info)
 			info.class = readable(class, "string")
 		end
 	end
+	FindHiddenRole(info, entry)
 end
 
 -- Hovering a player fills the tooltip; learn their spec then.

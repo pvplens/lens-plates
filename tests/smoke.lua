@@ -35,14 +35,14 @@ fire("PLAYER_ENTERING_WORLD")
 for u in pairs(WORLD.units) do fire("NAME_PLATE_UNIT_ADDED", u) end
 TICK()
 local p1, p2, p3, p4 = PLATES.nameplate1, PLATES.nameplate2, PLATES.nameplate3, PLATES.nameplate4
-check(p1.lensHolder.number.shown and p1.lensHolder.number.text == "2", "arena number 2 on matched enemy plate")
+check(p1.UnitFrame.lensHolder.number.shown and p1.UnitFrame.lensHolder.number.text == "2", "arena number 2 on matched enemy plate")
 check(p1.UnitFrame.name.alpha == 0, "name replaced by arena number")
-check(p1.lensHolder.icon.shown and p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena icon falls back to Blizzard-drawn spec when class is hidden")
+check(p1.UnitFrame.lensHolder.icon.shown and p1.UnitFrame.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena icon falls back to Blizzard-drawn spec when class is hidden")
 ns.db.icons.enemyKind = "spec"; ns.RefreshAll()
-check(p1.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena spec drawn by Blizzard helper")
-check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "friendly healer icon")
-check(p3.lensHolder.totem.shown and p3.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
-check(p4.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
+check(p1.UnitFrame.lensHolder.icon.tex.texture == "secret-spec-2", "enemy arena spec drawn by Blizzard helper")
+check(p2.UnitFrame.lensHolder.icon.shown and (p2.UnitFrame.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "friendly healer icon")
+check(p3.UnitFrame.lensHolder.totem.shown and p3.UnitFrame.lensHolder.totem.tex.texture:find("StoneClaw"), "generic totem icon")
+check(p4.UnitFrame.lensHolder.totem.tex.texture:find("Brilliance"), "casting totem = Capacitor")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly players shown as names")
 check(TextSize(p2.UnitFrame.name) == 20, "friendly name enlarged")
 check(C_CVar.GetCVar("nameplateShowEnemyMinions") == "0" and C_CVar.GetCVar("nameplateShowEnemyTotems") == "1", "PvP totem CVars set")
@@ -50,8 +50,8 @@ check(p2.UnitFrame.name.textColor ~= nil, "friendly name class coloured")
 
 -- Turning features off hides them.
 ns.db.arena.enabled = false; ns.db.healer.enabled = false; ns.RefreshAll()
-check(not p1.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
-check(p2.lensHolder.icon.shown and (p2.lensHolder.icon.atlas or p2.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
+check(not p1.UnitFrame.lensHolder.number.shown and p1.UnitFrame.name.alpha == 1, "arena numbers off restores the name")
+check(p2.UnitFrame.lensHolder.icon.shown and (p2.UnitFrame.lensHolder.icon.atlas or p2.UnitFrame.lensHolder.icon.tex.atlas or ""):find("classicon"), "healer off falls back to class icon")
 ns.db.arena.enabled = true; ns.db.healer.enabled = true
 -- Battleground: enemy class from scoreboard; carriers via arena units, matched by name.
 WORLD.instance = "pvp"
@@ -68,14 +68,14 @@ WORLD.units = {
 fire("PLAYER_ENTERING_WORLD")
 for u in pairs(WORLD.units) do fire("NAME_PLATE_UNIT_ADDED", u) end
 fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
-check(PLATES.nameplate1.lensHolder.icon.tex.texture == 132486, "enemy flag carrier icon via arena unit name match")
-check((PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
-check(PLATES.nameplate3.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
-check(not PLATES.nameplate1.lensHolder.number.shown, "no arena numbers in BGs")
+check(PLATES.nameplate1.UnitFrame.lensHolder.icon.tex.texture == 132486, "enemy flag carrier icon via arena unit name match")
+check((PLATES.nameplate2.UnitFrame.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "enemy healer from scoreboard role")
+check(PLATES.nameplate3.UnitFrame.lensHolder.icon.tex.texture == 1119885, "friendly orb carrier from own plate")
+check(not PLATES.nameplate1.UnitFrame.lensHolder.number.shown, "no arena numbers in BGs")
 ns.testMode = true; ns.RefreshAll()
-for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end
+for u in pairs(WORLD.units) do check(not PLATES[u].UnitFrame.lensHolder.number.shown, "test mode: no sample arena numbers in BGs (" .. u .. ")") end
 ns.previewTab = "arena"; ns.RefreshAll()
-for u in pairs(WORLD.units) do check(not PLATES[u].lensHolder.number.shown, "test mode on Arena page in a BG: still no numbers (" .. u .. ")") end
+for u in pairs(WORLD.units) do check(not PLATES[u].UnitFrame.lensHolder.number.shown, "test mode on Arena page in a BG: still no numbers (" .. u .. ")") end
 ns.previewTab = nil; ns.testMode = false; ns.RefreshAll()
 -- Mid-match the scoreboard can come back empty or hidden, and zone/resting events fire
 -- inside the match: a healer once seen keeps the cross.
@@ -85,14 +85,14 @@ do
   fire("ZONE_CHANGED_NEW_AREA")
   fire("PLAYER_UPDATE_RESTING")
   ns.Data.Update(); ns.RefreshAll()
-  check(PLATES.nameplate2.lensHolder.icon.shown and (PLATES.nameplate2.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "healer cross stays when the scoreboard goes blank mid-match")
+  check(PLATES.nameplate2.UnitFrame.lensHolder.icon.shown and (PLATES.nameplate2.UnitFrame.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "healer cross stays when the scoreboard goes blank mid-match")
   WORLD.scores = scores
 end
 
 -- City: PvP icons hidden by default, CVars restored.
 WORLD.instance, WORLD.resting = "none", true
 fire("PLAYER_ENTERING_WORLD")
-check(not PLATES.nameplate2.lensHolder.icon.shown, "icons hidden in city by default")
+check(not PLATES.nameplate2.UnitFrame.lensHolder.icon.shown, "icons hidden in city by default")
 check(C_CVar.GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") == "1", "friendly names stay on in city (Show in: everywhere)")
 check(CVARS.nameplateShowEnemyMinions == "1", "CVars restored after PvP")
 check(C_CVar.GetCVar("nameplateShowEnemies") == "1", "enemy-type plates on so the other faction gets plates")
@@ -128,13 +128,13 @@ WORLD.units.nameplate5 = { player = true, friend = true, name = "Shadowguy", cla
 WORLD.units.nameplate6 = { player = true, friend = true, name = "Holyguy", class = "PRIEST", classID = 5, tipSpec = "Holy Priest" }
 WORLD.units.nameplate7 = { player = true, friend = true, name = "Nospec", class = "PRIEST", classID = 5 }
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do fire("NAME_PLATE_UNIT_ADDED", u) end
-check((PLATES.nameplate5.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
-check((PLATES.nameplate6.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "city stranger: healer role from tooltip spec")
-check((PLATES.nameplate7.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
+check((PLATES.nameplate5.UnitFrame.lensHolder.icon.tex.atlas or ""):find("DPS"), "city stranger: DPS role from tooltip spec")
+check((PLATES.nameplate6.UnitFrame.lensHolder.icon.tex.atlas or ""):lower():find("healer"), "city stranger: healer role from tooltip spec")
+check((PLATES.nameplate7.UnitFrame.lensHolder.icon.tex.atlas or ""):find("classicon"), "no spec in tooltip falls back to class")
 ns.db.icons.roleShow = "healers"; ns.RefreshAll()
-check(not PLATES.nameplate5.lensHolder.icon.shown, "healers only: DPS icon hidden")
-check(PLATES.nameplate6.lensHolder.icon.shown, "healers only: healer icon still shown")
-check(not PLATES.nameplate7.lensHolder.icon.shown, "healers only: unknown role shows nothing")
+check(not PLATES.nameplate5.UnitFrame.lensHolder.icon.shown, "healers only: DPS icon hidden")
+check(PLATES.nameplate6.UnitFrame.lensHolder.icon.shown, "healers only: healer icon still shown")
+check(not PLATES.nameplate7.UnitFrame.lensHolder.icon.shown, "healers only: unknown role shows nothing")
 ns.db.icons.roleShow = "all"
 for _, u in ipairs({ "nameplate5", "nameplate6", "nameplate7" }) do WORLD.units[u] = nil end
 ns.db.icons.where = "pvp"; ns.db.icons.friendlyKind = "class"
@@ -311,6 +311,69 @@ do
   check(picked and picked.g == ns.db.cast.interruptible.g, "allies' casts never greyed for your kick")
   WORLD.units.nameplate14.friend = nil
   known = { [2139] = true }; ns.Cast.FindKick(); ns.Cast.UpdateKick()
+  -- Kick timing: a line where your kick is back, and your kick's icon beside the bar.
+  do
+    local errs = #(ns.state.errors or {})
+    local c = ns.db.cast
+    c.kickLine, c.kickIcon = true, "always"
+    bar.lensNotInt = nil
+    bar.casting, bar.value, bar.maxValue = true, 1, 2.5
+    local now = GetTime()
+    cdStart, cdDur = now, 1; ns.Cast.UpdateKick()
+    local t = bar.lensKT
+    check(t and t.clip.shown and t.ready.value == now + 1 and math.abs(t.ready.min - (now - 1)) < 0.01
+      and math.abs(t.ready.max - (now + 1.5)) < 0.01, "kick timing: line where your kick is back, on the cast's own time")
+    check(t.line.points[1][1] == "TOPLEFT" and t.line.points[1][3] == "TOPRIGHT" and t.line.points[1][2] == t.ready:GetStatusBarTexture(),
+      "kick timing: line just past the end of the hidden fill")
+    check(t.icon.shown and t.icon.cd.cooldown and t.icon.cd.cooldown[2] == 1, "kick icon: shown with its cooldown")
+    cdDur = 5; ns.Cast.UpdateKick()
+    check(not t.clip.shown and t.icon.shown, "kick timing: back after the cast ends, no line")
+    cdStart, cdDur = 0, 0; ns.Cast.UpdateKick()
+    check(not t.clip.shown and t.icon.shown and not t.icon.cd.cooldown, "kick ready: no line, icon without cooldown")
+    c.kickIcon = "cooldown"; ns.Cast.UpdateKick()
+    check(not t.icon.shown, "kick icon only while on cooldown: hidden when ready")
+    c.kickIcon = "always"
+    -- Channels drain to the left: the line sits left of a fill drawn from the right.
+    bar.casting, bar.channeling = nil, true
+    cdStart, cdDur = now, 1; ns.Cast.UpdateKick()
+    check(t.clip.shown and t.line.points[1][1] == "TOPRIGHT" and t.line.points[1][3] == "TOPLEFT"
+      and math.abs(t.ready.max - (now + 1)) < 0.01, "kick timing: channels")
+    bar.casting, bar.channeling = true, nil
+    -- Hidden cooldown (a match): the end time goes to the bar unread.
+    C_Spell.GetSpellCooldown = function() return { startTime = SECRET, duration = SECRET, isOnGCD = SECRET } end
+    C_Spell.GetSpellCooldownDuration = function() return { GetEndTime = function() return SECRET end } end
+    ns.Cast.UpdateKick()
+    check(t.clip.shown and rawequal(t.ready.value, SECRET), "kick timing: a hidden cooldown is placed by the bar, unread")
+    -- Casts you can't kick: both hidden by the cast's own (hidden) flag.
+    local flagged
+    t.clip.SetAlphaFromBoolean = function(self, f, a, b) flagged = true self.alpha = f and a or b end
+    t.icon.SetAlphaFromBoolean = t.clip.SetAlphaFromBoolean
+    kickable = false; ns.Cast.UpdateTiming(bar)
+    check(flagged and t.clip.alpha == 0 and t.icon.alpha == 0, "kick timing: hidden on casts that can't be kicked")
+    kickable = true; ns.Cast.UpdateTiming(bar)
+    check(t.clip.alpha == 1, "kick timing: shown on casts that can")
+    WORLD.units.nameplate14.friend = true; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: never on allies' casts")
+    WORLD.units.nameplate14.friend = nil
+    c.kickLine, c.kickIcon = false, "off"; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: both off")
+    c.kickLine, c.kickIcon = true, "always"
+    bar.casting = nil; ns.Cast.UpdateTiming(bar)
+    check(not t.clip.shown and not t.icon.shown, "kick timing: gone when the cast ends")
+    -- The sample: your kick back 70% of the way through.
+    local sample = CreateFrame("StatusBar")
+    ns.Cast.SampleTiming(sample, 0.5, 2.5, false, 12)
+    local st = sample.lensKT
+    check(st and st.clip.shown and st.ready.value == 1.75 and st.icon.shown and st.icon.h == 12, "kick timing sample: line at 70%, icon at bar height")
+    ns.Cast.SampleTiming(sample, 2, 2.5, false, 12)
+    check(not st.clip.shown and st.icon.shown, "kick timing sample: line gone once the kick is back")
+    ns.Cast.SampleTiming(sample, 2, 2.5, true, 12)
+    check(not st.icon.shown, "kick timing sample: nothing on the kicked cast")
+    C_Spell.GetSpellCooldown = function() return { startTime = cdStart, duration = cdDur, isOnGCD = false } end
+    C_Spell.GetSpellCooldownDuration = nil
+    cdStart, cdDur = 0, 0; ns.Cast.UpdateKick()
+    check(#(ns.state.errors or {}) == errs, "kick timing: no errors")
+  end
   UnitCastingInfo = realCI
   bar.barType = nil
   -- Edge marker: Blizzard's pip as tall as the bar, kept after Blizzard sizes it; glow follows it.
@@ -337,7 +400,7 @@ do
   ns.db.cast.width = 120; ns.db.cast.textAlign = "LEFT"; ns.RefreshAll()
   ns.db.cast.width = 0; ns.db.cast.textAlign = "LEFT"; ns.db.cast.iconPlace = "inside"; ns.db.cast.showIcon = true; ns.RefreshAll()
   local tp = bar.Text.points[1]
-  check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == bar.Icon and bar.points[1] and bar.points[1][1] == "TOPLEFT",
+  check(not blizzCalled and tp and tp[1] == "LEFT" and tp[2] == (bar.lensGap and bar.lensGap.fill or bar.Icon) and bar.points[1] and bar.points[1][1] == "TOPLEFT",
     "width and layout reset by us, not by calling Blizzard's layout (that tainted every cast bar)")
   NamePlateSetupOptions = nil
   ns.db.cast.enabled = false; ns.UpdateCVars()
@@ -369,7 +432,7 @@ do
   ns.db.target.height = 22
   fire("NAME_PLATE_UNIT_ADDED", "nameplate16")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
-  local t, f = plates.nameplate16.lensTarget, plates.nameplate17.lensTarget
+  local t, f = plates.nameplate16.UnitFrame.lensTarget, plates.nameplate17.UnitFrame.lensTarget
   check(t and t.edges[1].shown and t.left.shown and t.right.shown and not t.top.shown, "target gets a border and arrows at each end")
   check(t.inner[1].shown and t.outer[4].shown and t.outer[1].color[1] == 0, "target border has a black outline inside and out")
   check(plates.nameplate16.UnitFrame.HealthBarsContainer.height == 22, "target bar is taller")
@@ -427,7 +490,7 @@ do
   ns.Absorb.GlowsInside(p.UnitFrame)
   check(#glow.points == 2 and glow.points[1][1] == "TOPRIGHT" and glow.points[1][3] == "TOPRIGHT" and glow.points[1][4] == 0,
     "over-absorb glow kept inside the bar's right end")
-  local sb = p.lensAbsorb
+  local sb = p.UnitFrame.lensAbsorb
   check(sb and sb.shown ~= false and sb.value == 120, "shield bar shows the absorb amount: " .. tostring(sb and sb.value))
   ns.db.style.healthTextPos = "inside"; ns.RefreshAll()
   check(hb.LeftText.points[1][3] == "RIGHT", "health number back on the bar")
@@ -467,6 +530,36 @@ do
   check(ns.Style.BarTextureKey() == "lensflat" and ns.Style.FontKey() == "inter", "match BG Lens uses its bar and font")
   LensBattlegroundsDB.profiles.Main.appearance.font = "Lens Bold"
   check(ns.Style.FontKey() == "lens", "match BG Lens follows changes made in BG Lens")
+  do -- Plates already on screen are restyled when the look changes in BG Lens, and only then.
+    local appearance, real, redone = LensBattlegroundsDB.profiles.Main.appearance, ns.RefreshAll, 0
+    ns.RefreshAll = function() redone = redone + 1 end
+    ns.Style.CheckSync() redone = 0
+    ns.Style.CheckSync()
+    check(redone == 0, "sync: nothing changed, nothing redone")
+    appearance.barTexture = "lenssoft"
+    ns.Style.CheckSync() ns.Style.CheckSync()
+    check(redone == 1, "sync: a new bar in BG Lens restyles the plates once")
+    appearance.barTexture = ""
+    ns.Style.CheckSync()
+    check(redone == 2 and ns.Style.BarTextureKey() == "blizzard", "sync: BG Lens's Blizzard meter gives Blizzard's bar")
+    appearance.barTexture, appearance.font = "Gone Texture", "Gone Font"
+    check(ns.Style.BarTextureKey() == "blizzard" and ns.Style.FontKey() == "blizzard", "sync: a missing texture or font draws Blizzard's, as in BG Lens")
+    LensBattlegroundsDB.profiles.Other = { appearance = { barTexture = "lensflat", font = "Tektur Bold" } }
+    LensBattlegroundsDB.active = "Other"
+    redone = 0 ns.Style.CheckSync()
+    check(redone == 1, "sync: another BG Lens profile restyles the plates")
+    appearance = LensBattlegroundsDB.profiles.Other.appearance
+    appearance.matchLensPlates = true
+    local state = ns.Style.SyncState()
+    check(state.leader == "bglens" and state.fontName == "Tektur Bold", "sync state: both on, BG Lens leads")
+    ns.db.style.matchBGLens = false
+    check(ns.Style.SyncState().leader == "lensplates", "sync state: only BG Lens syncing, Lens Plates leads")
+    appearance.matchLensPlates = false
+    check(ns.Style.SyncState().leader == nil and ns.Style.SyncState().installed, "sync state: both off, nobody leads")
+    redone = 0 ns.Style.CheckSync()
+    check(redone == 0, "sync: off, BG Lens changes are ignored")
+    ns.RefreshAll = real
+  end
   ns.db.style.matchBGLens = false
   check(ns.Style.FontKey() == ns.db.style.font, "match off uses the profile's own font")
   LensBattlegroundsDB = nil
@@ -493,9 +586,9 @@ end
 WORLD.units.nameplate10 = { player = true, friend = true, ghost = true, name = "Penance", class = "PRIEST", role = "HEALER" }
 ns.db.healer.where = "always"; ns.db.style.hideGhosts = true
 fire("NAME_PLATE_UNIT_ADDED", "nameplate10")
-check(PLATES.nameplate10.UnitFrame.name.alpha == 0 and not PLATES.nameplate10.lensHolder.icon.shown, "ghost's name and icon hidden")
+check(PLATES.nameplate10.UnitFrame.name.alpha == 0 and not PLATES.nameplate10.UnitFrame.lensHolder.icon.shown, "ghost's name and icon hidden")
 WORLD.units.nameplate10.ghost = false; ns.RefreshUnit("nameplate10")
-check(PLATES.nameplate10.UnitFrame.name.alpha == 1 and PLATES.nameplate10.lensHolder.icon.shown, "back when alive")
+check(PLATES.nameplate10.UnitFrame.name.alpha == 1 and PLATES.nameplate10.UnitFrame.lensHolder.icon.shown, "back when alive")
 WORLD.units.nameplate10 = nil; ns.db.healer.where = "pvp"
 
 -- Personal resource display: never touched.
@@ -509,8 +602,8 @@ WORLD.units.nameplate3.carrier = nil
 CVARS.nameplateShowFriendlyNpcs = "0"
 local namesOnlyBefore = CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits
 SlashCmdList.LENSPLATES("test")
-check(PLATES.nameplate3.lensHolder.icon.shown, "test mode shows samples in city")
-check((PLATES.nameplate3.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
+check(PLATES.nameplate3.UnitFrame.lensHolder.icon.shown, "test mode shows samples in city")
+check((PLATES.nameplate3.UnitFrame.lensHolder.icon.tex.atlas or ""):find("mage"), "test mode keeps the real class (mage), samples only fill gaps")
 -- Blizzard's plate frames listen to these two: test mode must never write them mid-game.
 check(CVARS.nameplateShowOnlyNameForFriendlyPlayerUnits == namesOnlyBefore, "test mode leaves names-only allies alone (no cast bar taint)")
 check(CVARS.nameplateShowFriendlyNpcs == "0", "test mode leaves friendly NPC plates to the game's switch (no cast bar taint)")
@@ -535,29 +628,44 @@ do
   p.UnitFrame.healthBar.SetStatusBarColor = function(self, r, g, b) tinted = { r, g, b } end
   fire("NAME_PLATE_UNIT_ADDED", "nameplate15")
   check(p.UnitFrame.healthBar.alpha == 1 and tinted and tinted[1] > 0.8 and tinted[2] < 0.2, "test mode: targeted ally drawn as an enemy (red bar shown)")
-  check(not (PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown), "test mode: no arena number unless the Arena page is open")
+  check(not (PLATES.nameplate15.UnitFrame.lensHolder.number and PLATES.nameplate15.UnitFrame.lensHolder.number.shown), "test mode: no arena number unless the Arena page is open")
   ns.previewTab = "arena"; ns.RefreshAll()
-  check(PLATES.nameplate15.lensHolder.number and PLATES.nameplate15.lensHolder.number.shown, "test mode on the Arena page: targeted ally gets an arena number")
+  check(PLATES.nameplate15.UnitFrame.lensHolder.number and PLATES.nameplate15.UnitFrame.lensHolder.number.shown, "test mode on the Arena page: targeted ally gets an arena number")
   ns.previewTab = "names"; ns.RefreshAll()
-  check(not PLATES.nameplate15.lensHolder.number.shown, "test mode: leaving the Arena page hides the sample arena numbers")
+  check(not PLATES.nameplate15.UnitFrame.lensHolder.number.shown, "test mode: leaving the Arena page hides the sample arena numbers")
   ns.previewTab = nil; ns.RefreshAll()
-  check(PLATES.nameplate15.lensCastSample and PLATES.nameplate15.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
+  check(PLATES.nameplate15.UnitFrame.lensCastSample and PLATES.nameplate15.UnitFrame.lensCastSample.shown, "test mode: sample cast bar on the target's plate")
   -- The preview should honour the same resolved width, height and alignment as the live bar.
   local castSettings = ns.db.cast
   local oldWidth, oldHeight, oldAlign = castSettings.width, castSettings.height, castSettings.textAlign
   castSettings.width, castSettings.height, castSettings.textAlign = 124, 18, "LEFT"
   ns.Cast.Apply(p, "nameplate15", { isEnemy = true })
-  local preview = p.lensCastSample
+  local preview = p.UnitFrame.lensCastSample
   local live = p.UnitFrame.CastBarsContainer.castBar
   check(preview.points[1][4] == -62 and preview.points[2][4] == 62 and live.lensWidth == 124,
     "cast preview respects the configured live width")
-  check(live.lensHeight == 18 and preview.text.points[1][1] == "LEFT" and preview.text.points[1][4] == 3,
+  check(live.lensHeight == 18 and preview.text.points[1][1] == "LEFT" and preview.text.points[1][2] == preview.lensGap.fill
+    and preview.lensGap.points[1][4] == 3,
     "cast preview shares live height setting and text placement")
   check(preview.target and preview.target.shown == castSettings.showTarget,
     "cast preview honours cast target visibility")
   castSettings.width, castSettings.height, castSettings.textAlign = oldWidth, oldHeight, oldAlign
   ns.Cast.Apply(p, "nameplate15", { isEnemy = true })
-  check(PLATES.nameplate15.lensAbsorb == nil or (PLATES.nameplate15.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
+  -- Its second cast gets kicked by you, in each of the looks.
+  local tick, errs = preview.scripts.OnUpdate, #(ns.state.errors or {})
+  preview.GetWidth = preview.GetWidth or function() return 100 end
+  for _, mode in ipairs({ "icon", "under", "end", "bar", "off" }) do
+    castSettings.whoKicked, preview.t = mode, 0
+    tick(preview, 2.5 * 1.7 + 0.1)
+    local k = preview.lensKicker
+    check(preview.lensKicked and not preview.timer.shown and ((mode ~= "bar" and mode ~= "off") == (k ~= nil and k.shown)),
+      "cast preview: kicked look, " .. mode)
+    tick(preview, 1.5)
+    check(not preview.lensKicked and preview.text.text == "Shadow Bolt" and not (k and k.shown), "cast preview: running again after " .. mode)
+  end
+  castSettings.whoKicked = "icon"
+  check(#(ns.state.errors or {}) == errs, "cast preview: no errors")
+  check(PLATES.nameplate15.UnitFrame.lensAbsorb == nil or (PLATES.nameplate15.UnitFrame.lensAbsorb.value == 0.3), "test mode: sample shield on the plate")
   UnitIsUnit = realIsUnit
   WORLD.units.nameplate15 = nil
 end
@@ -571,7 +679,7 @@ do
   local clock = 0
   GetTime = function() return clock end
   fire("NAME_PLATE_UNIT_ADDED", "nameplate17")
-  local t = p.lensHolder.totem
+  local t = p.UnitFrame.lensHolder.totem
   check(t and t.shown and (t.tex.texture or ""):find("Psyfiend"), "test mode, Totems page: target is a Psyfiend")
   check(t.cd and t.cd.shown, "test mode, Totems page: Psyfiend shows its time left")
   check(ns.db.totems.glowWhich == "all" and t.glow.shown, "totem glow: Psyfiend glows")
@@ -580,8 +688,8 @@ do
   check(not t.glow.shown, "totem glow off: no glow")
   ns.db.totems.glowWhich = "all"
   ns.RefreshAll()
-  check(not p.lensHolder.icon.shown, "test mode, Totems page: no class icon on the totem")
-  check(not (p.lensCastSample and p.lensCastSample.shown), "test mode, Totems page: no sample cast on the totem")
+  check(not p.UnitFrame.lensHolder.icon.shown, "test mode, Totems page: no class icon on the totem")
+  check(not (p.UnitFrame.lensCastSample and p.UnitFrame.lensCastSample.shown), "test mode, Totems page: no sample cast on the totem")
   clock = ns.TEST_TOTEM_SECONDS * 2
   ns.RefreshAll()
   check(t.shown and t.sample and t.sample.shown and (t.sample.icon.texture or ""):find("Grounding"), "test mode, Totems page: Grounding buff with its glow")
@@ -601,7 +709,7 @@ do
   ns.db.totems.important = true
   ns.previewTab = "bgs"
   ns.RefreshAll()
-  check(not t.shown and p.lensHolder.icon.shown, "test mode, Battlegrounds page: target is a player again, with a carrier icon")
+  check(not t.shown and p.UnitFrame.lensHolder.icon.shown, "test mode, Battlegrounds page: target is a player again, with a carrier icon")
   ns.previewTab = nil
   ns.RefreshAll()
   UnitIsUnit, GetTime = realIsUnit, realTime
@@ -654,17 +762,15 @@ do
     "errors are stamped and not repeated")
   ns.state.errors = {}
   -- Korean/Chinese clients keep Blizzard's font instead of our Latin-only ones.
-  local realLocale = GetLocale
-  GetLocale = function() return "koKR" end
-  check(ns.Style.FontPath("lens") == nil, "no Latin-only font on Korean clients")
-  GetLocale = function() return "enUS" end
+  -- The game's language is read once at load (tests/translations.py loads a Chinese client in full).
+  ns.Style.usesNativeFont = true
+  check(ns.Style.FontPath("lens") == nil and ns.Style.FontPath("arialn") == nil, "no Latin-only font on Korean clients")
+  ns.Style.usesNativeFont = false
   check(ns.Style.FontPath("lens") ~= nil, "Lens font on English clients")
-  GetLocale = function() return "enUS" end
   check(ns.Style.FontPath("saira"):find("Tektur") and ns.Style.FontPath("atkinson"):find("IBMPlexSansCondensed")
     and ns.Style.FontPath("friz") == nil, "fonts without Russian letters fall back to their replacements")
   check(ns.Style.FontPath("ptsans"):find("RobotoCondensed") and ns.Style.FontPath("PT Sans Narrow Bold"):find("RobotoCondensed"),
     "old PT Sans settings draw Roboto Condensed")
-  GetLocale = realLocale
 end
 do
   -- Blizzard re-sets its bar atlas on every layout pass; our texture must come back.
@@ -799,7 +905,7 @@ do
 end
 local rows = 0
 for _, tab in ipairs(ns.Options.TABS) do
-  for _, row in ipairs(tab.rows) do if row[1] or row.profile then rows = rows + 1 end end
+  for _, row in ipairs(tab.rows) do if (row[1] or row.profile) and not (row.when and not row.when()) then rows = rows + 1 end end
 end
 check(#ns.Options.controls == 0, "settings pages are not built until they are opened")
 for _, tab in ipairs(ns.Options.TABS) do ns.Options.Page(tab.key) end
@@ -832,6 +938,37 @@ for _, tab in ipairs(ns.Options.TABS) do
 end
 ns.db.cast.texture = "lensflat"
 do local page = ns.Options.Page("cast") page:Show() page.scripts.OnShow(page) end
+do
+  -- The pages were sorted anew in 0.5.7: every setting is on exactly one of them.
+  local seen, twice, n = {}, nil, 0
+  for _, tab in ipairs(ns.Options.TABS) do for _, row in ipairs(tab.rows) do if row[1] then
+    if seen[row[1]] then twice = row[1] end
+    seen[row[1]] = true n = n + 1
+  end end end
+  local missing
+  for group, settings in pairs(ns.defaults) do for key in pairs(settings) do
+    if not seen[group .. "." .. key] and not (group == "style" and key == "enabled") then missing = group .. "." .. key end
+  end end
+  check(n == 186 and not twice and not missing, "every setting is on one page (" .. n .. ", twice: " .. tostring(twice) .. ", missing: " .. tostring(missing) .. ")")
+  check(ns.Options.Page("bgs") == ns.Options.Page("matches") and ns.Options.Page("auras") == ns.Options.Page("control"), "old page names open the page they went to")
+  -- The preview draws an arena enemy, a flag carrier and a teammate side by side.
+  local page = ns.Options.Page("matches") page:Show() page.scripts.OnShow(page)
+  check(page.preview.carrier and page.preview.enemy.number.shown and not page.preview.carrier.number.shown, "arena and battlegrounds page previews both")
+  page:Hide() page.scripts.OnHide(page)
+  -- Links: the address goes in a box to copy.
+  local realShow, realDialogs, shown = StaticPopup_Show, StaticPopupDialogs, nil
+  StaticPopupDialogs = {}
+  StaticPopup_Show = function(which) shown = which end
+  ns.Options.ShowLink("BG Lens", "https://www.curseforge.com/wow/addons/lens-bg")
+  local text
+  local box = { SetMaxLetters = function() end, SetText = function(_, t) text = t end, HighlightText = function() end, SetFocus = function() end, GetText = function() return text end }
+  StaticPopupDialogs.LENSPLATES_LINK.OnShow({ editBox = box })
+  check(shown == "LENSPLATES_LINK" and text == "https://www.curseforge.com/wow/addons/lens-bg", "a link button shows the address to copy")
+  text = "typed over"
+  StaticPopupDialogs.LENSPLATES_LINK.EditBoxOnTextChanged(box)
+  check(text == "https://www.curseforge.com/wow/addons/lens-bg", "typing over a link puts it back")
+  StaticPopup_Show, StaticPopupDialogs = realShow, realDialogs
+end
 check(#(ns.state.errors or {}) == 0, "no errors building tabs and previews: " .. tostring((ns.state.errors or {})[1]))
 ns.Options.SetValue("target.borderColor.r", 1)
 -- Edit on screen: the same settings in a small window; changes reach the real plates.
@@ -1253,7 +1390,7 @@ do
   WORLD.units.nameplate19 = { name = "Capacitor Totem", minion = true }
   local p = C_NamePlate.GetNamePlateForUnit("nameplate19")
   fire("NAME_PLATE_UNIT_ADDED", "nameplate19")
-  local t = p.lensHolder and p.lensHolder.totem
+  local t = p.UnitFrame.lensHolder and p.UnitFrame.lensHolder.totem
   if t and t.shown then
     local function On()
       local n, slots = 0, 0
@@ -1278,6 +1415,758 @@ do
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate19")
   WORLD.units.nameplate19 = nil
 end
+
+-- 0.3.97: Blizzard's unit frames are pooled. A plate loses its UnitFrame before our REMOVED
+-- event runs and gets whichever frame is free for its next unit; nothing may stay behind.
+do
+  local st, ic, fr, tt = ns.db.style, ns.db.icons, ns.db.friends, ns.db.totems
+  local keep = { st.enabled, st.border, st.borderSize, ic.enabled, ic.enemy, ic.where, ic.enemyKind, fr.hideBars, fr.where, tt.enabled, tt.where, tt.colorBar }
+  st.enabled, st.border, st.borderSize = true, true, 1
+  ic.enabled, ic.enemy, ic.where, ic.enemyKind = true, true, "always", "class"
+  fr.hideBars, fr.where = true, "always"
+  tt.enabled, tt.where, tt.colorBar = true, "always", true
+  local function Unit(token, unit)
+    WORLD.units[token] = unit
+    local p = C_NamePlate.GetNamePlateForUnit(token)
+    local uf = p.UnitFrame
+    if not uf.HealthBarsContainer then
+      uf.HealthBarsContainer = CreateFrame("Frame")
+      uf.HealthBarsContainer.healthBar = uf.healthBar
+    end
+    return p, uf
+  end
+  local enemy = { player = true, name = "Foe", class = "DRUID" }
+  local ally = { player = true, friend = true, name = "Pal", class = "MAGE" }
+  local totem = { name = "Totem", minion = true }
+  local pa, ufA = Unit("nameplate21", enemy)
+  local pb, ufB = Unit("nameplate22", ally)
+  local pc, ufC = Unit("nameplate23", totem)
+  local tokens = { "nameplate21", "nameplate22", "nameplate23" }
+  for _, u in ipairs(tokens) do fire("NAME_PLATE_UNIT_ADDED", u) end
+  check(ufA.lensTarget.shown and ufA.lensHolder.icon.shown and ufB.HealthBarsContainer.alpha == 0, "pooled frames: enemy bordered with an icon, ally bar hidden")
+  local function Release(p, u) p.UnitFrame = nil fire("NAME_PLATE_UNIT_REMOVED", u) end
+  Release(pa, "nameplate21") Release(pb, "nameplate22") Release(pc, "nameplate23")
+  check(not ufC.lensHolder.totem.shown, "pooled frames: a totem's icon goes when its plate does")
+  -- The enemy comes back on the ally's old frame; the frame it had stays unused and hidden.
+  pa.UnitFrame = ufB
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate21")
+  check(ufB.HealthBarsContainer.alpha == 1, "pooled frames: enemy on an ally's old frame has its bar")
+  check(ufB.lensTarget and ufB.lensTarget.shown and ufB.lensTarget.edges[1].shown, "pooled frames: border drawn on the frame in use")
+  check(ufB.lensHolder and ufB.lensHolder.icon.shown and ufB.lensHolder ~= ufA.lensHolder, "pooled frames: icon drawn on the frame in use")
+  -- An ally on the totem's old frame, then its frame's colour hook: no totem tint left.
+  pb.UnitFrame = ufC
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate22")
+  check(ufC.healthBar.lensTotemColor == nil and not ufC.lensHolder.totem.shown, "pooled frames: no totem colour or icon left on a player")
+  check(ufB.HealthBarsContainer.alpha == 1 and ufC.HealthBarsContainer.alpha == 0, "pooled frames: hiding one ally's bar leaves the enemy's alone")
+  -- Swapped without an event: the twice-a-second refresh still redoes the plate.
+  pa.UnitFrame = ufA
+  ufA.HealthBarsContainer:SetAlpha(1) ufA.lensTarget:Hide()
+  ns.RefreshAll(true)
+  check(ufA.lensTarget.shown, "pooled frames: a frame swap alone redoes the plate")
+  for i, p in ipairs({ pa, pb }) do Release(p, tokens[i]) end
+  pa.UnitFrame, pb.UnitFrame, pc.UnitFrame = ufA, ufB, ufC
+  for _, u in ipairs(tokens) do WORLD.units[u] = nil end
+  st.enabled, st.border, st.borderSize, ic.enabled, ic.enemy, ic.where, ic.enemyKind, fr.hideBars, fr.where, tt.enabled, tt.where, tt.colorBar = unpack(keep, 1, 12)
+end
+
+-- Healers whose role the game hides: the cross is drawn by the game, over the class icon.
+do
+  local errs = #(ns.state.errors or {})
+  local ic, he = ns.db.icons, ns.db.healer
+  local keep = { ic.enabled, ic.enemy, ic.where, ic.enemyKind, he.enabled, he.enemy, he.where, he.size }
+  ic.enabled, ic.enemy, ic.where, ic.enemyKind = true, true, "always", "spec"
+  he.enabled, he.enemy, he.where, he.size = true, true, "always", 40
+  WORLD.instance, WORLD.instanceID = "arena", 901
+  WORLD.scores = {}
+  WORLD.arenaRoles = { "DAMAGER", "HEALER" }
+  WORLD.arena = { arena1 = { player = true, name = "Hidone", class = SECRET }, arena2 = { player = true, name = "Hidtwo", class = SECRET } }
+  WORLD.units.nameplate31 = { player = true, name = "Hidone", class = SECRET, role = SECRET }
+  WORLD.units.nameplate32 = { player = true, name = "Hidtwo", class = SECRET, role = SECRET }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate31") fire("NAME_PLATE_UNIT_ADDED", "nameplate32")
+  TICK()
+  local function Hidden(u) return PLATES[u].UnitFrame.lensHolder.icon.hidden end
+  local h1, h2 = Hidden("nameplate31"), Hidden("nameplate32")
+  check(h2 and h2.shown and (h2.tex.texture or ""):lower():find("healer") and h2.w == 40, "hidden healer in arena: cross drawn by the game")
+  check(h1 and (h1.tex.texture or "") == "", "hidden healer in arena: nothing on a damage dealer")
+  check(PLATES.nameplate32.UnitFrame.lensHolder.icon.shown, "hidden healer: spec icon stays underneath")
+  he.enemy = false; ns.RefreshAll()
+  check(not h2.shown, "hidden healer: off with 'On enemy healers'")
+  he.enemy = true; ns.RefreshAll()
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate32")
+  check(not h2.shown, "hidden healer: gone with its plate")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate31")
+  WORLD.units.nameplate31, WORLD.units.nameplate32 = nil, nil
+
+  -- Battleground: the scoreboard's hidden role goes to a sprite sheet, only on healing classes.
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "pvp", 902, {}
+  WORLD.scores = {
+    { name = "Hidpriest", classToken = "PRIEST", faction = 0, roleAssigned = SECRET, talentSpec = SECRET },
+    { name = "Hidmage", classToken = "MAGE", faction = 0, roleAssigned = SECRET, talentSpec = SECRET },
+  }
+  WORLD.units.nameplate31 = { player = true, name = "Hidpriest", class = SECRET, role = SECRET }
+  WORLD.units.nameplate32 = { player = true, name = "Hidmage", class = SECRET, role = SECRET }
+  local cells = 0
+  ns.Data.scoreDirty = true
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate31") fire("NAME_PLATE_UNIT_ADDED", "nameplate32")
+  ns.Data.scoreDirty = true
+  TICK()
+  local b1 = Hidden("nameplate31")
+  for _, name in ipairs({ "tex", "disc", "border" }) do
+    b1[name].SetSpriteSheetCell = function(_, cell, rows, cols) if issecretvalue(cell) and rows == 2 and cols == 8 then cells = cells + 1 end end
+  end
+  ns.RefreshAll()
+  check(b1.shown and cells >= 1 and (b1.tex.texture or ""):find("HiddenHealer"), "hidden healer in a battleground: sheet cell picked by the hidden role")
+  local b2 = Hidden("nameplate32")
+  check(not (b2 and b2.shown), "hidden healer: never on a class that can't heal")
+  check(#(ns.state.errors or {}) == errs, "hidden healer: no errors", (ns.state.errors or {})[1])
+  -- A game version that refuses: no cross, the class icon stays, one entry in the error list.
+  b1.tex.SetSpriteSheetCell = function() error("secret value refused") end
+  ns.RefreshAll()
+  check(not b1.shown and PLATES.nameplate31.UnitFrame.lensHolder.icon.shown, "hidden healer: refused by the game leaves the class icon")
+  ns.state.errors = {}
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate31") fire("NAME_PLATE_UNIT_REMOVED", "nameplate32")
+  WORLD.units.nameplate31, WORLD.units.nameplate32, WORLD.scores, WORLD.arenaRoles = nil, nil, {}, nil
+  ic.enabled, ic.enemy, ic.where, ic.enemyKind, he.enabled, he.enemy, he.where, he.size = unpack(keep, 1, 8)
+end
+
+-- A kicked cast takes the Interrupted colour when the game hides the bar's type (PvP).
+do
+  local bar = Region and Region("StatusBar") or CreateFrame("StatusBar")
+  local got
+  bar.SetStatusBarColor = function(_, r, g, b) got = { r, g, b } end
+  bar.lensOn, bar.barType, bar.unit, bar.lensKicked = true, SECRET, "nameplate1", true
+  ns.Cast.Paint(bar)
+  local c = ns.db.cast.interrupted
+  check(got and got[1] == c.r and got[2] == c.g, "kicked cast: Interrupted colour with a hidden bar type")
+  bar.casting = true
+  ns.Cast.Paint(bar)
+  check(bar.lensKicked == nil, "kicked cast: the next cast starts clean")
+end
+
+-- Who interrupted: the real event path, with a hidden kicker (PvP) and a readable one.
+do
+  local keep = {}
+  for _, k in ipairs({ "whoKicked", "showName", "showTarget", "textAlign", "targetPlace", "enemy", "showIcon", "iconPlace" }) do keep[k] = ns.db.cast[k] end
+  local c = ns.db.cast
+  c.showName, c.showTarget, c.textAlign, c.targetPlace, c.enemy = true, true, "LEFT", "right", true
+  INTERRUPTED = "Interrupted"
+  UnitNameFromGUID = function(g) if rawequal(g, SECRET) then return SECRET end if g == "Player-1" then return "Lozt", "Realm" end end
+  UnitClassFromGUID = function(g) if rawequal(g, SECRET) then return SECRET, SECRET, SECRET end return "Rogue", "ROGUE", 4 end
+  C_ClassColor = { GetClassColor = function(f) if rawequal(f, SECRET) then return { r = SECRET, g = SECRET, b = SECRET } end return { r = 1, g = 0.96, b = 0.41 } end }
+  WORLD.units.nameplate34 = { player = true, name = "Holyfrost", class = "PRIEST" }
+  local uf = C_NamePlate.GetNamePlateForUnit("nameplate34").UnitFrame
+  uf.CastBarsContainer = CreateFrame("Frame")
+  local bar = CreateFrame("StatusBar")
+  uf.CastBarsContainer.castBar = bar
+  bar.Icon, bar.Text, bar.CastTargetNameText = bar:CreateTexture(), bar:CreateFontString(), bar:CreateFontString()
+  bar.HookScript = function(self, k, fn) self.hooks = self.hooks or {} self.hooks[k] = fn end
+  bar.UpdateBarFillTexture = function() end
+  bar.PlayInterruptAnims = function() end
+  bar.SetUnit = function() end
+  local errs = #(ns.state.errors or {})
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate34")
+  local function cast()
+    bar.casting = true
+    bar.Text:SetText("Penance")
+    bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_START", "nameplate34", SECRET, SECRET)
+  end
+  -- As Blizzard's bar does it: text, casting off, animation, then our hook on the event.
+  local function stop(event, by, by2)
+    bar.casting = nil
+    bar.Text:SetText(event == "UNIT_SPELLCAST_FAILED" and "Failed" or "Interrupted by X")
+    bar:PlayInterruptAnims()
+    bar.hooks.OnEvent(bar, event, "nameplate34", SECRET, SECRET, by, by2)
+  end
+  c.whoKicked = "under"
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  local k = bar.lensKicker
+  check(k and k.shown and rawequal(k.text, SECRET) and rawequal(k.textColor[1], SECRET), "who interrupted: a hidden name and class colour are passed on unread")
+  check(bar.Text.text == "Interrupted" and k.points[1][1] == "TOPRIGHT" and k.points[1][3] == "BOTTOMRIGHT", "who interrupted: name under the bar")
+  check(bar.CastTargetNameText.alpha == 0, "who interrupted: the spell's target is hidden on a kicked cast")
+  cast()
+  check(not k.shown and bar.Text.text == "Penance" and bar.CastTargetNameText.alpha == 1 and not bar.lensKickMode, "who interrupted: the next cast starts clean")
+  -- The kick's icon over the spell's, and the name in the middle of the bar.
+  c.whoKicked, c.showIcon = "icon", true
+  bar.CreateTexture = function()
+    local t = CreateFrame("Frame")
+    t.SetSpriteSheetCell = function(self, cell, rows, cols) self.cell, self.grid = cell, rows * cols end
+    return t
+  end
+  stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  local ki = bar.lensKickIcon
+  check(ki and ki.shown and rawequal(ki.cell, SECRET) and ki.grid == 16, "kick icon: picked by a hidden class, unread")
+  check(k.shown and rawequal(k.text, SECRET) and #k.points == 1 and k.points[1][1] == "CENTER" and bar.Text.alpha == 0, "kick icon: name centred, no other words")
+  cast()
+  check(not ki.shown and not k.shown and bar.Text.alpha == 1, "kick icon: gone on the next cast")
+  ki.SetSpriteSheetCell = function() error("secret value refused") end
+  stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  check(not ki.shown and k.shown, "kick icon: refused by the game, the name still shows")
+  cast()
+  c.whoKicked = "end"
+  stop("UNIT_SPELLCAST_CHANNEL_STOP", "Player-1")
+  check(k.shown and k.text == "Lozt" and k.textColor[2] == 0.96 and k.points[1][1] == "RIGHT", "who interrupted: name at the right end, class coloured, no realm")
+  cast() stop("UNIT_SPELLCAST_EMPOWER_STOP", false, "Player-1")
+  check(k.shown and k.text == "Lozt", "who interrupted: empowered casts")
+  c.whoKicked = "bar"
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", SECRET)
+  check(not k.shown and bar.Text.text == "Interrupted by X" and #bar.Text.points == 1, "who interrupted: Blizzard's line, free to run past the bar")
+  cast()
+  check(#bar.Text.points == 2, "who interrupted: the next spell name is held inside the bar again")
+  c.whoKicked, c.showName = "off", false
+  ns.RefreshAll()
+  check(bar.Text.alpha == 0, "who interrupted: spell names off")
+  stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  check(not k.shown and bar.Text.text == "Interrupted" and bar.Text.alpha == 1, "who interrupted off: just Interrupted, also with spell names off")
+  cast()
+  check(bar.Text.alpha == 0, "who interrupted: spell name hidden again on the next cast")
+  c.whoKicked, c.showName = "under", true
+  cast() stop("UNIT_SPELLCAST_FAILED")
+  check(not k.shown and bar.Text.text == "Failed", "a cast that fails by itself names nobody")
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", nil)
+  check(not k.shown and bar.lensKicked, "a cast stopped by moving names nobody")
+  cast() stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  bar:SetUnit("nameplate35")
+  check(not k.shown and not bar.lensKicked, "who interrupted: gone when the plate goes to another unit")
+  -- The samples: a full cast, then a kicked one.
+  local t = {}
+  local kicked
+  for _ = 1, 40 do local _, now = ns.Cast.SampleStep(t, 0.1, 2.5) kicked = kicked or now end
+  check(not kicked, "sample cast: runs once in full first")
+  for _ = 1, 10 do local _, now = ns.Cast.SampleStep(t, 0.1, 2.5) kicked = kicked or now end
+  check(kicked, "sample cast: then one is kicked")
+  check(#(ns.state.errors or {}) == errs, "who interrupted: no errors")
+
+  -- Precognition shield: Blizzard's container finds the buff, the cast's hidden flag does the rest.
+  local keepShield, keepSecret, keepInfo, keepCurve, keepFrame = c.precogShield, issecretvalue, UnitCastingInfo, C_CurveUtil, CreateFrame
+  local FLAG = setmetatable({}, { __eq = function() error("compared a hidden flag") end })
+  issecretvalue = function(v) return rawequal(v, FLAG) or keepSecret(v) end
+  UnitCastingInfo = function() return nil, nil, nil, nil, nil, nil, nil, FLAG end
+  local asked
+  C_CurveUtil = { EvaluateColorValueFromBoolean = function(f, a, b) asked = { f, a, b } return SECRET end }
+  local group
+  CreateFrame = function(kind, ...)
+    local f = keepFrame(kind, ...)
+    if kind == "AuraContainer" then f.AddAuraGroup = function(_, key, filter, opts)
+      group = { key = key, filter = filter, opts = opts } opts.initializeFrame(keepFrame("Frame")) end end
+    return f
+  end
+  uf.CastBarsContainer.castBar = bar
+  bar.lensShield, bar.lensGap, bar.lensGapBar, bar.lensNotInt, bar.unit = nil, nil, nil, nil, "nameplate34"
+  bar.BorderShield = bar:CreateTexture()
+  c.precogShield, c.textAlign, c.iconPlace, c.showIcon, c.whoKicked = true, "LEFT", "inside", true, "icon"
+  local function apply(info) ns.Cast.Apply(C_NamePlate.GetNamePlateForUnit("nameplate34"), "nameplate34", info) end
+  local enemy = { isEnemy = true, isPlayer = true }
+  bar.casting = nil
+  apply(enemy)
+  local p = bar.lensShield
+  check(group and group.filter:find("IMPORTANT") and group.opts.candidateFilters.maxDuration < 5 and p.container.unit == "nameplate34",
+    "precog shield: Blizzard's container looks for a short important buff")
+  check(not p.shown and bar.BorderShield.alpha == 0, "precog shield: hidden without a cast, Blizzard's own shield gone")
+  local through
+  p.SetAlphaFromBoolean = function(_, f, a, b) through = rawequal(f, FLAG) and a == 1 and b == 0 end
+  cast()
+  check(p.shown and through and asked and rawequal(asked[1], FLAG) and asked[2] == 1 and asked[3] < 0.1
+    and rawequal(bar.lensGap.value, SECRET), "precog shield: shown and spaced by the hidden flag, unread")
+  check(bar.Text.points[1][2] == bar.lensGap.fill, "precog shield: the spell name follows the space")
+  bar.Icon:SetShown(false)
+  check(bar.Icon.shown, "precog shield: the spell's icon stays on casts you can't kick")
+  bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "nameplate34")
+  check(p.alpha == 1 and bar.lensGap.value == 1, "precog shield: Precognition gained mid-cast")
+  bar.hooks.OnEvent(bar, "UNIT_SPELLCAST_INTERRUPTIBLE", "nameplate34")
+  check(p.alpha == 0 and bar.lensGap.value < 0.1, "precog shield: gone when it can be kicked again")
+  stop("UNIT_SPELLCAST_INTERRUPTED", "Player-1")
+  check(not p.shown and bar.Text.points[1][2] ~= bar.lensGap.fill, "precog shield: gone on a kicked cast")
+  bar:SetUnit("nameplate34")
+  apply({ isEnemy = true, isPlayer = false })
+  check(not p.shown and p.container.enabled == false and bar.lensGap == nil, "precog shield: players only")
+  apply(enemy); c.precogShield = false; apply(enemy); cast()
+  check(not p.shown and p.container.enabled == false and bar.lensGap == nil and bar.BorderShield.alpha == 0, "precog shield: off, no shield at all")
+  -- The samples: a third cast under Precognition, only with the option on.
+  local function phases()
+    local s, seen = {}, false
+    for _ = 1, 100 do local _, _, precog = ns.Cast.SampleStep(s, 0.1, 2.5) seen = seen or precog end
+    return seen
+  end
+  check(not phases(), "sample cast: no Precognition cast with the shield off")
+  c.precogShield = true
+  check(phases(), "sample cast: a Precognition cast with the shield on")
+  check(#(ns.state.errors or {}) == errs, "precog shield: no errors")
+  bar.casting = nil
+  c.precogShield, issecretvalue, UnitCastingInfo, C_CurveUtil, CreateFrame = keepShield, keepSecret, keepInfo, keepCurve, keepFrame
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate34")
+  WORLD.units.nameplate34 = nil
+  for key, v in pairs(keep) do c[key] = v end
+end
+
+-- MiniAuras: Lens Plates draws no CC or defensive icons itself, and fits in with it.
+do
+  check(ns.db.auras == nil and ns.defaults.auras == nil, "MiniAuras: no icon settings of our own")
+  local errs = #(ns.state.errors or {})
+  WORLD.instance, WORLD.instanceID = "none", nil
+  WORLD.units.nameplate33 = { player = true, name = "Auraguy", class = "MAGE" }
+  fire("PLAYER_ENTERING_WORLD") fire("NAME_PLATE_UNIT_ADDED", "nameplate33")
+  local plate = PLATES.nameplate33
+  local info = { isEnemy = true, isPlayer = true }
+  local addons, inInstance = C_AddOns, IsInInstance
+  C_AddOns = { IsAddOnLoaded = function(n) return n == "MiniAuras" end }
+  IsInInstance = function() return true, "arena" end
+  local bar1, bar2 = { Enabled = true, ShowCrowdControl = true }, { Enabled = true, ShowDefensives = true, ShowImportant = true }
+  local mini = { Enabled = { Arena = true, World = false }, Enemy = { Bar1 = bar1, Bar2 = bar2 }, Friendly = {} }
+  -- Test mode sketches its bars on a friendly target shown as an enemy, and only there.
+  local realFriend = UnitIsFriend
+  UnitIsFriend = function() return true end
+  mini.Enabled.Arena, mini.Enemy.Bar1.Grow, mini.Enemy.Bar2.Grow, mini.Enemy.Bar2.Icons = true, "LEFT", "RIGHT", { Size = 30, Spacing = 3 }
+  MiniAurasDB = { Modules = { Nameplates = mini } }
+  ns.testMode = true
+  ns.Auras.Apply(plate, "nameplate33", info)
+  local sketch = plate.UnitFrame.lensMini
+  check(sketch and sketch:IsShown() and #sketch.bars.Bar1.samples == 1 and #sketch.bars.Bar2.samples == 2, "MiniAuras: its bars sketched on a friendly target")
+  local second = sketch and sketch.bars.Bar2.samples[2]
+  check(second and second.w == 30 and second.points[1][4] == 33, "MiniAuras: at its size and spacing")
+  UnitIsFriend = function() return false end
+  ns.Auras.Apply(plate, "nameplate33", info)
+  check(not sketch:IsShown(), "MiniAuras: nothing sketched on a real enemy")
+  UnitIsFriend, ns.testMode = realFriend, false
+  mini.AnchorToHealthBar, MiniAurasDB = false, { Modules = { Nameplates = mini } }
+  ns.Auras.LineUpMiniAuras()
+  check(mini.AnchorToHealthBar == true, "MiniAuras: the button makes it follow our bars")
+  mini.AnchorToHealthBar = nil
+  ns.Auras.LineUpMiniAuras()
+  check(mini.AnchorToHealthBar == nil, "MiniAuras: a setting we don't know is left alone")
+  C_AddOns, IsInInstance, MiniAurasDB = addons, inInstance, nil
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate33")
+  WORLD.units.nameplate33 = nil
+  check(#(ns.state.errors or {}) == errs, "MiniAuras: no errors")
+end
+
+-- Messages: on screen, news only while switched on, long answers in the window.
+do
+  local said = {}
+  ns.Notice.Echo = function(t) said[#said + 1] = t end
+  ns.db.messages.enabled = false
+  ns.Print("news", true)
+  check(#said == 0, "messages: news off")
+  ns.Print("answer")
+  check(#said == 1 and ns.Notice.toast.shown, "messages: answers always show")
+  ns.db.messages.enabled = true
+  SlashCmdList.LENSPLATES("cvars")
+  check(ns.Notice.window and ns.Notice.window.shown and ns.Notice.window.text:find("nameplateShowAll"), "messages: a long answer opens in the window")
+  ns.Notice.Echo = nil
+end
+
+-- Diminishing returns.
+do
+  local errs = #(ns.state.errors or {})
+  local realTime, realSpell = GetTime, C_Spell
+  local now = 1000
+  GetTime = function() return now end
+  -- Blizzard's tray: one icon per kind, made when needed; countdown only after the CC ends.
+  local function Item()
+    local item = CreateFrame("Frame")
+    item.Icon, item.Cooldown = item:CreateTexture(), CreateFrame("Cooldown")
+    item.UpdateState = function(self, st) if st.count then self.Cooldown:SetCooldown(SECRET, SECRET) else self.Cooldown:Clear() end end
+    item.Reset = function() end
+    item.Icon:SetTexture(SECRET)
+    return item
+  end
+  local children, byKind = {}, {}
+  local tray = CreateFrame("Frame")
+  tray.GetChildren = function() return unpack(children) end
+  tray.UpdateOrAddTrayItem = function(self, st)
+    if not byKind[st.kind] then byKind[st.kind] = Item() children[#children + 1] = byKind[st.kind] end
+    byKind[st.kind]:UpdateState(st)
+  end
+  CompactArenaFrameMember1 = { SpellDiminishStatusTray = tray }
+  WORLD.instance, WORLD.instanceID = "arena", 9001
+  WORLD.arena = { arena1 = { player = true, name = "Drtarget", class = SECRET } }
+  WORLD.units = { nameplate41 = { player = true, name = "Drtarget", class = SECRET }, nameplate42 = { player = true, name = "Drother", class = SECRET } }
+  fire("PLAYER_ENTERING_WORLD")
+  local drEvent = ns.DR.frame.scripts.OnEvent
+  drEvent(ns.DR.frame, "PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate41") fire("NAME_PLATE_UNIT_ADDED", "nameplate42")
+  local h, other = PLATES.nameplate41.UnitFrame.lensDR, PLATES.nameplate42.UnitFrame.lensDR
+  check(h and h.index == 1 and not h.shown, "DR: nothing shown at full")
+  tray:UpdateOrAddTrayItem({ kind = "stun", isImmune = SECRET })
+  local s = h.slots[1]
+  check(h.shown and s and s.shown and s.cooldown == nil and not s.cd.cooldown, "DR arena: icon while the CC runs, no time yet")
+  check(rawequal(s.tex.texture, SECRET) and rawequal(s.border.colorFrom[1], SECRET) and rawequal(s.marks.immune.alphaFrom[1], SECRET), "DR arena: hidden icon and flag passed on unread")
+  check(s.marks.immune.alphaFrom[2] == 1 and s.marks.half.alphaFrom[2] == 0, "DR arena: immune shows X, half shows the half mark")
+  check(not other.shown, "DR arena: only on that opponent")
+  now = 1004
+  tray:UpdateOrAddTrayItem({ kind = "stun", isImmune = SECRET, count = true })
+  check(s.cd.cooldown and s.cd.cooldown[1] == 1004 and math.abs(s.cd.cooldown[2] - 20.3) < 0.01, "DR arena: 20 seconds from when it ended")
+  tray:UpdateOrAddTrayItem({ kind = "inc", isImmune = SECRET })
+  check(h.slots[2] and h.slots[2].shown, "DR arena: second kind beside the first")
+  now = 1010
+  byKind.stun:Reset() byKind.inc:Reset()
+  ns.RefreshAll()
+  check(h.slots[2].shown, "DR arena: kept when Blizzard's frame hides early")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate41")
+  check(not h.shown, "DR: cleared with the plate")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate41")
+  check(h.shown and h.slots[2].shown, "DR: back with the plate")
+  now = 1025
+  ns.RefreshAll()
+  check(h.slots[1].shown and not h.slots[2].shown, "DR: a kind that ran out goes")
+  drEvent(ns.DR.frame, "ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+  check(not h.shown, "DR arena: a new round starts at full")
+
+  -- Battleground: your own casts, matched by spell name and player name.
+  C_Spell = setmetatable({ GetSpellName = function(id) return ({ [118] = "Polymorph", [605] = "Mind Control", [408] = "Kidney Shot" })[id] end,
+    GetSpellTexture = function(id) return "tex" .. id end }, { __index = realSpell })
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "pvp", 9002, {}
+  fire("PLAYER_ENTERING_WORLD") ns.RefreshAll()
+  local function cast(id, guid, name)
+    drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", name or "Drtarget", guid, id)
+    drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", guid, id)
+  end
+  cast(118, "a")
+  s = h.slots[1]
+  check(h.shown and s.tex.texture == "tex118" and s.marks.half.alpha == 1 and s.marks.immune.alpha == 0, "DR battleground: half after one Polymorph")
+  now = now + 5 cast(118, "b")
+  check(s.marks.immune.alpha == 1 and s.marks.half.alpha == 0 and s.border.color[1] == ns.db.dr.immuneColor.r, "DR battleground: immune after two")
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", "Drtarget", "c", 408)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_FAILED", "player", "c", 408)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "c", 408)
+  check(not (h.slots[2] and h.slots[2].shown), "DR battleground: a failed cast doesn't count")
+  cast(118, "d", "Drother")
+  check(other.shown and other.slots[1].marks.half.alpha == 1, "DR battleground: each player has their own")
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", SECRET, SECRET, SECRET)
+  now = now + 40 ns.RefreshAll()
+  check(not h.shown, "DR battleground: back to full")
+  -- A channel that outlasts the usual length: time starts when it stops.
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SENT", "player", "Drtarget", "e", 605)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_CHANNEL_START", "player", "e", 605)
+  drEvent(ns.DR.frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "e", 605)
+  check(h.shown and not s.cd.cooldown, "DR: no time while Mind Control channels")
+  now = now + 12 drEvent(ns.DR.frame, "UNIT_SPELLCAST_CHANNEL_STOP", "player", "e", 605)
+  check(s.cd.cooldown and s.cd.cooldown[1] == now, "DR: time starts when the channel stops")
+
+  -- Under the cast bar while it shows; above the class icon; options.
+  local uf = PLATES.nameplate41.UnitFrame
+  uf.CastBarsContainer.castBar:Show() ns.RefreshAll()
+  check(h.points[1][2] == uf.CastBarsContainer.castBar, "DR: below the cast bar")
+  uf.CastBarsContainer.castBar:Hide() ns.RefreshAll()
+  check(h.points[1][2] == uf.healthBar, "DR: below the health bar")
+  ns.db.dr.place, ns.db.dr.mark = "above", false ns.RefreshAll()
+  check(h.points[1][1] == "BOTTOM" and not s.marks.half.shown, "DR: above, without marks")
+  ns.db.dr.enabled = false ns.RefreshAll()
+  check(not h.shown, "DR: off")
+  CVARS = CVARS or {} CVARS.spellDiminishPVPOnlyTriggerableByMe = "0"
+  ns.db.dr.place, ns.db.dr.mark, ns.db.dr.enabled, ns.db.dr.mineOnly = "under", true, true, true
+  ns.UpdateCVars()
+  check(CVARS.spellDiminishPVPOnlyTriggerableByMe == "1", "DR: the game's own-kinds option")
+  ns.db.dr.mineOnly = false
+  drEvent(ns.DR.frame, "PLAYER_ENTERING_WORLD")
+  check(#(ns.state.errors or {}) == errs, "DR: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate41") fire("NAME_PLATE_UNIT_REMOVED", "nameplate42")
+  WORLD.units, WORLD.instance = {}, "none"
+  fire("PLAYER_ENTERING_WORLD")
+  GetTime, C_Spell, CompactArenaFrameMember1 = realTime, realSpell, nil
+end
+
+-- Target count.
+do
+  local errs = #(ns.state.errors or {})
+  local TC = ns.TargetCount
+  local raid, size, realIs, realTest = false, 3, UnitIsUnit, ns.testMode
+  ns.testMode = nil
+  IsInRaid = function() return raid end
+  GetNumGroupMembers = function() return size end
+  UnitIsUnit = function(a, b) return a == b or (a == "raid2" and b == "player") end
+  local function event(...) TC.frame.scripts.OnEvent(TC.frame, ...) end
+  local function tick(t) TC.frame.scripts.OnUpdate(TC.frame, t or 0.01) end
+  WORLD.instance, WORLD.instanceID, WORLD.arena = "arena", 9101, {}
+  local foe = { player = true, name = "Focused", class = "MAGE" }
+  local foe2 = { player = true, name = "Ignored", class = "MAGE" }
+  WORLD.units = { nameplate51 = foe, nameplate52 = foe2, player = { player = true, name = "Me", class = "MAGE" },
+    target = foe, party1 = { player = true, name = "A", class = "WARRIOR", friend = true }, party1target = foe,
+    party2 = { player = true, name = "B", class = "HUNTER", friend = true } }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51") fire("NAME_PLATE_UNIT_ADDED", "nameplate52")
+  tick()
+  local uf = PLATES.nameplate51.UnitFrame
+  local h, h2 = uf.lensTargets, PLATES.nameplate52.UnitFrame.lensTargets
+  local function pips(x) local n = 0 for _, p in ipairs(x.pips) do if p.fill.shown then n = n + 1 end end return x.shown and n or 0 end
+  check(pips(h) == 2 and pips(h2) == 0, "target count: you and a teammate, nothing on the other")
+  check(h.points[1][1] == "LEFT" and h.points[1][2] == uf.lensHolder.icon, "target count: beside the class icon")
+  WORLD.units.party2target = foe
+  event("UNIT_TARGET", "party2") tick()
+  check(pips(h) == 3, "target count: a teammate swaps on")
+  WORLD.units.party2target = foe2
+  event("UNIT_TARGET", "nameplate52") tick()
+  check(pips(h) == 3, "target count: others' targets don't trigger a count")
+  tick(0.5)
+  check(pips(h) == 2 and pips(h2) == 1, "target count: counted again twice a second")
+  WORLD.units.party1target = { player = true, name = SECRET, class = SECRET }
+  tick(0.5)
+  check(pips(h) == 1, "target count: a hidden name is left out, not guessed")
+  WORLD.units.party1target = foe
+  -- A raid holds you as well: counted once.
+  raid, size = true, 8
+  WORLD.units.raid2, WORLD.units.raid2target = WORLD.units.player, foe
+  for i = 1, 8 do if i ~= 2 then WORLD.units["raid" .. i] = WORLD.units.party1 WORLD.units["raid" .. i .. "target"] = foe end end
+  tick(0.5)
+  check(pips(h) == 5, "target count: five pips at most")
+  ns.db.targets.style = "number" ns.RefreshAll() tick()
+  check(h.text.shown and h.text.text == "8" and not h.pips[1].fill.shown, "target count: a number, you once")
+  ns.db.targets.you = false ns.RefreshAll() tick()
+  check(h.text.text == "7", "target count: without you")
+  ns.db.targets.you, ns.db.targets.style, ns.db.targets.min = true, "pips", 2
+  raid, size = false, 3
+  ns.RefreshAll() tick()
+  check(pips(h) == 2 and pips(h2) == 0, "target count: shows from two")
+  ns.db.targets.min = 1
+  -- Places, and what they fall back to.
+  ns.db.targets.place = "corner" ns.RefreshAll()
+  check(h.points[1][1] == "CENTER" and h.points[1][2] == uf.lensHolder.icon, "target count: icon corner")
+  ns.db.targets.place = "bar" ns.RefreshAll()
+  check(h.points[1][2] == uf.healthBar, "target count: on the bar")
+  ns.db.targets.place = "name" ns.RefreshAll()
+  local hid = uf.lensHolder.hidName
+  check(h.points[1][2] == ((uf.name.lensPlace and not hid) and uf.name or uf.lensHolder.icon), "target count: after the name, or the icon")
+  ns.db.targets.place = "icon" ns.db.icons.enabled, ns.db.healer.enabled = false, false ns.RefreshAll()
+  check(h.points[1][1] == "BOTTOM", "target count: no icon, takes its place")
+  ns.db.icons.enabled, ns.db.healer.enabled = true, true ns.RefreshAll()
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51")
+  check(not h.shown and not h.on, "target count: cleared with the plate")
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51") tick()
+  check(pips(h) == 2, "target count: back with the plate")
+  ns.db.targets.enabled = false ns.RefreshAll()
+  check(not h.shown, "target count: off")
+  ns.db.targets.enabled = true
+  WORLD.instance = "none" fire("PLAYER_ENTERING_WORLD") ns.RefreshAll()
+  check(not h.shown, "target count: PvP only by default")
+  check(#(ns.state.errors or {}) == errs, "target count: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51") fire("NAME_PLATE_UNIT_REMOVED", "nameplate52")
+  WORLD.units, UnitIsUnit, ns.testMode, IsInRaid, GetNumGroupMembers = {}, realIs, realTest, nil, nil
+end
+
+-- Targeted by (TargetedBy.lua)
+do
+  local errs = #(ns.state.errors or {})
+  local By, db = ns.TargetedBy, ns.db.targetedBy
+  local realIs, realEnemy, realTest, realTab, realTimer, realSpec = UnitIsUnit, UnitIsEnemy, ns.testMode, ns.previewTab, C_Timer, GetArenaOpponentSpec
+  local realCurve = C_CurveUtil
+  ns.testMode, ns.previewTab = nil, nil
+  local onMe, tick, cancelled = {}, nil, 0
+  UnitIsUnit = function(a, b) if b == "player" and a:find("target$") then return onMe[a:gsub("target$", "")] end return a == b end
+  UnitIsEnemy = function(_, u) local x = WORLD.units[u] or WORLD.arena[u] return x and not x.friend or false end
+  C_Timer = { NewTicker = function(_, fn) tick = fn return { Cancel = function() tick = nil cancelled = cancelled + 1 end } end, After = function() end }
+  local curved
+  C_CurveUtil = { EvaluateColorValueFromBoolean = function(v, a, b) curved = { v, a, b } return SECRET end }
+  local function event(...) By.frame.scripts.OnEvent(By.frame, ...) end
+  local function lit() local s = "" for i, spot in ipairs(By.row.spots) do s = s .. (not spot.shown and "" or rawequal(spot.alpha, SECRET) and "s" or spot.alpha == 1 and "1" or "0") end return s end
+
+  check(ns.defaults.targetedBy.enabled == false and not (By.row and By.row.shown), "targeted by: off by default")
+  WORLD.instance, WORLD.instanceID = "pvp", 9201
+  local a, b = { player = true, name = "Aone", class = "MAGE" }, { player = true, name = "Btwo", class = "ROGUE" }
+  WORLD.units = { nameplate1 = a, nameplate2 = b, nameplate3 = { player = true, name = "Pal", class = "PRIEST", friend = true },
+    nameplate4 = { name = "Boar" }, target = a, party1target = { player = true, name = "Cfar", class = "HUNTER" } }
+  fire("PLAYER_ENTERING_WORLD")
+  check(not tick, "targeted by: nothing runs while it is off")
+  onMe.nameplate1, onMe.nameplate2, onMe.party1target = true, false, SECRET
+  ns.Options.SetValue("targetedBy.enabled", true)
+  check(tick and By.row.shown and lit() == "10s", "targeted by: enemy players once each, no allies or creatures (" .. lit() .. ")")
+  check(rawequal(curved[1], SECRET) and curved[2] == 1 and curved[3] == 0, "targeted by: a hidden answer goes to the game unread")
+  check(By.row.spots[1].class == "MAGE" and By.row.spots[3].class == "HUNTER", "targeted by: class of each")
+  check(not By.row.sample and not By.row.handle.shown, "targeted by: no samples in a match")
+  -- Spots don't move when someone leaves; the next enemy takes the free one.
+  WORLD.units.nameplate1, WORLD.units.target = nil, nil
+  event("NAME_PLATE_UNIT_REMOVED") tick()
+  check(not By.row.spots[1].shown and By.row.spots[2].class == "ROGUE", "targeted by: others keep their spot")
+  WORLD.units.nameplate5 = { player = true, name = "Dnew", class = SECRET }
+  onMe.nameplate5 = true
+  event("NAME_PLATE_UNIT_ADDED") tick()
+  check(By.row.spots[1].shown and By.row.spots[1].class == "?" and By.row.spots[1].alpha == 1, "targeted by: hidden class is grey, still lit")
+  WORLD.scores = { { name = "Dnew", classToken = "DRUID" } }
+  ns.Data.scoreDirty = true ns.Data.Update() event("GROUP_ROSTER_UPDATE") tick()
+  check(By.row.spots[1].class == "DRUID", "targeted by: class from the scoreboard")
+  WORLD.scores = {}
+  -- Settings.
+  ns.Options.SetValue("targetedBy.dim", 20)
+  check(By.row.spots[2].alpha == 0.2 and By.row.strip.shown, "targeted by: dimmed, on a strip")
+  ns.Options.SetValue("targetedBy.dim", 0)
+  check(By.row.spots[2].alpha == 0 and not By.row.strip.shown, "targeted by: no strip behind hidden spots")
+  ns.Options.SetValue("targetedBy.max", 1)
+  check(By.row.spots[1].shown and not By.row.spots[2].shown, "targeted by: no more than asked for")
+  ns.Options.SetValue("targetedBy.max", 8)
+  ns.Options.SetValue("targetedBy.style", "icons")
+  check(By.row.spots[2].icon.shown and not By.row.spots[2].fill.shown, "targeted by: class icons")
+  ns.Options.SetValue("targetedBy.style", "squares")
+  for grow, side in pairs({ RIGHT = "LEFT", LEFT = "RIGHT", UP = "BOTTOM", DOWN = "TOP" }) do
+    ns.Options.SetValue("targetedBy.grow", grow)
+    check(By.row.points[1][1] == side and By.row.spots[2].points[1][1] == side, "targeted by: grows " .. grow)
+  end
+  ns.Options.SetValue("targetedBy.grow", "RIGHT")
+  -- Setting it up: samples to drag, and where it is dropped is saved.
+  ns.previewTab = "targetedBy" By.Refresh()
+  check(By.row.sample and not tick and By.row.handle.shown and lit() == "10010010", "targeted by: samples on its settings page (" .. lit() .. ")")
+  check(By.row.spots[2].alpha == 0.2, "targeted by: hidden spots show faintly while setting up")
+  local w = By.row.w
+  By.row.GetCenter = function() return 500 + w / 2, 300.4 end
+  By.row.GetWidth = function() return w end
+  local realParent = UIParent
+  UIParent = { GetCenter = function() return 800, 400 end }
+  By.row.scripts.OnDragStop(By.row)
+  check(db.x == -300 and db.y == -100, "targeted by: dropped place saved (" .. db.x .. ", " .. db.y .. ")")
+  UIParent = realParent
+  ns.previewTab = nil By.Refresh()
+  check(tick and not By.row.sample, "targeted by: live again when the page closes")
+  -- Arena units, one spot each even with hidden names.
+  WORLD.units = {}
+  WORLD.instance, WORLD.instanceID = "arena", 9202
+  WORLD.arena = { arena1 = { player = true, name = SECRET, class = "MAGE" }, arena2 = { player = true, name = SECRET, class = SECRET } }
+  GetArenaOpponentSpec = function() return 257 end
+  onMe.arena1, onMe.arena2 = false, true
+  fire("PLAYER_ENTERING_WORLD") tick()
+  check(lit() == "01", "targeted by: arena opponents (" .. lit() .. ")")
+  WORLD.arena, WORLD.instance = {}, "none"
+  fire("PLAYER_ENTERING_WORLD")
+  check(not By.row.shown and not tick, "targeted by: PvP only by default")
+  local page = ns.Options.Page("targetedBy")
+  page:Show() page.scripts.OnShow(page)
+  check(page.preview.row and page.preview.row.shown and not page.preview.ally.shown, "targeted by: the page previews the row")
+  page:Hide() page.scripts.OnHide(page)
+  ns.Options.SetValue("targetedBy.enabled", false)
+  check(not By.row.shown, "targeted by: off")
+  check(#(ns.state.errors or {}) == errs, "targeted by: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  ns.db.targetedBy.x, ns.db.targetedBy.y = ns.defaults.targetedBy.x, ns.defaults.targetedBy.y
+  UnitIsUnit, UnitIsEnemy, ns.testMode, ns.previewTab, C_Timer, GetArenaOpponentSpec, C_CurveUtil = realIs, realEnemy, realTest, realTab, realTimer, realSpec, realCurve
+  WORLD.units = {}
+end
+
+-- Out of range (Range.lua)
+do
+  local realTime, realSpell, realIsUnit, realKnown, realUnitClass = GetTime, C_Spell, UnitIsUnit, IsPlayerSpell, UnitClass
+  local errs = #(ns.state.errors or {})
+  local now, reach, asked, dead, target = 100, {}, nil, false, nil
+  GetTime = function() return now end
+  IsPlayerSpell = function(id) return id == 116 or id == 2139 end
+  UnitClass = function(u) if u == "player" then return "Mage", "MAGE", 8 end return realUnitClass(u) end
+  UnitIsUnit = function(a, b) if b == "target" then return a == target end return realIsUnit(a, b) end
+  C_Spell = setmetatable({ GetSpellInfo = function(id) return { minRange = 0, maxRange = 40 } end,
+    IsSpellInRange = function(id, unit) asked = id return reach[unit] end }, { __index = realSpell })
+  local realDead = UnitIsDeadOrGhost
+  UnitIsDeadOrGhost = function(u) if u == "player" then return dead end return realDead(u) end
+  WORLD.instance, WORLD.instanceID = "pvp", 9101
+  WORLD.units = { nameplate51 = { name = "Farone", player = true, class = "MAGE" }, nameplate52 = { name = "Nearone", player = true, class = "ROGUE" },
+    nameplate53 = { name = "Mate", player = true, friend = true, class = "PRIEST" } }
+  reach = { nameplate51 = false, nameplate52 = true, nameplate53 = false }
+  ns.Range.Forget()
+  fire("PLAYER_ENTERING_WORLD")
+  for i = 51, 53 do fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+  local far, near, mate = PLATES.nameplate51.UnitFrame, PLATES.nameplate52.UnitFrame, PLATES.nameplate53.UnitFrame
+  local ignore
+  far.CastBarsContainer.SetIgnoreParentAlpha = function(_, v) ignore = v end
+  ns.RefreshAll()
+  check(far.alpha == 0.5 and near.alpha == 1 and mate.alpha == 1, "range: only the enemy out of range fades")
+  check(asked == 116 and ignore == true and far.CastBarsContainer.alpha == 1, "range: measured with Frostbolt, casts stay bright")
+  -- The edge of range: one miss isn't enough, back in range is at once.
+  reach.nameplate52 = false ns.Range.Tick()
+  check(near.alpha == 1, "range: one miss doesn't fade")
+  ns.Range.Tick() ns.Range.Tick()
+  check(near.alpha == 0.5, "range: three misses do")
+  reach.nameplate52 = true ns.Range.Tick()
+  check(near.alpha == 1, "range: back in range at once")
+  far.alpha = 1 ns.Range.Tick()
+  check(far.alpha == 0.5, "range: Blizzard's reset is undone")
+  reach.nameplate51 = nil ns.Range.Tick()
+  check(far.alpha == 1 and ignore == false, "range: unknown stays bright")
+  -- With the game's own fading: never below 30% in all.
+  reach.nameplate51 = false
+  PLATES.nameplate51.alpha = 0.5
+  for _ = 1, 3 do ns.Range.Tick() end
+  check(math.abs(far.alpha - 0.6) < 1e-9 and far.CastBarsContainer.alpha == 0.5, "range: stops at 30% together with the game's fading")
+  PLATES.nameplate51.alpha = SECRET ns.Range.Tick()
+  check(far.alpha == 0.5, "range: a hidden plate opacity is never read")
+  PLATES.nameplate51.alpha = 1
+  target = "nameplate51" ns.Range.Tick()
+  check(far.alpha == 1, "range: your target never fades")
+  ns.db.range.keepTarget = false for _ = 1, 3 do ns.Range.Tick() end
+  check(far.alpha == 0.5, "range: your target fades when asked to")
+  ns.db.range.keepTarget, target = true, nil
+  dead = true ns.Range.Tick()
+  check(far.alpha == 1, "range: nothing fades while you are dead")
+  dead = false
+  reach.nameplate51 = SECRET ns.Range.Tick()
+  check(rawequal(far.alphaFrom[1], SECRET) and far.alphaFrom[2] == 1 and far.alphaFrom[3] == 0.5, "range: a hidden answer goes to the game unread")
+  reach.nameplate51 = false
+  ns.db.range.by = "kick" ns.UpdateCVars() ns.RefreshAll()
+  check(asked == 2139, "range: measured with your kick")
+  ns.db.range.by = "spell" ns.UpdateCVars()
+  -- A pooled frame goes back clean.
+  for _ = 1, 3 do ns.Range.Tick() end
+  check(far.alpha == 0.5, "range: faded before its unit leaves")
+  local plate = PLATES.nameplate51
+  plate.UnitFrame = nil
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate51")
+  check(far.alpha == 1 and not far.lensRange.on, "range: a frame given back is bright")
+  plate.UnitFrame = far
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate51")
+  check(far.alpha == 0.5, "range: a new plate out of range fades at once")
+  ns.db.range.enabled = false ns.RefreshAll()
+  check(far.alpha == 1, "range: off")
+  ns.db.range.enabled = true
+  IsPlayerSpell = function() return false end
+  ns.Range.Forget() ns.RefreshAll()
+  check(far.alpha == 1 and ns.Range.Spell() == nil, "range: no spell to measure with, nothing fades")
+  check(#(ns.state.errors or {}) == errs, "range: no errors")
+  for i, e in ipairs(ns.state.errors or {}) do if i <= #ns.state.errors - errs then print(e) end end
+  for i = 51, 53 do fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+  WORLD.units, WORLD.instance = {}, "none"
+  GetTime, C_Spell, UnitIsUnit, IsPlayerSpell, UnitClass, UnitIsDeadOrGhost = realTime, realSpell, realIsUnit, realKnown, realUnitClass, realDead
+  ns.Range.Forget()
+  fire("PLAYER_ENTERING_WORLD")
+end
+
+-- Settings that can't change anything right now are greyed out, and the preview shows class bars.
+do
+  local rows = {}
+  for _, tab in ipairs(ns.Options.TABS) do for _, row in ipairs(tab.rows) do if row[1] then rows[row[1]] = row end end end
+  local function off(path) return rows[path].disabled ~= nil and rows[path].disabled() and true or false end
+  local s, c, f = ns.db.style, ns.db.cast, ns.db.friends
+  local was = { s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars }
+  s.stackEnemies, s.stackFriends = false, false
+  check(off("style.overlapV") and off("style.stackBy"), "options: stacking off greys its spacing")
+  s.stackEnemies = true
+  check(not off("style.overlapV") and not off("style.stackBy"), "options: stacking on wakes it")
+  c.enabled, c.enemy, c.friendly, c.kickCheck = true, false, true, true
+  check(off("cast.kickCheck") and off("cast.noKick") and off("cast.precogShield") and not off("cast.height"), "options: kick settings need enemy cast bars")
+  c.friendly = false
+  check(off("cast.height") and not off("cast.enemy") and not off("cast.friendly"), "options: no cast bars, nothing to style")
+  c.enemy = true
+  check(not off("cast.kickCheck") and not off("cast.noKick"), "options: kick settings wake with enemy cast bars")
+  f.enabled, f.hideBars = false, false
+  check(off("friends.nameSize"), "options: ally name size needs allies as names")
+  f.hideBars, f.where = true, "always"
+  check(off("style.friendlyClassBars") and not off("friends.nameSize"), "options: no ally bars to colour")
+  local sync = rows["style.matchBGLens"]
+  check((sync.when() and true or false) == ns.Style.HasBGLens(), "options: Sync Lens styling only shows with BG Lens")
+  local plate = ns.API.CreateSamplePlate(UIParent)
+  local r
+  plate.bar.SetStatusBarColor = function(_, red) r = red end
+  s.enemyClassBars = false ns.API.DrawSamplePlate(plate, "enemy")
+  local plain = r
+  s.enemyClassBars = true ns.API.DrawSamplePlate(plate, "enemy")
+  check(plain == 0.8 and r == RAID_CLASS_COLORS.WARRIOR.r, "preview: class-coloured enemy bar")
+  s.stackEnemies, s.stackFriends, c.enabled, c.enemy, c.friendly, c.kickCheck, f.enabled, f.hideBars, f.where, s.enemyClassBars, s.friendlyClassBars = unpack(was, 1, 11)
+end
+
+-- 0.5.8: messages move down in saved profiles, unless the player placed them. Last, as it loads another save.
+LensPlatesDB = { profiles = { Default = { messages = { enabled = true, top = 150, x = 0, size = 18 } },
+  Mine = { messages = { top = 150, x = 40 } }, Low = { messages = { top = 400, x = 0 } } } }
+fire("ADDON_LOADED", "LensPlates")
+check(ns.db.messages.top == 290 and ns.db.messages.size == 18, "messages: moved below BG Lens's, text size kept")
+check(LensPlatesDB.profiles.Mine.messages.top == 150 and LensPlatesDB.profiles.Low.messages.top == 400, "messages: a place of your own is kept")
+ns.db.messages.top = 150
+fire("ADDON_LOADED", "LensPlates")
+check(ns.db.messages.top == 150, "messages: moved once only")
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 return fails

@@ -3,11 +3,12 @@
 -- has confirmed it is not secret. Secret values may only be handed to Blizzard widgets.
 
 local ADDON, ns = ...
+local L = ns.L
 LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.3.96"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "0.4.6"
 
 local issecret = issecretvalue or function() return false end
 
@@ -95,13 +96,23 @@ function ns.ShowsHere(where)
 	return match[ns.context or ns.Context()] == true
 end
 
+-- Which features the open settings page shows samples of (ns.previewTab is the page's key).
+local PAGE_SHOWS = { show = { range = true }, who = { targets = true, targetedBy = true }, matches = { arena = true, bgs = true } }
+
 -- Arena numbers only mean something in an arena (Solo Shuffle included). Test mode's sample
 -- numbers show only while the Arena settings page is open, and never in a battleground or
 -- Blitz; in an arena only the real numbers show.
+function ns.PreviewShows(feature)
+	local page = ns.previewTab
+	if page == nil then return false end
+	local more = PAGE_SHOWS[page]
+	return page == feature or (more ~= nil and more[feature] == true)
+end
+
 function ns.TestShowsArenaNumbers()
 	local where = ns.context
 	if where == "arena" or where == "bg" or where == "blitz" then return false end
-	return ns.previewTab == "arena"
+	return ns.PreviewShows("arena")
 end
 
 -- The icon slot's settings. Arenas use the Icons page like everywhere else (0.3.91).
@@ -116,7 +127,7 @@ function ns.TestShowsCarriers()
 	local where = ns.context
 	if where == "bg" or where == "blitz" then return true end
 	if where == "arena" then return false end
-	if ns.previewTab == "bgs" then return true end
+	if ns.PreviewShows("bgs") then return true end
 	return not (ns.db and ns.db.arena and ns.db.arena.enabled)
 end
 
@@ -146,13 +157,15 @@ ns.defaults = {
 		enabled = true, enemy = true, friendly = true, height = 0, width = 0, texture = "blizzard",
 		showName = true, showTarget = true, showIcon = true, textSize = 0, iconSize = 0,
 		timer = true, highlightImportant = true, highlightOnMe = true, spark = "pip",
-		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", font = "names", outline = "OUTLINE",
+		iconPlace = "left", textAlign = "CENTER", targetPlace = "right", whoKicked = "icon", font = "names", outline = "OUTLINE",
 		interruptible = { r = 0.2, g = 0.75, b = 0.25 },
 		uninterruptible = { r = 0.55, g = 0.55, b = 0.55 },
 		channel = { r = 0.2, g = 0.75, b = 0.25 },
 		interrupted = { r = 0.9, g = 0.15, b = 0.15 },
 		kickCheck = true, noKick = { r = 0.6, g = 0.35, b = 0.9 },
-		immuneCheck = true, immune = { r = 0.35, g = 0.75, b = 1 },
+		kickLine = true, kickLineColor = { r = 1, g = 0.95, b = 0.7 },
+		kickIcon = "always", kickIconPlace = "right", kickIconSize = 0,
+		precogShield = true,
 	},
 	target = {
 		enabled = true, height = 0, border = true, borderSize = 2, borderColor = { r = 1, g = 1, b = 1 }, outline = true,
@@ -175,6 +188,26 @@ ns.defaults = {
 		-- their own position.
 		allies = true, allyMode = "prefix",
 	},
+	-- Diminishing returns on enemies (DR.lua).
+	dr = {
+		enabled = true, where = "pvp", place = "under", size = 20, x = 0, y = 0, mark = true, timer = true,
+		mineOnly = false,
+		halfColor = { r = 1, g = 0.59, b = 0.12 }, immuneColor = { r = 0.94, g = 0.16, b = 0.16 },
+	},
+	-- How many of your team are on an enemy (TargetCount.lua).
+	targets = {
+		enabled = true, where = "pvp", you = true, min = 1, style = "pips", place = "icon", size = 9, x = 0, y = 0,
+		classColors = true, color = { r = 1, g = 0.73, b = 0.37 }, badge = true,
+	},
+	-- Enemies out of range fade (Range.lua).
+	range = { enabled = true, where = "pvp", alpha = 50, by = "spell", keepCasts = true, keepTarget = true },
+	-- Which enemies are targeting you, as a row on screen (TargetedBy.lua).
+	targetedBy = {
+		enabled = false, where = "pvp", style = "squares", dim = 0, strip = true, size = 14, gap = 4, max = 8,
+		grow = "RIGHT", x = -70, y = -140,
+	},
+	-- Our own messages on screen (Notice.lua).
+	messages = { enabled = true, top = 290, x = 0, size = 14 },
 	carriers = {
 		enabled = true, flags = true, orbs = true, size = 34,
 	},
@@ -282,7 +315,7 @@ end
 -- "Blitz Default", "This is default"), taken on 2026-11-30.
 ns.PRESETS = {
 	{ key = "minimal", name = "Minimal", text = "Just the plates: class-coloured enemy bars with a thin border, Lens Bold names with a shadow, slim cast bars with no icon or timer, and your target bordered. No icons, health text, absorbs or target arrows.", set = {
-		["absorb.enabled"] = false, ["arena.enabled"] = false, ["carriers.enabled"] = false, ["cast.height"] = 15,
+		["absorb.enabled"] = false, ["arena.enabled"] = false, ["carriers.enabled"] = false, ["cast.height"] = 15, ["dr.enabled"] = false, ["range.enabled"] = false, ["targets.enabled"] = false,
 		["cast.showIcon"] = false, ["cast.timer"] = false, ["friends.nameSize"] = 14, ["healer.enabled"] = false,
 		["icons.enabled"] = false, ["style.border"] = true, ["style.enemyClassBars"] = true, ["style.font"] = "lens",
 		["style.healthText"] = "none", ["style.healthTextPos"] = "left", ["style.healthTextSize"] = 11,
@@ -403,7 +436,7 @@ function Profiles.FromPreset(key, startOver)
 	if existing and not Profiles.MatchesPreset(key) then
 		local kept = name .. " (old)"
 		ns.state.profiles[kept] = existing
-		ns.Print("your changed " .. name .. " profile is kept as \"" .. kept .. "\" (pick it under Profile to go back).")
+		ns.Print(L["your changed %s profile is kept as \"%s\" (pick it under Profile to go back)."]:format(name, kept))
 	end
 	ns.state.profiles[name] = profile
 	Profiles.Use(name)
@@ -440,12 +473,12 @@ end
 -- Rename keeps the same settings table, so nothing changes but the name. Characters on the
 -- old name follow it, and so does the default profile for new characters.
 function Profiles.Rename(old, new)
-	if type(new) ~= "string" then return false, "no name given" end
+	if type(new) ~= "string" then return false, L["no name given"] end
 	new = new:gsub("^%s+", ""):gsub("%s+$", "")
-	if new == "" then return false, "no name given" end
-	if not ns.state.profiles[old] then return false, "no profile called " .. tostring(old) end
+	if new == "" then return false, L["no name given"] end
+	if not ns.state.profiles[old] then return false, L["no profile called %s"]:format(tostring(old)) end
 	if new == old then return true, new end
-	if ns.state.profiles[new] then return false, "a profile called " .. new .. " already exists" end
+	if ns.state.profiles[new] then return false, L["a profile called %s already exists"]:format(new) end
 	local wasFallback = Profiles.Fallback() == old
 	ns.state.profiles[new], ns.state.profiles[old] = ns.state.profiles[old], nil
 	for char, used in pairs(ns.state.chars) do
@@ -556,9 +589,9 @@ function Profiles.Export()
 end
 
 function Profiles.Import(text, name)
-	if type(text) ~= "string" then return false, "nothing to import" end
+	if type(text) ~= "string" then return false, L["nothing to import"] end
 	text = text:gsub("^%s+", ""):gsub("%s+$", "")
-	if text:sub(1, #EXPORT_PREFIX) ~= EXPORT_PREFIX then return false, "not a Lens Plates profile string" end
+	if text:sub(1, #EXPORT_PREFIX) ~= EXPORT_PREFIX then return false, L["not a Lens Plates profile string"] end
 	local ok, data = pcall(Parse, text:sub(#EXPORT_PREFIX + 1))
 	if not ok then return false, tostring(data) end
 	name = (name and name ~= "") and name or "Imported"
@@ -578,8 +611,9 @@ function ns.ResetSettings()
 	Profiles.Use(Profiles.Current())
 end
 
-function ns.Print(msg)
-	print("|cff00c0ffLens Plates|r: " .. msg)
+-- Shows on screen, never in chat (see Notice.lua). news: said without being asked.
+function ns.Print(msg, news)
+	ns.Notice.Say(msg, news)
 end
 
 -------------------------------------------------------------------------------
@@ -617,8 +651,7 @@ local function Wait(key, value)
 	ns.pendingCVars[key] = value
 	if not reloadNoted and ns.Print then
 		reloadNoted = true
-		ns.Print("a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, "
-			.. "ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then.")
+		ns.Print(L["a setting you changed (class colours, health text, cast bar parts, friendly NPC plates, ally names or ally realms) shows after /reload. Changing it mid-game would break Blizzard's cast bars until then."], true)
 	end
 end
 
@@ -693,8 +726,12 @@ end
 ns.modules = {}
 ns.plates = {} -- unit token -> plate
 
-function ns.RegisterModule(module)
-	ns.modules[#ns.modules + 1] = module
+-- first: runs before the others. Style does, because it hides and shows the health bar and moves
+-- the name, and borders, icons and arena numbers are placed by what it did. (Run last, an enemy
+-- on a frame an ally had just used was still read as having no bar, so it got no border, and
+-- nothing redid it until something else about it changed.)
+function ns.RegisterModule(module, first)
+	table.insert(ns.modules, first and 1 or #ns.modules + 1, module)
 end
 
 function ns.GetPlate(unit)
@@ -703,6 +740,17 @@ function ns.GetPlate(unit)
 	if not plate or not plate.UnitFrame then return end
 	if plate.IsForbidden and plate:IsForbidden() then return end
 	return plate
+end
+
+-- Blizzard's unit frames are pooled: a plate gives its UnitFrame back when its unit leaves and
+-- takes whichever is free for the next one, so the same plate shows through different unit
+-- frames during a match. Everything we draw or change on a unit frame is therefore remembered
+-- on that frame, never on the plate. (Up to 0.3.96 it was kept on the plate: icons and borders
+-- stayed behind on a frame that was no longer shown, and a health bar hidden for an ally stayed
+-- hidden when its frame went to an enemy.)
+-- While a plate is being cleared Blizzard has already taken its frame; this still finds it.
+function ns.UnitFrame(plate)
+	return plate.UnitFrame or plate.lensUF
 end
 
 -- What our widgets hang from. Blizzard draws the plate through its UnitFrame (the base plate
@@ -866,7 +914,7 @@ end
 
 -- What the PvP refresh can change on a plate. Same as last time = nothing to redo.
 local SIG_FIELDS = { "isEnemy", "isFriend", "isPlayer", "isGhost", "isMinion", "isOthersPet", "key",
-	"class", "role", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem",
+	"class", "role", "hiddenRole", "specID", "arenaIndex", "partyIndex", "carrier", "testEnemy", "testTarget", "testTotem",
 	"sigTarget", "sigFocus" }
 local function Signature(info)
 	local parts = {}
@@ -882,14 +930,15 @@ local function ApplyPlate(unit, onlyIfChanged)
 	if not plate then return end
 	ns.plates[unit] = plate
 	plate.lensUnit = unit
+	local uf = plate.UnitFrame
+	plate.lensUF, uf.lensPlate = uf, plate
 	-- Mind control, duels and other reaction changes: Blizzard redoes the plate from
 	-- UNIT_FACTION (OnUnitFactionChanged). Redo ours right after it, and again a moment later
 	-- (see ns.RecheckReaction), or a plate styled while the unit was friendly stays friendly.
-	local uf = plate.UnitFrame
 	if uf.OnUnitFactionChanged and not uf.lensFactionHooked then
 		uf.lensFactionHooked = true
-		hooksecurefunc(uf, "OnUnitFactionChanged", function()
-			local u = plate.lensUnit
+		hooksecurefunc(uf, "OnUnitFactionChanged", function(self)
+			local u = self.lensPlate and self.lensPlate.lensUnit
 			if u then
 				ns.RefreshUnit(u)
 				ns.RecheckReaction(u)
@@ -927,8 +976,8 @@ local function ApplyPlate(unit, onlyIfChanged)
 	info.sigTarget = readable(call(UnitIsUnit, unit, "target"), "boolean") == true
 	info.sigFocus = readable(call(UnitIsUnit, unit, "focus"), "boolean") == true
 	local sig = Signature(info)
-	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit then return end
-	plate.lensSig, plate.lensSigUnit = sig, unit
+	if onlyIfChanged and plate.lensSig == sig and plate.lensSigUnit == unit and plate.lensSigUF == uf then return end
+	plate.lensSig, plate.lensSigUnit, plate.lensSigUF = sig, unit, uf
 	for _, module in ipairs(ns.modules) do
 		local ok, err = pcall(module.Apply, plate, unit, info)
 		if not ok then ns.LogError(module.name, err) end
@@ -973,6 +1022,9 @@ local function ClearPlate(unit)
 	for _, module in ipairs(ns.modules) do
 		if module.Clear then pcall(module.Clear, plate) end
 	end
+	local uf = plate.lensUF
+	if uf and uf.lensPlate == plate then uf.lensPlate = nil end
+	plate.lensUF = nil
 end
 
 -- Each module may have an UpdateCVars() that calls ns.WantCVars for the current context.
@@ -1014,6 +1066,8 @@ local function StartTicker()
 			ns.RefreshAll(true)
 		end
 	end)
+	-- Sync Lens styling: follow changes made in BG Lens.
+	C_Timer.NewTicker(1, function() ns.Style.CheckSync() end)
 end
 
 f:RegisterEvent("ADDON_LOADED")
@@ -1210,6 +1264,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
 			end
 			LensPlatesDB.migrated0391 = true
 		end
+		-- 0.5.8: messages moved down, clear of BG Lens's; a place of the player's own is kept.
+		if not LensPlatesDB.migrated058 then
+			for _, profile in pairs(LensPlatesDB.profiles) do
+				local m = type(profile) == "table" and profile.messages
+				if type(m) == "table" and m.top == 150 and (m.x or 0) == 0 then m.top = nil end
+			end
+			LensPlatesDB.migrated058 = true
+		end
 		-- 0.3.83: "Kick not ready" was the same grey as "Can't be interrupted"; it gets its own colour.
 		if not LensPlatesDB.migrated0383 then
 			for _, profile in pairs(LensPlatesDB.profiles) do
@@ -1285,7 +1347,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 		local dropped = Profiles.DropSameBackups()
 		if #dropped > 0 then
 			table.sort(dropped)
-			C_Timer.After(3, function() ns.Print("removed duplicate profile copies: " .. table.concat(dropped, ", ") .. " (each was identical to the profile it backed up).") end)
+			C_Timer.After(3, function() ns.Print(L["removed duplicate profile copies: %s (each was identical to the profile it backed up)."]:format(table.concat(dropped, ", ")), true) end)
 		end
 		Activate(Profiles.Current())
 		self:UnregisterEvent("ADDON_LOADED")
@@ -1351,15 +1413,15 @@ end)
 -- Slash commands
 
 SLASH_LENSPLATES1 = "/lensplates"
-SlashCmdList.LENSPLATES = function(msg)
+local function Command(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "test" then
 		ns.testMode = not ns.testMode
 		-- Friendly NPC plates (a healing dummy) can't be switched on from here mid-game without
 		-- breaking Blizzard's cast bars, so test mode says where the game's own switch is.
 		local npcs = GetCVarValue("nameplateShowFriendlyNpcs") ~= "0"
-		ns.Print("test mode " .. (ns.testMode and ("on: every plate shows sample icons, and whatever you target is shown as an enemy."
-			.. ((not npcs and not ns.db.style.hideFriendlyNpcs) and " For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options." or "")) or "off."))
+		ns.Print(ns.testMode and (L["test mode on: every plate shows sample icons, and whatever you target is shown as an enemy."]
+			.. ((not npcs and not ns.db.style.hideFriendlyNpcs) and L[" For a friendly training dummy, turn on Friendly NPCs in the game's own Nameplates options."] or "")) or L["test mode off."])
 		ns.UpdateCVars()
 		ns.RefreshAll()
 	elseif msg == "debug" then
@@ -1388,15 +1450,15 @@ SlashCmdList.LENSPLATES = function(msg)
 		for _, line in ipairs(ns.cvarLog) do ns.Print(line) end
 		for key, value in pairs(ns.pendingCVars) do ns.Print("after /reload: " .. key .. " -> " .. tostring(value)) end
 	elseif msg == "edit" then
-		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print("the on-screen editor could not open; /lensplates errors says why.") end
+		if not (ns.Options and ns.Options.ToggleLive and ns.Options.ToggleLive() ~= false) then ns.Print(L["the on-screen editor could not open; /lensplates errors says why."]) end
 	elseif msg == "reset" then
 		local name = ns.Profiles.Current()
 		local function reset()
 			ns.ResetSettings()
-			ns.Print("profile " .. name .. " reset to defaults.")
+			ns.Print(L["profile %s reset to defaults."]:format(name))
 		end
 		if ns.Options and ns.Options.Confirm then
-			ns.Options.Confirm("Reset every Lens Plates setting in profile " .. name .. " to the defaults?\n\nThis can't be undone.", "Reset", reset)
+			ns.Options.Confirm(L["Reset every Lens Plates setting in profile %s to the defaults?\n\nThis can't be undone."]:format(name), L["Reset"], reset)
 		else
 			reset()
 		end
@@ -1405,3 +1467,4 @@ SlashCmdList.LENSPLATES = function(msg)
 		ns.Print("/lensplates edit, /lensplates test, /lensplates cvars, /lensplates name, /lensplates cast, /lensplates errors, /lensplates reset, /lensplates debug")
 	end
 end
+SlashCmdList.LENSPLATES = function(msg) ns.Notice.Collect(Command, msg) end

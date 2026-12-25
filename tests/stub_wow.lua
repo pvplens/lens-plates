@@ -1,4 +1,9 @@
 tinsert = table.insert
+strmatch = string.match
+GetSpellInfo = function(id) return "spell" .. id end
+GetLocale = GetLocale or function() return "enUS" end
+WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_BURNING_CRUSADE_CLASSIC, WOW_PROJECT_WRATH_CLASSIC, WOW_PROJECT_CATACLYSM_CLASSIC, WOW_PROJECT_MISTS_CLASSIC = 1, 1, 2, 5, 11, 14, 19
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 -- Minimal fake WoW API for smoke tests. Secret values are a sentinel that errors on any use.
 SECRET = setmetatable({}, {
   __tostring = function() error("touched a secret value") end,
@@ -36,7 +41,7 @@ hooksecurefunc = function(t, name, fn)
   t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
 end
 InCombatLockdown = function() return false end
-C_Timer = { NewTicker = function(_, fn) TICK = fn return {} end, After = function() end }
+C_Timer = { NewTicker = function(every, fn) if every == 0.5 then TICK = fn end return { Cancel = function() end } end, After = function() end }
 LOG = {}
 
 local function Region(kind)
@@ -101,13 +106,17 @@ local function Region(kind)
   function m:AddAuraSlot(name, filter, opts) self.slots = (self.slots or 0) + 1 end
   function m:SetUnit(u) self.unit = u end
   function m:SetEnabled(v) self.enabled = v end
+  function m:SetCooldown(start, dur) self.cooldown = { start, dur } end
+  function m:Clear() self.cooldown = nil end
+  function m:SetAlphaFromBoolean(v, a, b) self.alphaFrom = { v, a, b } end
+  function m:SetVertexColorFromBoolean(v, a, b) self.colorFrom = { v, a, b } end
   -- Anything else a widget is asked to do is accepted and ignored.
   return setmetatable(r, { __index = function(_, k) if m[k] then return m[k] end
     if k == "CreateAnimationGroup" or k == "CreateAnimation" then return function() return Region("Animation") end end
     if k == "Play" or k == "IsPlaying" then return function() end end
     if type(k) == "string" and (k:match("^Set%u") or k:match("^Get%u") or k:match("^Enable") or k:match("^Register")
     or k:match("^Start") or k:match("^Stop") or k:match("^Init") or k:match("^Generate") or k:match("^Setup")
-    or k:match("^Add") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
+    or k:match("^Add") or k:match("^Highlight") or k:match("^Remove") or k:match("^Create")) then return function() end end end })
 end
 FRAMES = {}
 CreateFrame = function(kind, name, parent, template)
@@ -157,7 +166,17 @@ GetSpecializationInfoByID = function(id)
 GetNumSpecializationsForClassID = function(c) return c == 5 and 3 or 0 end
 GetSpecializationInfoForClassID = function(c, i) return ({ 256, 257, 258 })[i], ({ "Discipline", "Holy", "Shadow" })[i] end
 C_TooltipInfo = { GetUnit = function(u) return { lines = { { leftText = U(u).name }, { leftText = "Level 90 Void Elf (Player)" }, U(u).tipSpec and { leftText = U(u).tipSpec } or nil } } end }
-UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i) elements.specPortrait:SetTexture("secret-spec-" .. i) end }
+-- As Blizzard's: specPortrait gets the spec's icon; roleIcon gets the caller's art for the role
+-- (WORLD.arenaRoles) and is shown only when there is one.
+UnitFrameUtil = { UpdateArenaOpponentSpecDisplay = function(elements, i, map)
+  if elements.specPortrait then elements.specPortrait:SetTexture("secret-spec-" .. i) end
+  if elements.roleIcon then
+    local role = WORLD.arenaRoles and WORLD.arenaRoles[i]
+    if role then elements.roleIcon:SetTexture(map[role]) end
+    elements.roleIcon:SetShown(role ~= nil)
+    elements.roleIcon:SetSize(12, 12)
+  end
+end }
 AuraUtil = { AuraFilters = { Helpful = "HELPFUL", Important = "IMPORTANT" },
   CreateFilterString = function(...) return table.concat({ ... }, "|") end }
 C_CVar = { GetCVar = function(n) CVARS = CVARS or {} return CVARS[n] or ((n == "nameplateShowEnemies" or n == "nameplateShowAll") and "0") or "1" end,

@@ -107,13 +107,13 @@ function Icons.ShowGlow(glow, anchor, size, on)
 end
 
 local function Holder(plate)
-	local h = plate.lensHolder
+	local parent = ns.UnitFrame(plate) or plate
+	local h = parent.lensHolder
 	if h then return h end
-	local parent = plate.UnitFrame or plate
 	h = CreateFrame("Frame", nil, parent)
 	h:SetAllPoints(parent)
 	h:SetFrameLevel((parent:GetFrameLevel() or 0) + 20)
-	plate.lensHolder = h
+	parent.lensHolder = h
 
 	local icon = CreateFrame("Frame", nil, h)
 	icon.glow = Icons.MakeGlow(icon)
@@ -255,6 +255,116 @@ local function DrawCarrier(icon, plate, info)
 	return true
 end
 
+-- Healers whose role the game hides (enemies during a match). We never learn who they are: the
+-- pieces of the cross go on every enemy with a hidden role, and the game itself fills them in on
+-- healers and leaves them empty on everyone else. So the class or spec icon can't be taken away
+-- for a healer; the cross is drawn over it, on a solid backing that covers it.
+local HIDDEN_ROWS, HIDDEN_COLUMNS = 2, 8 -- tools/hidden_healer_art.py draws the same grid
+local FILL = "Interface\\Buttons\\WHITE8X8"
+local HIDDEN_SHEET = {
+	ring = MEDIA .. "HiddenHealerRing", dark = MEDIA .. "HiddenHealer", plain = MEDIA .. "HiddenHealerFlat",
+	fill = MEDIA .. "HiddenHealerFill", glow = MEDIA .. "HiddenHealerGlow",
+}
+local HIDDEN_PIECES = { "glow", "border", "disc", "tex" }
+
+local function HiddenHealer(icon)
+	local hh = icon.hidden
+	if hh then return hh end
+	hh = CreateFrame("Frame", nil, icon:GetParent())
+	hh:SetFrameLevel((icon:GetFrameLevel() or 0) + 2)
+	hh.glow = hh:CreateTexture(nil, "BACKGROUND", nil, -2)
+	hh.glow:SetBlendMode("ADD")
+	hh.border = hh:CreateTexture(nil, "BACKGROUND", nil, 1)
+	hh.disc = hh:CreateTexture(nil, "BACKGROUND", nil, 2)
+	hh.tex = hh:CreateTexture(nil, "ARTWORK")
+	for _, name in ipairs({ "border", "disc" }) do
+		local mask = hh:CreateMaskTexture()
+		mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(hh[name])
+		hh[name .. "Mask"] = mask
+	end
+	hh:Hide()
+	icon.hidden = hh
+	return hh
+end
+
+-- One piece, filled in by the game on healers only. The arena helper sets a size of its own, so
+-- pieces are held by two corners, which win over a size.
+local elements, artMap = {}, { TANK = "", DAMAGER = "" }
+local function FillPiece(piece, info, art, sheet)
+	if info.hiddenRole == "arena" then
+		elements.roleIcon, artMap.HEALER = piece, art
+		UnitFrameUtil.UpdateArenaOpponentSpecDisplay(elements, info.arenaIndex, artMap)
+	else
+		piece:SetTexture(sheet)
+		piece:SetSpriteSheetCell(info.secretRole, HIDDEN_ROWS, HIDDEN_COLUMNS)
+	end
+end
+
+local function Inset(piece, frame, by)
+	piece:ClearAllPoints()
+	piece:SetPoint("TOPLEFT", frame, "TOPLEFT", by, -by)
+	piece:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -by, by)
+end
+
+local function HideHiddenHealer(icon)
+	if icon.hidden then icon.hidden:Hide() end
+end
+
+-- under: the size of the class or spec icon already drawn there, or nil.
+local function DrawHiddenHealer(icon, plate, info, under)
+	local s, h = ns.IconDB(), ns.db.healer
+	local cross = h.enabled and h.enemy and ns.ShowsHere(h.where)
+	local asRole = s.enabled and s.enemy and s.enemyKind == "role" and ns.ShowsHere(s.where) and Icons.RoleShown("HEALER")
+	if not info.hiddenRole or info.isFriend or not (cross or asRole) then return HideHiddenHealer(icon) end
+	if info.hiddenRole == "arena" and not (UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay) then
+		return HideHiddenHealer(icon)
+	end
+	local hh = HiddenHealer(icon)
+	local size = cross and h.size and h.size > 0 and h.size or IconSize()
+	if under and under > size then size = under end
+	hh:ClearAllPoints()
+	hh:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x or 0, s.y or 0)
+	hh:SetSize(size, size)
+
+	local style = HIDDEN_SHEET[s.roleStyle] and s.roleStyle or "ring"
+	local atlas = style == "ring" and FirstAtlas(unpack(ROLE_ATLAS.HEALER))
+	local art = style == "ring" and atlas or (MEDIA .. "RoleHealer" .. (style == "plain" and "Flat" or ""))
+	local round = s.shape == "circle" or style == "ring"
+	local edge = s.border and (s.borderSize or 2) or 0
+	-- The ring covers the icon by itself; the symbols need a backing when there is one.
+	local backing = style == "dark" or under ~= nil
+	Inset(hh.border, hh, 0)
+	Inset(hh.disc, hh, edge)
+	Inset(hh.tex, hh, edge + (style ~= "ring" and backing and (size - edge * 2) * 0.13 or 0))
+	Inset(hh.glow, hh, -size / 2)
+	for _, name in ipairs({ "border", "disc" }) do MaskIf(hh[name], hh[name .. "Mask"], round) end
+	local bc = s.borderColor or { r = 0, g = 0, b = 0 }
+	hh.border:SetVertexColor(bc.r, bc.g, bc.b, 1)
+	hh.disc:SetVertexColor(0.07, 0.07, 0.08, 1)
+	local gc = h.glowColor or { r = 0.3, g = 1, b = 0.45 }
+	hh.glow:SetVertexColor(gc.r, gc.g, gc.b, 1)
+
+	-- What each piece is made of. A piece that is off is emptied, not hidden: the arena helper
+	-- shows and hides the pieces itself, by the hidden role.
+	local use = {
+		glow = h.glow and { GLOW, HIDDEN_SHEET.glow } or false,
+		border = edge > 0 and { FILL, HIDDEN_SHEET.fill } or false,
+		disc = backing and { FILL, HIDDEN_SHEET.fill } or false,
+		tex = { art, HIDDEN_SHEET[style] },
+	}
+	local ok, err = pcall(function()
+		for _, name in ipairs(HIDDEN_PIECES) do
+			local piece, made = hh[name], use[name]
+			piece:SetShown(made and true or false)
+			if made then FillPiece(piece, info, made[1], made[2]) end
+		end
+	end)
+	hh:SetShown(ok)
+	-- A game version that refuses this keeps the class icon, and says so once in the error list.
+	if not ok then ns.LogError("Hidden healer", err) end
+end
+
 local function DrawHealer(icon, plate, info)
 	local s = ns.db.healer
 	if not (s.enabled and info.role == "HEALER" and ns.ShowsHere(s.where)) then return false end
@@ -365,6 +475,13 @@ local function ShowArenaNumber(h, plate, info)
 	h.number:SetText(tostring(index))
 	local color = s.colorByClass and info.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
 	if color then h.number:SetTextColor(color.r, color.g, color.b) else h.number:SetTextColor(1, 0.82, 0) end
+	-- An arena enemy's class is hidden; the game can still colour the number.
+	if s.colorByClass and not color then
+		pcall(function()
+			local r, g, b = ns.Data.HiddenClassColor(info)
+			if type(r) ~= "nil" then h.number:SetTextColor(r, g, b) end
+		end)
+	end
 	h.number:ClearAllPoints()
 	if mode == "replace" and name then
 		name:SetAlpha(0)
@@ -411,9 +528,11 @@ local function ApplyTestData(unit, info)
 	end
 	if info.carrier == nil and n % 4 == 0 and ns.TestShowsCarriers() then info.carrier = (n % 8 == 0) and 7 or 0 end
 	-- On the Battlegrounds page your target carries a flag (an orb with flags switched off).
-	if info.testTarget and ns.previewTab == "bgs" and info.carrier == nil then
+	if info.testTarget and ns.PreviewShows("bgs") and info.carrier == nil then
 		info.carrier = ns.db.carriers.flags and 0 or 7
 	end
+	-- Numbers are arena, carriers are battlegrounds: a sample plate is one or the other.
+	if info.sampleArena and info.carrier ~= nil and ns.db.carriers.enabled then info.arenaIndex, info.sampleArena = nil, nil end
 end
 
 -------------------------------------------------------------------------------
@@ -422,13 +541,20 @@ function Icons.Apply(plate, unit, info)
 	if ns.testMode and not info.testTotem then ApplyTestData(unit, info) end
 	local h = Holder(plate)
 	local icon = h.icon
-	local shown = false
+	local shown, carrier = false, false
 	icon.isHealer = false
 	local ghostHidden = info.isGhost and info.isPlayer and ns.db.style.hideGhosts
 	if not info.isMinion and not ghostHidden then
-		shown = DrawCarrier(icon, plate, info) or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
+		carrier = DrawCarrier(icon, plate, info)
+		shown = carrier or DrawHealer(icon, plate, info) or DrawIdentity(icon, plate, info)
 	end
 	icon:SetShown(shown)
+	-- A carrier's flag or orb comes before the healer cross, as for every other healer.
+	if carrier or info.isMinion or ghostHidden or not info.isPlayer then
+		HideHiddenHealer(icon)
+	else
+		DrawHiddenHealer(icon, plate, info, shown and icon.lensSize or nil)
+	end
 	-- Optional glow behind healer crosses.
 	local glow = shown and ns.db.healer.glow and icon.isHealer
 	Icons.ShowGlow(icon.glow, icon, icon.lensSize or IconSize(), glow and true or false)
@@ -436,11 +562,13 @@ function Icons.Apply(plate, unit, info)
 end
 
 function Icons.Clear(plate)
-	local h = plate.lensHolder
+	local uf = ns.UnitFrame(plate)
+	local h = uf and uf.lensHolder
 	if not h then return end
 	h.icon:Hide()
+	HideHiddenHealer(h.icon)
 	h.number:Hide()
-	if h.hidName and plate.UnitFrame and plate.UnitFrame.name then plate.UnitFrame.name:SetAlpha(1) end
+	if h.hidName and uf.name then uf.name:SetAlpha(1) end
 	h.hidName = nil
 end
 

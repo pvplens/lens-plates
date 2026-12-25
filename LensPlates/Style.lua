@@ -57,8 +57,42 @@ Style.FONTS = {
 -- Game font files without Russian letters, kept out of the list when SharedMedia offers them.
 Style.NO_CYRILLIC_FILES = { ["frizqt__.ttf"] = true, ["morpheus.ttf"] = true, ["skurri.ttf"] = true }
 
+-- Chinese and Korean clients: only the game's language decides this, never the font in use
+-- (UI addons such as ElvUI swap STANDARD_TEXT_FONT on English clients too). The fonts we ship,
+-- and Arial Narrow, have no Chinese or Korean letters, so names would draw as blanks there.
+local NATIVE_FONT_LOCALES = { koKR = true, zhCN = true, zhTW = true }
+Style.usesNativeFont = NATIVE_FONT_LOCALES[ns.locale or (GetLocale and GetLocale()) or ""] == true
+
+-- Those clients get the game's own fonts for their language instead, listed after ours and
+-- named the way BG Lens names them, so Sync Lens styling finds the same font both ways.
+-- English clients never see these.
+Style.NATIVE_FONTS = {
+	zhCN = {
+		{ "arhei", "暴雪黑体", "Fonts\\ARHei.ttf" },
+		{ "arkai_t", "暴雪楷体", "Fonts\\ARKai_T.ttf" },
+		{ "arkai_c", "暴雪战斗字体", "Fonts\\ARKai_C.ttf" },
+	},
+	zhTW = {
+		{ "bhei01b", "暴雪黑體 (粗)", "Fonts\\bHEI01B.ttf" },
+		{ "blei00d", "暴雪預設 (儷宋)", "Fonts\\bLEI00D.ttf" },
+		{ "bhei00m", "暴雪黑體 (細)", "Fonts\\bHEI00M.ttf" },
+		{ "bkai00m", "暴雪楷體", "Fonts\\bKAI00M.ttf" },
+	},
+	koKR = {
+		{ "2002b", "블리자드 굵은 글꼴 (2002 Bold)", "Fonts\\2002B.TTF" },
+		{ "2002", "블리자드 기본 (2002)", "Fonts\\2002.TTF" },
+		{ "k_damage", "블리자드 전투 글꼴", "Fonts\\K_Damage.TTF" },
+		{ "k_pagetext", "블리자드 퀘스트 글꼴", "Fonts\\K_Pagetext.TTF" },
+	},
+}
+if Style.usesNativeFont then
+	for _, entry in ipairs(Style.NATIVE_FONTS[ns.locale] or {}) do
+		Style.FONTS[#Style.FONTS + 1] = { entry[1], entry[2], entry[3], native = true }
+	end
+end
+
 -- Fonts SharedMedia lists that only make sense on Korean and Chinese clients: their Latin
--- letters are a poor fit for names, so they're left out of the list.
+-- letters are a poor fit for names, so they're left out of the list (except on those clients).
 local CJK_FONTS = { ["2002.ttf"] = true, ["2002b.ttf"] = true, ["arhei.ttf"] = true, ["arkai_c.ttf"] = true,
 	["arkai_t.ttf"] = true, ["k_pagetext.ttf"] = true, ["k_damage.ttf"] = true }
 
@@ -70,7 +104,7 @@ function Style.FontWorks(path)
 	local key = path:lower():gsub("/", "\\")
 	if fontWorks[key] == nil then
 		local file = key:match("([^\\]+)$")
-		if key:find("^fonts\\") and CJK_FONTS[file] then
+		if key:find("^fonts\\") and CJK_FONTS[file] and not Style.usesNativeFont then
 			fontWorks[key] = false
 		else
 			fontProbe = fontProbe or (UIParent and UIParent:CreateFontString(nil, "BACKGROUND"))
@@ -83,13 +117,19 @@ function Style.FontWorks(path)
 end
 
 -- Font file for a choice, or nil for Blizzard's own. Fonts from LibSharedMedia too.
--- The fonts we ship have no Korean or Chinese letters: names would show blank there, so
--- those clients keep Blizzard's own font.
-local NO_LATIN_ONLY = { koKR = true, zhCN = true, zhTW = true }
+-- The fonts we list have no Korean or Chinese letters: names would show blank there, so
+-- those clients draw Blizzard's own font for them. The saved choice is left as it is.
 local function Usable(entry)
-	local locale = GetLocale and GetLocale() or ""
-	if NO_LATIN_ONLY[locale] and entry[3]:find("LensPlates", 1, true) then return nil end
+	if Style.usesNativeFont and not entry.native then return nil end
 	return entry[3]
+end
+
+-- True for a font we list that Chinese and Korean clients can't draw (see Usable).
+function Style.LatinOnlyFont(key)
+	for _, entry in ipairs(Style.FONTS) do
+		if entry[1] == key or entry[2] == key then return entry[3] ~= nil and not entry.native end
+	end
+	return false
 end
 
 -- Fonts we no longer offer, and the one that replaces each in saved settings.
@@ -217,11 +257,15 @@ function Style.HasBGLens()
 end
 
 -- The health bar texture and font in use: the profile's own, or BG Lens's when matching it.
+-- BG Lens names its "Blizzard meter" bar and "Blizzard" font "", and draws them too when the
+-- addon that supplied a texture or font is gone, so both of those mean Blizzard's here as well.
 function Style.BarTextureKey()
 	local s = ns.db.style
 	if s.matchBGLens then
 		local texture = Style.BGLensLook()
-		if type(texture) == "string" and texture ~= "" and Style.TexturePath(texture) then return texture end
+		if type(texture) == "string" then
+			return texture ~= "" and Style.TexturePath(texture) and texture or "blizzard"
+		end
 	end
 	return s.texture
 end
@@ -231,12 +275,38 @@ function Style.FontKey()
 	if s.matchBGLens then
 		local _, font = Style.BGLensLook()
 		if type(font) == "string" then
-			local own = BGLENS_FONTS[font]
-			if own then return own end
-			if Style.FontPath(font) then return font end
+			return BGLENS_FONTS[font] or (Style.FontPath(font) and font) or "blizzard"
 		end
 	end
 	return s.font
+end
+
+-- For the settings: is BG Lens here, who leads, and the bar and font this makes the plates use.
+-- leader: "bglens" (we follow it, also when both sides sync), "lensplates" (it follows us) or nil.
+function Style.SyncState()
+	local installed = Style.HasBGLens()
+	local db = rawget(_G, "LensBattlegroundsDB")
+	local profile = installed and type(db) == "table" and type(db.profiles) == "table" and db.profiles[db.active]
+	local theirs = type(profile) == "table" and type(profile.appearance) == "table" and profile.appearance.matchLensPlates
+	local look = ns.API.Look()
+	return {
+		installed = installed,
+		leader = installed and (ns.db.style.matchBGLens and "bglens" or theirs and "lensplates") or nil,
+		textureName = look.textureName, fontName = look.fontName,
+	}
+end
+
+-- BG Lens has no signal for "my look changed", so it is checked once a second (Core.lua): a new
+-- bar, font or profile there restyles the plates already on screen, not only the next ones.
+local syncedLook
+function Style.CheckSync()
+	local look = ns.db.style.matchBGLens and Style.HasBGLens()
+		and tostring(Style.BarTextureKey()) .. "|" .. tostring(Style.FontKey()) or nil
+	if look == syncedLook then return false end
+	syncedLook = look
+	-- Sync just turned off: the settings page has already restyled the plates.
+	if look then ns.RefreshAll() end
+	return look ~= nil
 end
 
 -- Health bar texture. Blizzard sets its bar art (an atlas) again on every layout pass, which
@@ -450,14 +520,14 @@ local function SetBarHidden(plate, hide)
 	local frame = hide and BarFrame(uf)
 	if frame and Contains(frame, uf.name) then frame = uf.healthBar end
 	if frame and Contains(frame, uf.name) then frame = nil end
-	local previous = plate.lensBarHidden
+	local previous = uf.lensBarHidden
 	if previous and previous ~= frame then
 		previous:SetAlpha(1)
-		plate.lensBarHidden = nil
+		uf.lensBarHidden = nil
 	end
 	if frame then
 		frame:SetAlpha(0)
-		plate.lensBarHidden = frame
+		uf.lensBarHidden = frame
 	end
 end
 
@@ -567,7 +637,7 @@ function Style.Diagnose()
 	if not name then return end
 	local s = ns.db.style
 	P("style on " .. tostring(s.enabled) .. ", name above " .. tostring(s.nameAbove) .. ", align " .. tostring(s.nameAlign))
-	P("show only name: " .. tostring(ns.Call(uf.IsShowOnlyName, uf)) .. ", bar hidden by us: " .. tostring(plate.lensBarHidden ~= nil))
+	P("show only name: " .. tostring(ns.Call(uf.IsShowOnlyName, uf)) .. ", bar hidden by us: " .. tostring(uf.lensBarHidden ~= nil))
 	P("placement set: " .. tostring(name.lensPlace ~= nil) .. ", hooked: " .. tostring(name.lensPlaceHooked == true))
 	-- Never read the name's anchors: Midnight forbids measuring nameplate regions
 	-- (GetPoint errors with "Can't measure restricted regions").
@@ -677,7 +747,9 @@ local function ColorName(name)
 	local color = name.lensColor
 	if color then
 		name.lensPainting = true
-		name:SetTextColor(color.r, color.g, color.b)
+		-- An arena enemy's class colour is hidden numbers (Data.HiddenClassColor): a game version
+		-- that refuses them leaves the name as Blizzard coloured it.
+		pcall(name.SetTextColor, name, color.r, color.g, color.b)
 		name.lensPainting = nil
 	end
 end
@@ -692,10 +764,10 @@ function SetStackBounds(plate, mode)
 	if mode == "bar" then
 		if pcall(plate.SetStackingBoundsFrame, plate, hbc) then plate.lensStackMode = mode end
 	elseif mode == "name" then
-		local zone = plate.lensStackZone
+		local zone = uf.lensStackZone
 		if not zone then
 			zone = CreateFrame("Frame", nil, uf)
-			plate.lensStackZone = zone
+			uf.lensStackZone = zone
 		end
 		local s = ns.db.style
 		local above = (s.nameAbove and (s.nameY or 0) or 0) + math.max(s.nameSize or 14, 8) + 4
@@ -784,7 +856,7 @@ function Style.Apply(plate, unit, info)
 
 	if name then
 		-- Ally name size: allies drawn as names, and allies whose bar is hidden.
-		local friendSize = (asName or (ally and plate.lensBarHidden)) and f.nameSize
+		local friendSize = (asName or (ally and uf.lensBarHidden)) and f.nameSize
 		-- NPCs can have their own size; 0 follows the enemy name size.
 		if not friendSize and not info.isPlayer and (s.npcNameSize or 0) > 0 then friendSize = s.npcNameSize end
 		local face = Style.FontPath(Style.FontKey())
@@ -812,12 +884,13 @@ function Style.Apply(plate, unit, info)
 		-- changes); place the name again each time it does.
 		if uf.UpdateShowOnlyName and not uf.lensOnlyNameHooked then
 			uf.lensOnlyNameHooked = true
-			hooksecurefunc(uf, "UpdateShowOnlyName", function()
-				if plate.lensUnit then ns.RefreshUnit(plate.lensUnit) end
+			hooksecurefunc(uf, "UpdateShowOnlyName", function(self)
+				local unit = self.lensPlate and self.lensPlate.lensUnit
+				if unit then ns.RefreshUnit(unit) end
 			end)
 		end
 		local onlyName = uf.IsShowOnlyName and ns.Readable(ns.Call(uf.IsShowOnlyName, uf), "boolean")
-		local barShown = bar and not plate.lensBarHidden and not onlyName
+		local barShown = bar and not uf.lensBarHidden and not onlyName
 		-- Player names are never cut short. Blizzard pins a name between two points (the plate's
 		-- edges, or the health text), which cuts long or large names with "..."; player names get
 		-- a single anchor in the same place instead, so the whole name always shows.
@@ -843,6 +916,9 @@ function Style.Apply(plate, unit, info)
 		if info.isPlayer and info.isEnemy then
 			if s.enemyNameColor == "class" and info.class then
 				color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.class]
+			elseif s.enemyNameColor == "class" then
+				local r, g, b = ns.Data.HiddenClassColor(info)
+				if type(r) ~= "nil" then color = { r = r, g = g, b = b } end
 			elseif s.enemyNameColor == "white" then
 				color = WHITE
 			end
@@ -1027,4 +1103,4 @@ function Style.ApplyStacking()
 	end
 end
 
-ns.RegisterModule(Style)
+ns.RegisterModule(Style, true)

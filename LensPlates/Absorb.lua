@@ -11,9 +11,9 @@ ns.Absorb = Absorb
 local TEXTURE = "Interface\\RaidFrame\\Shield-Fill"
 
 local function Bar(plate)
-	local hb = ns.HealthBar(plate)
-	if not hb then return end
-	local sb = plate.lensAbsorb
+	local uf, hb = plate.UnitFrame, ns.HealthBar(plate)
+	if not (uf and hb) then return end
+	local sb = uf.lensAbsorb
 	if not sb then
 		sb = CreateFrame("StatusBar", nil, hb)
 		sb:SetAllPoints(hb)
@@ -21,13 +21,13 @@ local function Bar(plate)
 		sb:SetStatusBarTexture(TEXTURE)
 		sb:SetMinMaxValues(0, 1)
 		sb:SetValue(0)
-		plate.lensAbsorb = sb
+		uf.lensAbsorb = sb
 	end
 	return sb, hb
 end
 
 local function Update(plate, unit)
-	local sb = plate.lensAbsorb
+	local sb = plate.UnitFrame and plate.UnitFrame.lensAbsorb
 	if not (sb and sb:IsShown() and unit) then return end
 	-- Test mode: a sample shield on every plate, so the look can be judged anywhere.
 	if ns.testMode then
@@ -103,7 +103,8 @@ function Absorb.Apply(plate, unit, info)
 end
 
 function Absorb.Clear(plate)
-	if plate.lensAbsorb then plate.lensAbsorb:Hide() end
+	local uf = ns.UnitFrame(plate)
+	if uf and uf.lensAbsorb then uf.lensAbsorb:Hide() end
 end
 
 local events = CreateFrame("Frame")
