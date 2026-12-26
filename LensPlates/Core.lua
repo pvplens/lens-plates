@@ -213,7 +213,7 @@ ns.defaults = {
 	},
 	totems = {
 		-- show: which enemy totems get a plate at all: all, important or none.
-		show = "all",
+		show = "important",
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
 		important = true, otherBuffs = true, manageCVars = true, timer = true,
 		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 },

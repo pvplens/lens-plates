@@ -16,6 +16,8 @@ check(LensPlatesDB.profiles.Default.icons.size == 33 and LensPlatesDB.icons == n
 check(ns.db == LensPlatesDB.profiles.Default and ns.db.friends.nameSize == 20, "Default active, old migrations still apply")
 ns.db.icons.size = 26
 check(ns.db.icons.enabled == true, "defaults loaded")
+check(ns.db.totems.show == "important", "totem plates: important only by default, for older profiles too")
+ns.db.totems.show = "all" -- the totem tests below need every kind of totem on screen
 check(ns.db.style.font == "robotocond" and ns.db.cast.font == "tektur", "dropped fonts (PT Sans, Saira) move to their replacements")
 ns.db.style.font, ns.db.cast.font = "blizzard", "names"
 
@@ -1370,7 +1372,7 @@ do
   check(not Off("cast.height"), "cast bars on: rows are live again")
   ns.db.cast.enabled = was
   was = ns.db.totems.enabled
-  ns.db.totems.enabled = false
+  ns.db.totems.show, ns.db.totems.enabled = "all", false
   check(Off("totems.size") and not Off("totems.show"), "totems off: the page's rows grey out, which plates show doesn't")
   ns.db.totems.show = "important"
   check(not Off("totems.size") and Off("totems.enabled") and Off("totems.otherBuffs"), "important only: icons stay adjustable, switches it overrides grey out")
@@ -1404,7 +1406,7 @@ do
     local function Seen(p) return p.UnitFrame.HealthBarsContainer.alpha ~= 0 and p.UnitFrame.name.alpha ~= 0 end
     local function Set(show) s.show = show ns.UpdateCVars() ns.RefreshAll() end
     local t = plain.UnitFrame.lensHolder.totem
-    check(Seen(plain) and Seen(cap) and t.tex.shown, "totem plates: all shown by default")
+    check(Seen(plain) and Seen(cap) and t.tex.shown, "totem plates: all shown")
     s.important, s.otherBuffs = false, true
     Set("important")
     check(not Seen(plain) and not t.tex.shown and not t.border.shown and not t.glow.shown, "important only: an ordinary totem has no plate, plain icon or glow")
