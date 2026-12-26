@@ -12,6 +12,19 @@ local readable, call = ns.Readable, ns.Call
 local Totems = { name = "Totems" }
 ns.Totems = Totems
 
+-- Which enemy totems get a plate: "all", "important" or "none".
+local function Show()
+	local w = ns.db.totems.show
+	return (w == "important" or w == "none") and w or "all"
+end
+
+-- The two buff options. "Important only" needs the important buff icon (it is all that tells a
+-- Grounding from the rest) and never shows the others.
+local function Buffs()
+	if Show() == "important" then return true, false end
+	return ns.db.totems.important, ns.db.totems.otherBuffs
+end
+
 local GENERIC_ICON = "Interface\\Icons\\Spell_Nature_StoneClawTotem"
 local KINDS = {
 	capacitor = { icon = "Interface\\Icons\\Spell_Nature_Brilliance", color = { 0.2, 0.6, 1 } },
@@ -143,8 +156,8 @@ end
 -- "Other totem buffs"), made the first time a plate needs it; only the one matching the
 -- options is ever switched on.
 local function AuraContainer(t)
-	local s = ns.db.totems
-	local key = (s.important and "i" or "") .. (s.otherBuffs and "o" or "")
+	local important, others = Buffs()
+	local key = (important and "i" or "") .. (others and "o" or "")
 	if key == "" then return nil end
 	t.auraSets = t.auraSets or {}
 	local set = t.auraSets[key]
@@ -159,7 +172,6 @@ local function AuraContainer(t)
 	container:SetFrameLevel(t:GetFrameLevel() + 2)
 	if container.SetEditModePreviewEnabled then container:SetEditModePreviewEnabled(false) end
 	local glows = {}
-	local important, others = s.important, s.otherBuffs
 	local added = pcall(function()
 		if important then
 			container:AddAuraSlot("Important", AuraUtil.CreateFilterString(AF.Helpful, AF.Important), {
@@ -201,8 +213,8 @@ end
 
 -- Test mode's stand-in for a buff Blizzard's aura container would draw on a real totem.
 local function SetSampleBuff(t, sample)
-	local s = ns.db.totems
-	local want = sample and sample.buff and ((sample.important and s.important) or (not sample.important and s.otherBuffs))
+	local important, others = Buffs()
+	local want = sample and sample.buff and ((sample.important and important) or (not sample.important and others))
 	if not want then
 		if t.sample then t.sample:Hide() end
 		return
@@ -253,12 +265,51 @@ local function TintBar(plate, color)
 	end
 end
 
+-- "Important only" and "None" hide a totem's plate piece by piece, not the whole unit frame: our
+-- icon (and the buff Blizzard draws on it) hangs from that frame and has to stay visible, and
+-- Range.lua fades it. A raid marker stays too: someone put it there on purpose.
+-- Kept on the unit frame, because those are pooled (see ns.UnitFrame).
+local function SetHidden(plate, hide)
+	local uf = ns.UnitFrame(plate)
+	if not uf or not (hide or uf.lensTotemHidden) then return end
+	uf.lensTotemHidden = hide or nil
+	local bar, name = uf.HealthBarsContainer or uf.healthBar, uf.name
+	-- What Style.lua hides for its own reasons stays hidden.
+	if bar then bar:SetAlpha((hide or uf.lensBarHidden == bar) and 0 or 1) end
+	if name then name:SetAlpha((hide or name.lensNpcHidden) and 0 or 1) end
+	for _, key in ipairs({ "AurasFrame", "ClassificationFrame" }) do
+		if uf[key] then pcall(uf[key].SetAlpha, uf[key], hide and 0 or 1) end
+	end
+	-- An unseen plate must not push the others around. Style.lua, which runs before us, puts the
+	-- plate's own stacking zone back as soon as it is no longer hidden (lensStackMode).
+	if hide and plate.SetStackingBoundsFrame and bar then
+		local zone = uf.lensTotemZone
+		if not zone then
+			zone = CreateFrame("Frame", nil, uf)
+			zone:SetSize(1, 1)
+			zone:SetPoint("CENTER", bar, "CENTER")
+			uf.lensTotemZone = zone
+		end
+		if pcall(plate.SetStackingBoundsFrame, plate, zone) then plate.lensStackMode = "totem" end
+	end
+end
+
 -------------------------------------------------------------------------------
 
 function Totems.Apply(plate, unit, info)
-	local s = ns.db.totems
-	if not (s.enabled and IsTotem(info) and ns.ShowsHere(s.where)) then
+	local s, show = ns.db.totems, Show()
+	if not (IsTotem(info) and ns.ShowsHere(s.where)) or (show == "all" and not s.enabled) then
 		Totems.Clear(plate)
+		return
+	end
+	-- A totem you target or focus always has its plate. (Test mode's sample is your target, and
+	-- has to show what the setting does.)
+	local picked = not info.testTotem and (info.sigTarget or info.sigFocus)
+	if show == "none" then
+		-- The game's own setting (UpdateCVars) takes these plates away. This covers the ones
+		-- already up while that waits for combat to end.
+		Totems.Clear(plate)
+		SetHidden(plate, not picked)
 		return
 	end
 	local t = TotemFrame(plate)
@@ -283,15 +334,25 @@ function Totems.Apply(plate, unit, info)
 		if kind == "generic" then kind = plate.lensTotemKind or kind else plate.lensTotemKind = kind end
 	end
 	local k = KINDS[kind]
+	-- Placed by the plate as it is when shown: ns.Anchor skips a bar or name at no opacity, so
+	-- the icon of a hidden plate would sit elsewhere. Hidden again below.
+	SetHidden(plate, false)
 	t:ClearAllPoints()
 	t:SetPoint("BOTTOM", ns.Anchor(plate), "TOP", s.x, s.y)
 	t:SetSize(s.size, s.size)
 	t.tex:SetTexture(k.icon)
 	local important = kind ~= "generic"
+	-- "Important only": a totem that isn't casting may still be a Grounding, which only
+	-- Blizzard's buff icon can show. So its plate and plain icon go, and the buff icon stays
+	-- ready on top of them.
+	local plain = show == "important" and not important
+	t.tex:SetShown(not plain)
+	t.border:SetShown(not plain)
+	SetHidden(plate, plain and not picked)
 	-- The border and glow take the totem's own colour (Psyfiend purple, Capacitor blue).
 	t.border:SetColorTexture(unpack(important and k.color or { 0, 0, 0 }))
 	local which = GlowWhich()
-	ShowGlow(t.glow, which == "all" or (important and which == "important"), important and k.color or OtherColor())
+	ShowGlow(t.glow, not plain and (which == "all" or (important and which == "important")), important and k.color or OtherColor())
 	for _, container in pairs(t.auraSets or {}) do
 		for _, glow in ipairs(container and container.lensGlows or {}) do
 			ShowGlow(glow, which ~= "off", IMPORTANT_COLOR)
@@ -318,6 +379,7 @@ end
 function Totems.Clear(plate)
 	local uf = ns.UnitFrame(plate)
 	local h = uf and uf.lensHolder
+	SetHidden(plate, false)
 	plate.lensTotemUnit, plate.lensTotemSince, plate.lensTotemKind = nil, nil, nil
 	if h and h.totem then
 		h.totem:Hide()
@@ -334,7 +396,8 @@ function Totems.Clear(plate)
 end
 
 -------------------------------------------------------------------------------
--- Nameplate settings in PvP: enemy totems on, other minions off, restored on the way out.
+-- Nameplate settings in PvP: enemy totems on (off with "None"), other minions off, restored on
+-- the way out.
 
 local CVARS = {
 	nameplateShowEnemyTotems = "1",
@@ -344,10 +407,21 @@ local CVARS = {
 }
 
 function Totems.UpdateCVars()
-	local s = ns.db.totems
+	local s, show = ns.db.totems, Show()
 	local where = ns.context
 	local inPvP = where == "arena" or where == "bg" or where == "blitz"
-	ns.WantCVars("totems", (s.enabled and s.manageCVars and inPvP and ns.ShowsHere(s.where)) and CVARS or nil)
+	local values
+	if ns.ShowsHere(s.where) then
+		if (s.enabled or show ~= "all") and s.manageCVars and inPvP then
+			values = {}
+			for name, value in pairs(CVARS) do values[name] = value end
+		end
+		if show == "none" then
+			values = values or {}
+			values.nameplateShowEnemyTotems = "0"
+		end
+	end
+	ns.WantCVars("totems", values)
 end
 
 local events = CreateFrame("Frame")

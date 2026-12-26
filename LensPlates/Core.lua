@@ -8,7 +8,7 @@ LensPlates = ns -- handy for /dump while testing
 
 -- Read from the .toc, so the version shown in Options never goes stale.
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
-ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "1.0.0"
+ns.version = (GetMeta and GetMeta(ADDON, "Version")) or "1.0.1"
 
 local issecret = issecretvalue or function() return false end
 
@@ -212,6 +212,8 @@ ns.defaults = {
 		enabled = true, flags = true, orbs = true, size = 34,
 	},
 	totems = {
+		-- show: which enemy totems get a plate at all: all, important or none.
+		show = "important",
 		enabled = true, where = "pvp", size = 30, x = 0, y = 4, colorBar = true,
 		important = true, otherBuffs = true, manageCVars = true, timer = true,
 		glowWhich = "all", glowColor = { r = 1, g = 0.95, b = 0.8 },
