@@ -82,6 +82,7 @@ local function SyncStatus()
 	end
 	return L["Not synced. Each addon uses its own bar and font."]
 end
+local TOTEM_SHOW = { { "all", "All" }, { "important", "Important only" }, { "none", "None" } }
 local TOTEM_GLOW = { { "off", "Off" }, { "important", "Important totems only" }, { "all", "All totems" } }
 local ALIGNS = { { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" } }
 
@@ -451,11 +452,12 @@ Options.TABS = {
 		key = "totems", name = "Totems",
 		rows = {
 			{ header = "Enemy totems" },
+			{ "totems.show", "Enemy totem plates", "Important only: Capacitor, Psyfiend and totems the game marks as important, such as Grounding (icon only). Healing Stream and other totems lose their plate, except the one you target. None: no enemy totem plates.", choices = TOTEM_SHOW },
 			{ "totems.enabled", "Show totem icons", "Icon above enemy totems. Capacitor and Psyfiend are recognised while they cast." },
 			{ "totems.where", "Show in", nil, choices = ns.WHERE },
 			{ "totems.important", "Important totem buffs", "Grounding and other important totem buffs with their own icon." },
 			{ "totems.otherBuffs", "Other totem buffs", "The buff icon of other totems, such as Healing Stream." },
-			{ "totems.manageCVars", "In PvP, show enemy totems and hide other minions", "Arena and battlegrounds only. Your settings come back when you leave." },
+			{ "totems.manageCVars", "In PvP, hide other enemy minions", "Also turns enemy totem plates on, unless None is chosen above. Arena and battlegrounds only. Your settings come back when you leave." },
 			{ header = "Look" },
 			{ "totems.colorBar", "Colour totem health bars" },
 			{ "totems.glowWhich", "Totem glow", "A bright edge around totem icons. Psyfiend, Capacitor and totems with an important buff such as Grounding glow in their own colour.", choices = TOTEM_GLOW },
@@ -583,6 +585,11 @@ do
 		["targets.color"] = function() return db().targets.style ~= "number" and db().targets.classColors end,
 		-- Targeted by: a strip behind hidden spots would be an empty bar.
 		["targetedBy.strip"] = function() return db().targetedBy.dim == 0 end,
+		-- Totems: "Important only" always shows icons, and only the important ones.
+		["totems.enabled"] = function() return db().totems.show ~= "all" end,
+		["totems.important"] = function() return db().totems.show ~= "all" end,
+		["totems.otherBuffs"] = function() return db().totems.show ~= "all" end,
+		["totems.glowColor"] = function() return db().totems.show ~= "all" end,
 		-- Arena: your team's numbers.
 		["arena.allyMode"] = function() return not A().allies end,
 		-- Battlegrounds.
@@ -590,6 +597,15 @@ do
 	}
 	-- Features with one main switch: everything of theirs is off with it.
 	local MASTER = { cast = true, arena = true, carriers = true, totems = true, dr = true, range = true, targets = true, targetedBy = true }
+	-- Totems: which plates show has its own say. With "None" there is nothing left to style, and
+	-- "Important only" shows its icons whatever the icon switch says.
+	local function MasterOff(group, key)
+		if group ~= "totems" then return not db()[group].enabled end
+		local t = db().totems
+		if key == "show" then return false end
+		if t.show == "none" then return key ~= "where" and key ~= "manageCVars" end
+		return t.show ~= "important" and not t.enabled
+	end
 	for _, tab in ipairs(Options.TABS) do
 		for _, row in ipairs(tab.rows) do
 			local path = row[1]
@@ -601,7 +617,7 @@ do
 				local noSide = under and group == "cast" and key ~= "enemy" and key ~= "friendly"
 				if more or under then
 					row.disabled = function()
-						if under and not db()[group].enabled then return true end
+						if under and MasterOff(group, key) then return true end
 						if noSide and not (C().enemy or C().friendly) then return true end
 						if more and more() then return true end
 						return own and own() or false
@@ -1549,11 +1565,14 @@ local function DrawIcon(p, sample, tabKey)
 		icon:SetTexture(132486)
 		size = db.carriers.size
 	elseif tabKey == "totems" and not sample.friendly then
-		if not db.totems.enabled then return end
-		icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
+		local only = db.totems.show == "important"
+		if not (db.totems.enabled or only) then return end
+		-- "Important only" shows a Capacitor: a Stoneclaw would have no plate.
+		icon:SetTexture(only and "Interface\\Icons\\Spell_Nature_Brilliance" or "Interface\\Icons\\Spell_Nature_StoneClawTotem")
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		size, x, y = db.totems.size, db.totems.x, db.totems.y
-		totemGlow = db.totems.glowWhich == "all"
+		if only then totemGlow = db.totems.glowWhich ~= "off" and { 0.2, 0.6, 1 }
+		else totemGlow = db.totems.glowWhich == "all" and ns.Totems.OtherColor() end
 	elseif sample.role == "HEALER" and db.healer.enabled and (sample.friendly and db.healer.friendly or not sample.friendly and db.healer.enemy) then
 		role = "HEALER"
 		size = (db.healer.size or 0) > 0 and db.healer.size or s.size
@@ -1601,7 +1620,7 @@ local function DrawIcon(p, sample, tabKey)
 	if not p.totemGlow then p.totemGlow = ns.Totems.MakeGlow(p, icon) end
 	p.totemGlow:ClearAllPoints()
 	p.totemGlow:SetPoint("CENTER", icon, "CENTER")
-	ns.Totems.ShowGlow(p.totemGlow, totemGlow and true or false, ns.Totems.OtherColor())
+	ns.Totems.ShowGlow(p.totemGlow, totemGlow and true or false, totemGlow or nil)
 end
 
 -- A sample cast under the plate, on the Cast bars page: the enemy's can be interrupted,
@@ -1849,7 +1868,9 @@ local function DrawPlate(p, sample, tabKey)
 	local classed = sample.friendly and s.friendlyClassBars or not sample.friendly and not isTotem and s.enemyClassBars
 	local cc = classed and RAID_CLASS_COLORS and RAID_CLASS_COLORS[sample.class]
 	if cc then r, g, b = cc.r, cc.g, cc.b end
-	if isTotem and db.totems.colorBar then r, g, b = 0.55, 0.75, 0.55 end
+	if isTotem and (db.totems.enabled or db.totems.show == "important") and db.totems.colorBar then
+		if db.totems.show == "important" then r, g, b = 1, 0.35, 0.2 else r, g, b = 0.55, 0.75, 0.55 end
+	end
 	p.bar:SetStatusBarColor(r, g, b)
 	p.bar:SetShown(not (asName and f.hideBars))
 	if not p.htext then
@@ -1936,11 +1957,13 @@ local function DrawPlate(p, sample, tabKey)
 	DrawTargets(p, sample, tabKey)
 	-- On the Out of range page the enemy is out of range.
 	local far = tabKey == "range" and not sample.friendly and db.range.enabled
-	p:SetAlpha(far and db.range.alpha / 100 or 1)
+	-- With "None" chosen on the Totems page the sample goes; its caption says why.
+	local noTotem = isTotem and db.totems.show == "none"
+	p:SetAlpha(noTotem and 0 or far and db.range.alpha / 100 or 1)
 	p.cast:SetIgnoreParentAlpha(far and db.range.keepCasts and true or false)
 	p.caption:SetIgnoreParentAlpha(true)
 	p.caption:SetText((far and L["Enemy, out of range"]) or (asTarget and L["Enemy, your target"]) or (asFocus and L["Ally, your focus"])
-		or (sample.friendly and L["Ally"] or (isTotem and L["Enemy totem"] or L["Enemy"])))
+		or (sample.friendly and L["Ally"] or (noTotem and L["Enemy totem: no plate"]) or (isTotem and L["Enemy totem"] or L["Enemy"])))
 end
 
 local function DrawTargetedBy(preview)

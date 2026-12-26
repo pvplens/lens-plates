@@ -949,7 +949,7 @@ do
   for group, settings in pairs(ns.defaults) do for key in pairs(settings) do
     if not seen[group .. "." .. key] and not (group == "style" and key == "enabled") then missing = group .. "." .. key end
   end end
-  check(n == 186 and not twice and not missing, "every setting is on one page (" .. n .. ", twice: " .. tostring(twice) .. ", missing: " .. tostring(missing) .. ")")
+  check(n == 187 and not twice and not missing, "every setting is on one page (" .. n .. ", twice: " .. tostring(twice) .. ", missing: " .. tostring(missing) .. ")")
   check(ns.Options.Page("bgs") == ns.Options.Page("matches") and ns.Options.Page("auras") == ns.Options.Page("control"), "old page names open the page they went to")
   -- The preview draws an arena enemy, a flag carrier and a teammate side by side.
   local page = ns.Options.Page("matches") page:Show() page.scripts.OnShow(page)
@@ -1371,8 +1371,12 @@ do
   ns.db.cast.enabled = was
   was = ns.db.totems.enabled
   ns.db.totems.enabled = false
-  check(Off("totems.size"), "totems off: the page's rows grey out")
-  ns.db.totems.enabled = was
+  check(Off("totems.size") and not Off("totems.show"), "totems off: the page's rows grey out, which plates show doesn't")
+  ns.db.totems.show = "important"
+  check(not Off("totems.size") and Off("totems.enabled") and Off("totems.otherBuffs"), "important only: icons stay adjustable, switches it overrides grey out")
+  ns.db.totems.enabled, ns.db.totems.show = was, "none"
+  check(Off("totems.size") and not Off("totems.show") and not Off("totems.where"), "no totem plates: nothing left to style")
+  ns.db.totems.show = "all"
   was = ns.db.style.border
   ns.db.style.border = false
   check(Off("style.borderSize") and Off("style.borderColor"), "bar border off: its size and colour grey out")
@@ -1381,6 +1385,65 @@ do
   ns.db.target.enabled, ns.db.focus.enabled = false, false
   check(Off("target.arrowSize") and Off("target.borderColor") and Off("focus.arrowColor"), "target and focus off: their rows grey out")
   ns.db.target.enabled, ns.db.focus.enabled = te, fe
+
+  -- Which totems get a plate (1.0.1): all, important only, none.
+  do
+    local s = ns.db.totems
+    local keep = { s.enabled, s.where, s.important, s.otherBuffs }
+    s.enabled, s.where = true, "always"
+    WORLD.units.nameplate31 = { name = SECRET, minion = true }
+    WORLD.units.nameplate32 = { name = SECRET, minion = true, casting = SECRET }
+    WORLD.units.nameplate33 = { player = true, name = "Foe", class = "DRUID" }
+    local plain, cap, foe = C_NamePlate.GetNamePlateForUnit("nameplate31"), C_NamePlate.GetNamePlateForUnit("nameplate32"), C_NamePlate.GetNamePlateForUnit("nameplate33")
+    for _, p in ipairs({ plain, cap, foe }) do
+      p.UnitFrame.HealthBarsContainer = CreateFrame("Frame")
+      p.UnitFrame.HealthBarsContainer.healthBar = p.UnitFrame.healthBar
+      p.SetStackingBoundsFrame = function(self, f) self.zone = f end
+    end
+    for i = 31, 33 do fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+    local function Seen(p) return p.UnitFrame.HealthBarsContainer.alpha ~= 0 and p.UnitFrame.name.alpha ~= 0 end
+    local function Set(show) s.show = show ns.UpdateCVars() ns.RefreshAll() end
+    local t = plain.UnitFrame.lensHolder.totem
+    check(Seen(plain) and Seen(cap) and t.tex.shown, "totem plates: all shown by default")
+    s.important, s.otherBuffs = false, true
+    Set("important")
+    check(not Seen(plain) and not t.tex.shown and not t.border.shown and not t.glow.shown, "important only: an ordinary totem has no plate, plain icon or glow")
+    check(t.shown and t.auras and t.auras.shown and t.auras.slots == 1, "important only: the important buff icon stays ready, whatever the buff options say")
+    check(plain.zone == plain.UnitFrame.lensTotemZone, "important only: a hidden plate doesn't push others away")
+    check(Seen(cap) and cap.UnitFrame.lensHolder.totem.tex.shown and Seen(foe), "important only: Capacitor and players keep their plates")
+    s.enabled = false ns.RefreshAll()
+    check(not Seen(plain) and cap.UnitFrame.lensHolder.totem.shown, "important only: works with the icon switch off")
+    s.enabled = true
+    WORLD.units.nameplate31.casting = SECRET ns.RefreshAll()
+    check(Seen(plain) and t.tex.shown and plain.zone ~= plain.UnitFrame.lensTotemZone, "important only: a totem that starts casting gets its plate")
+    WORLD.units.nameplate31.casting = nil
+    fire("NAME_PLATE_UNIT_REMOVED", "nameplate31")
+    fire("NAME_PLATE_UNIT_ADDED", "nameplate31")
+    check(not Seen(plain), "important only: the next totem on that plate starts hidden")
+    local real = UnitIsUnit
+    UnitIsUnit = function(a, b) if b == "target" then return a == "nameplate31" end return real(a, b) end
+    ns.RefreshAll()
+    check(Seen(plain), "important only: the totem you target shows its plate")
+    UnitIsUnit = real ns.RefreshAll()
+    -- The same frame handed to a player.
+    fire("NAME_PLATE_UNIT_REMOVED", "nameplate31")
+    WORLD.units.nameplate31 = { player = true, name = "Foetwo", class = "MAGE" }
+    fire("NAME_PLATE_UNIT_ADDED", "nameplate31")
+    check(Seen(plain) and plain.zone ~= plain.UnitFrame.lensTotemZone, "important only: a player on a totem's old frame shows")
+    fire("NAME_PLATE_UNIT_REMOVED", "nameplate31")
+    WORLD.units.nameplate31 = { name = SECRET, minion = true }
+    fire("NAME_PLATE_UNIT_ADDED", "nameplate31")
+    local before = C_CVar.GetCVar("nameplateShowEnemyTotems")
+    Set("none")
+    check(not Seen(plain) and not Seen(cap) and not t.shown and Seen(foe), "none: no totem plate or icon, players untouched")
+    check(C_CVar.GetCVar("nameplateShowEnemyTotems") == "0", "none: the game's own totem plates are off")
+    Set("all")
+    check(Seen(plain) and Seen(cap) and t.shown and t.tex.shown, "back to all: everything returns")
+    check(C_CVar.GetCVar("nameplateShowEnemyTotems") == before, "back to all: the game's setting is back")
+    for i = 31, 33 do fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) WORLD.units["nameplate" .. i] = nil end
+    s.enabled, s.where, s.important, s.otherBuffs = unpack(keep, 1, 4)
+    ns.UpdateCVars() ns.RefreshAll()
+  end
 
   -- Totem buffs: each option really switches its buffs off (a container's slots are fixed
   -- when it is made, so each choice of the two options gets its own).
